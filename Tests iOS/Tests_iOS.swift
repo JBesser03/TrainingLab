@@ -253,8 +253,7 @@ final class Tests_iOS: XCTestCase {
                 scrollTo(app.staticTexts[header]),
                 "Settings section header '\(header)' missing"
             )
-        }
-    }
+        }    }
 
     /// Picking a style shows it selected and keeps the choice.
     @MainActor
@@ -492,6 +491,31 @@ final class Tests_iOS: XCTestCase {
         XCTAssertTrue(app.navigationBars["Exercises"].waitForExistence(timeout: 3), "Exercise library did not open")
     }
 
+    /// An exercise's own screen (from the library) has the ⓘ too, and every
+    /// catalog exercise has a how-to.
+    @MainActor
+    func testExerciseInfoOpensFromLibrary() throws {
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
+        tabBar.buttons["Browse"].tap()
+        let library = app.buttons["browse.exerciseLibrary"]
+        XCTAssertTrue(library.waitForExistence(timeout: 3))
+        library.tap()
+
+        let row = app.buttons.matching(identifier: "exerciseLibrary.row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "No exercises in the library")
+        row.tap()
+
+        let info = app.buttons["exercise.info"]
+        XCTAssertTrue(info.waitForExistence(timeout: 5), "No info button on the exercise's screen")
+        info.tap()
+        XCTAssertTrue(app.staticTexts["How to"].waitForExistence(timeout: 5), "No how-to for a catalog exercise")
+        XCTAssertTrue(scrollTo(app.descendants(matching: .any)["exerciseInfo.demo"]), "No demo link")
+        saveScreenshot("exercise-info-library")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(info.waitForExistence(timeout: 5), "Done didn't close the info sheet")
+    }
+
     // MARK: - History tab
 
     @MainActor
@@ -602,6 +626,41 @@ final class Tests_iOS: XCTestCase {
         let fallbackNote = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "basic parsing")).firstMatch
         XCTAssertTrue(fallbackNote.exists, "Fallback note missing")
+
+        // A follow-up changes the workout without starting over.
+        let change = app.textFields["nlWorkout.change"]
+        XCTAssertTrue(change.waitForExistence(timeout: 5), "No follow-up field")
+        change.tap()
+        change.typeText("shorter\n")
+        XCTAssertTrue(app.staticTexts["Upper Body · 30 min"].waitForExistence(timeout: 10),
+                      "\"shorter\" didn't shorten the workout")
+        saveScreenshot("describe-workout-follow-up")
+    }
+
+    /// The ⓘ beside an exercise on the For You card opens that exercise's
+    /// info, with a demo link, and Done closes it.
+    @MainActor
+    func testExerciseInfoOpensFromForYou() throws {
+        app.terminate()
+        app.launchArguments = ["-SimulateNoAppleIntelligence", "YES",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-UITestSkipHealthKit", "-UITestSkipWhatsNew"]
+        app.launch()
+        declineHealthAccessIfAsked()
+
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
+        tabBar.buttons["For You"].tap()
+        XCTAssertTrue(app.buttons["Start workout"].waitForExistence(timeout: 15), "Generated gym workout card never appeared")
+
+        let name = app.staticTexts.matching(identifier: "forYou.exercise").firstMatch.label
+        let info = app.buttons.matching(identifier: "forYou.exerciseInfo").firstMatch
+        XCTAssertTrue(scrollTo(info), "No info button on the card's exercises")
+        info.tap()
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5), "The info sheet isn't about \(name)")
+        XCTAssertTrue(scrollTo(app.descendants(matching: .any)["exerciseInfo.demo"]), "No demo link in the info sheet")
+        saveScreenshot("exercise-info")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["Start workout"].waitForExistence(timeout: 5), "Done didn't close the info sheet")
     }
 
     /// The gym card's type chips swap the workout to another type, and the
@@ -647,6 +706,84 @@ final class Tests_iOS: XCTestCase {
         XCTAssertTrue(recommendedNote.waitForNonExistence(timeout: 5))
     }
 
+    /// A typed change rebuilds today's gym card ("30 min, no legs"), can be
+    /// undone, and one the day types can't follow ("core") offers
+    /// "Describe a workout", which opens with the text and builds it.
+    @MainActor
+    func testForYouChangeTodaysWorkout() throws {
+        app.terminate()
+        app.launchArguments = ["-SimulateNoAppleIntelligence", "YES",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-UITestSkipHealthKit", "-UITestSkipWhatsNew"]
+        app.launch()
+        declineHealthAccessIfAsked()
+
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
+        tabBar.buttons["For You"].tap()
+        XCTAssertTrue(app.buttons["Start workout"].waitForExistence(timeout: 15), "Generated gym workout card never appeared")
+
+        let field = app.textFields["forYou.changeField"]
+        XCTAssertTrue(scrollTo(field), "No change field on the card")
+        field.tap()
+        field.typeText("30 min, no legs\n")
+
+        let applied = app.staticTexts["“30 min, no legs”"]
+        XCTAssertTrue(applied.waitForExistence(timeout: 10), "The change isn't shown on the card")
+        app.swipeDown()
+        XCTAssertTrue(app.staticTexts["30 min"].waitForExistence(timeout: 5), "The card didn't take the stated length")
+        XCTAssertFalse(app.buttons["Legs"].exists, "Leg day is still offered after \"no legs\"")
+        XCTAssertFalse(app.buttons["forYou.describeChange"].exists, "\"no legs\" names no area to train")
+        saveScreenshot("foryou-changed")
+
+        // A second change adds to the first, relative to the card.
+        XCTAssertTrue(scrollTo(field))
+        field.tap()
+        field.typeText("shorter\n")
+        let both = app.staticTexts["“30 min, no legs · shorter”"]
+        XCTAssertTrue(both.waitForExistence(timeout: 10), "The second change didn't add to the first")
+        app.swipeDown()
+        XCTAssertTrue(app.staticTexts["15 min"].waitForExistence(timeout: 5), "\"shorter\" didn't shorten the 30 minutes")
+
+        // Words with nothing to follow change nothing, and say so.
+        XCTAssertTrue(scrollTo(field))
+        field.tap()
+        field.typeText("hmm\n")
+        XCTAssertTrue(app.staticTexts["forYou.changeNotice"].waitForExistence(timeout: 10), "No notice for a change with nothing to change")
+        XCTAssertTrue(both.exists, "A change with nothing to change replaced the one in effect")
+
+        let clear = app.buttons["forYou.clearChange"]
+        XCTAssertTrue(scrollTo(clear))
+        clear.tap()
+        XCTAssertTrue(applied.waitForNonExistence(timeout: 5), "Undo didn't remove the change")
+
+        // "not <exercise>" takes out that exercise and nothing else.
+        let exercises = app.staticTexts.matching(identifier: "forYou.exercise")
+        let names = exercises.allElementsBoundByIndex.map(\.label)
+        XCTAssertGreaterThanOrEqual(names.count, 4, "Too few exercises on the card: \(names)")
+        let named = names[1]
+        XCTAssertTrue(scrollTo(field))
+        field.tap()
+        field.typeText("not \(named)\n")
+        XCTAssertTrue(app.staticTexts["“not \(named)”"].waitForExistence(timeout: 10), "The removal isn't shown on the card")
+        XCTAssertEqual(exercises.allElementsBoundByIndex.map(\.label), names.filter { $0 != named },
+                       "\"not \(named)\" should take out only that exercise")
+        saveScreenshot("foryou-change-removed")
+        XCTAssertTrue(scrollTo(clear))
+        clear.tap()
+        XCTAssertTrue(app.staticTexts["“not \(named)”"].waitForNonExistence(timeout: 5), "Undo didn't remove the change")
+
+        XCTAssertTrue(scrollTo(field))
+        field.tap()
+        field.typeText("core\n")
+        let describe = app.buttons["forYou.describeChange"]
+        XCTAssertTrue(scrollTo(describe), "No way to describe a workout for an area the day types don't cover")
+        saveScreenshot("foryou-change-unmatched")
+        describe.tap()
+        let draftTitle = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Core · ")).firstMatch
+        XCTAssertTrue(draftTitle.waitForExistence(timeout: 10), "\"Describe a workout\" didn't build the core workout")
+        saveScreenshot("foryou-change-described")
+    }
+
     /// One tap on a workout's + adds that workout once, and another tap adds it
     /// again. The buttons shared one Form row, so a tap used to fire all of them.
     @MainActor
@@ -685,6 +822,37 @@ final class Tests_iOS: XCTestCase {
         removeButtons.firstMatch.tap()
         XCTAssertTrue(removeButtons.firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["planEditor.count.\(workoutID)"].exists)
+        app.buttons["Cancel"].tap()
+    }
+
+    /// Fixed-day reminders: the picked days show as a range on the plan form.
+    /// Nothing is saved (Cancel).
+    @MainActor
+    func testPlanReminderDaysShowAsRange() throws {
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
+        tabBar.buttons["Plans"].tap()
+        let addPlan = app.buttons["plans.add"]
+        XCTAssertTrue(addPlan.waitForExistence(timeout: 10))
+        addPlan.tap()
+        let build = app.buttons["Build a plan"]
+        XCTAssertTrue(build.waitForExistence(timeout: 5))
+        build.tap()
+
+        let chooseInterval = app.buttons["Choose your interval"]
+        XCTAssertTrue(scrollTo(chooseInterval), "Interval row missing")
+        chooseInterval.tap()
+        XCTAssertTrue(app.navigationBars["Choose Interval"].waitForExistence(timeout: 5))
+        for day in ["Mo", "Tu"] {
+            let button = app.buttons[day]
+            XCTAssertTrue(button.waitForExistence(timeout: 5), "No '\(day)' day button")
+            button.tap()
+        }
+        saveScreenshot("plan-reminder-days")
+        app.navigationBars["Choose Interval"].buttons.firstMatch.tap()
+
+        let summary = app.buttons["Monday-Tuesday"]
+        XCTAssertTrue(scrollTo(summary), "The reminder line doesn't show the picked days")
         app.buttons["Cancel"].tap()
     }
 
@@ -745,6 +913,116 @@ final class Tests_iOS: XCTestCase {
         XCTAssertTrue(entry.waitForNonExistence(timeout: 5), "\(runName) still in the history")
     }
 
+
+    /// With a weekly swimming goal and no watch, logs a swim from For You's
+    /// "Start Swimming" and returns the tab bar.
+    @MainActor
+    @discardableResult
+    private func logSwim(meters: String, checkForm: Bool = false) -> XCUIElement {
+        app.terminate()
+        let goals = Data(#"[{"category":{"id":"type.46","activityTypes":[46]},"targetPerWeek":7}]"#.utf8)
+        let goalsHex = goals.map { String(format: "%02x", $0) }.joined()
+        app.launchArguments = ["-weeklyGoals", "<\(goalsHex)>", "-appleWatchUsage", "NO",
+                               "-SimulateNoAppleIntelligence", "YES",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-UITestSkipHealthKit", "-UITestSkipWhatsNew"]
+        app.launch()
+        declineHealthAccessIfAsked()
+
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
+        tabBar.buttons["For You"].tap()
+        let start = app.buttons["Start Swimming"]
+        XCTAssertTrue(scrollTo(start), "No swimming card")
+        start.tap()
+
+        XCTAssertTrue(app.navigationBars["Log a swim"].waitForExistence(timeout: 5), "No swim log form without a watch")
+        let distance = app.textFields["swim.distance"]
+        distance.tap()
+        distance.typeText(meters)
+        if checkForm {
+            XCTAssertTrue(app.navigationBars["Log a swim"].buttons["Cancel"].exists, "The form can't be closed")
+            XCTAssertFalse(app.buttons["Finish workout"].exists, "A swim shouldn't start a timer")
+            let lengths = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "40 lengths")).firstMatch
+            XCTAssertTrue(lengths.waitForExistence(timeout: 3), "No lengths for 1,000 m in a 25 m pool")
+            saveScreenshot("swim-log")
+        }
+        if app.toolbars.buttons["Done"].exists { app.toolbars.buttons["Done"].tap() }
+        let save = app.buttons["swim.save"]
+        XCTAssertTrue(scrollTo(save))
+        save.tap()
+        XCTAssertTrue(app.navigationBars["Log a swim"].waitForNonExistence(timeout: 10), "The form didn't close after saving")
+        return tabBar
+    }
+
+    /// History's duration opens where the time went: the total, a chart and
+    /// the share per activity; a row narrows everything to that activity.
+    @MainActor
+    func testTrainingTimeBreakdown() throws {
+        let tabBar = logSwim(meters: "800")
+        tabBar.buttons["History"].tap()
+        let duration = app.buttons["history.duration"]
+        XCTAssertTrue(duration.waitForExistence(timeout: 10), "No duration card")
+        duration.tap()
+
+        XCTAssertTrue(app.navigationBars["Training time"].waitForExistence(timeout: 5), "The breakdown didn't open")
+        XCTAssertTrue(app.descendants(matching: .any)["timeBreakdown.chart"].exists, "No chart")
+        let swimming = app.buttons.matching(identifier: "timeBreakdown.share")
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Swimming")).firstMatch
+        XCTAssertTrue(scrollTo(swimming), "Swimming isn't in the activity list")
+        saveScreenshot("time-breakdown")
+        swimming.tap()
+        let clear = app.buttons["timeBreakdown.clearFilter"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 3), "A row didn't filter")
+        XCTAssertTrue(app.staticTexts["Swimming"].firstMatch.exists)
+        saveScreenshot("time-breakdown-swimming")
+        clear.tap()
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 3))
+        app.segmentedControls.buttons["All time"].tap()
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let entry = app.staticTexts["Swimming"].firstMatch
+        XCTAssertTrue(scrollTo(entry))
+        let swims = app.staticTexts.matching(identifier: "Swimming").count
+        entry.press(forDuration: 1.2)
+        let delete = app.buttons["Delete workout"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        let removed = NSPredicate { _, _ in self.app.staticTexts.matching(identifier: "Swimming").count < swims }
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: removed, evaluatedWith: nil)], timeout: 5), .completed,
+                       "The swim is still in the history")
+    }
+
+    /// Without a watch, "Start Swimming" logs a swim instead of timing a
+    /// phone next to the pool. The entry shows its distance and pace on the
+    /// summary (removed again here).
+    @MainActor
+    func testSwimIsLoggedWithoutAWatch() throws {
+        let tabBar = logSwim(meters: "1000", checkForm: true)
+
+        tabBar.buttons["History"].tap()
+        let entry = app.staticTexts["Swimming"].firstMatch
+        XCTAssertTrue(scrollTo(entry), "The swim isn't in the history")
+        entry.tap()
+        let card = app.descendants(matching: .any)["summary.swim"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "No swim card on the summary")
+        XCTAssertTrue(card.label.contains("1,000"), "Unexpected swim card: \(card.label)")
+        saveScreenshot("swim-summary")
+        if app.buttons["Done"].exists {
+            app.buttons["Done"].tap()
+        } else {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+
+        XCTAssertTrue(scrollTo(entry))
+        let swims = app.staticTexts.matching(identifier: "Swimming").count
+        entry.press(forDuration: 1.2)
+        let delete = app.buttons["Delete workout"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        delete.tap()
+        let removed = NSPredicate { _, _ in self.app.staticTexts.matching(identifier: "Swimming").count < swims }
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: removed, evaluatedWith: nil)], timeout: 5), .completed,
+                       "The swim is still in the history")
+    }
 
     // MARK: - Gym session flow
 
@@ -829,6 +1107,51 @@ final class Tests_iOS: XCTestCase {
         endWithoutSaving()
     }
 
+    /// With Apple Intelligence (the iOS 27 Simulator has it), what the request
+    /// states is kept as stated, and there's no "basic parsing" note.
+    @MainActor
+    func testDescribeWorkoutWithAppleIntelligenceKeepsStatedValues() throws {
+        app.terminate()
+        app.launchArguments = ["-SimulateNoAppleIntelligence", "NO",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-UITestSkipHealthKit", "-UITestSkipWhatsNew"]
+        app.launch()
+        let tabBar = app.tabBars.firstMatch
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
+        tabBar.buttons["Browse"].tap()
+        let plus = app.buttons["browse.add"]
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+        plus.tap()
+        let describe = app.buttons["Describe a workout (Beta)"]
+        XCTAssertTrue(describe.waitForExistence(timeout: 5))
+        describe.tap()
+        let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("45 min upper body, dumbbells only")
+        app.buttons["Generate"].tap()
+        XCTAssertTrue(app.staticTexts["Upper Body · 45 min"].waitForExistence(timeout: 30))
+        app.swipeUp()
+        let fallbackNote = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "basic parsing")).firstMatch
+        XCTAssertFalse(fallbackNote.exists, "Shows the no-Apple-Intelligence note although it's available")
+        app.buttons["Cancel"].tap()
+    }
+
+    /// "Start <workout>" from Siri or Shortcuts (stood in for by a launch
+    /// argument) opens that workout and starts it, as its Start button does.
+    @MainActor
+    func testStartWorkoutIntentStartsTheWorkout() throws {
+        app.terminate()
+        app.launchArguments = ["-SimulateNoAppleIntelligence", "YES", "-appleWatchUsage", "NO",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-UITestSkipHealthKit", "-UITestSkipWhatsNew",
+                               "-UITestStartWorkout", "seed-workout-push-beginner"]
+        app.launch()
+        XCTAssertTrue(app.buttons["activeWorkout.primary"].waitForExistence(timeout: 15),
+                      "The workout didn't start")
+        saveScreenshot("intent-started-workout")
+        endWithoutSaving()
+    }
+
     /// A timed set of a strength workout (a plank) waits for "Start set"
     /// instead of counting down the moment it appears.
     @MainActor
@@ -868,8 +1191,12 @@ final class Tests_iOS: XCTestCase {
         XCTAssertTrue(primary.label.contains("Start set"), "The timed set started by itself")
         primary.tap()
         XCTAssertFalse(primary.label.contains("Start set"), "Start set didn't start it")
+        let remaining = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Remaining'")).firstMatch
+        XCTAssertTrue(remaining.waitForExistence(timeout: 3), "No countdown")
+        let before = remaining.label
         // Held a moment: a 0-second hold isn't a set.
         sleep(2)
+        XCTAssertNotEqual(remaining.label, before, "The countdown doesn't tick")
         primary.tap()
         XCTAssertTrue(app.buttons["Edit last set"].waitForExistence(timeout: 3), "The timed set wasn't logged")
         endWithoutSaving()

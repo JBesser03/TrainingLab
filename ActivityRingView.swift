@@ -11,7 +11,6 @@ import HealthKitUI
 struct ActivityRingView: UIViewRepresentable {
         
     var activitySummary: HKActivitySummary?
-    var ringData: ActivityRingData?
     
     func makeUIView(context: Context) -> HKActivityRingView {
         let ringView = HKActivityRingView()

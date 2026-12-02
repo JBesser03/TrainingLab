@@ -14,6 +14,7 @@ import SwiftUI
 import SwiftData
 import HealthKit
 import FoundationModels
+import PhotosUI
 
 // MARK: - Plain parsed request (LLM- and keyword-independent)
 
@@ -91,7 +92,9 @@ struct ParsedWorkoutRequest: Equatable {
     /// always allowed — nobody means to rule it out by saying "dumbbells only".
     func allowedEquipment(available: Set<Int>) -> Set<Int> {
         if !equipmentOnly.isEmpty { return equipmentOnly.union([Equipment.exerciseMat.rawValue]) }
-        if bodyweightOnly { return [] }
+        // "At home" / "no equipment" means no gear, and a mat isn't gear:
+        // without it, crunches and other floor work dropped out.
+        if bodyweightOnly { return [Equipment.exerciseMat.rawValue] }
         return available
     }
 
@@ -102,6 +105,52 @@ struct ParsedWorkoutRequest: Equatable {
     }
 
     var needsRecovery: Bool { durationMinutes == nil || intensity == nil }
+
+    /// This request with a follow-up applied ("shorter", "30 min", "without
+    /// arms", "dumbbells only", "harder"), without the model: what the change
+    /// states wins, the rest stays. `current` is the workout's resolved length
+    /// and intensity, which "shorter" or "harder" change.
+    func adjusted(by changeText: String, current: (durationMinutes: Int, intensity: NLIntensity)) -> ParsedWorkoutRequest {
+        adjusted(by: KeywordWorkoutParser.parse(changeText), text: changeText, current: current)
+    }
+
+    /// The same with `change` already parsed — by `WorkoutRequestParser`,
+    /// so a training area only the model understood counts too. `text` is
+    /// what was typed, for the relative words ("shorter", "harder").
+    func adjusted(by change: ParsedWorkoutRequest, text changeText: String,
+                  current: (durationMinutes: Int, intensity: NLIntensity)) -> ParsedWorkoutRequest {
+        let words = KeywordText(changeText)
+        var result = self
+        let range = Self.durationRange
+
+        if words.hasAny(["shorter", "kürzer", "kuerzer"]) {
+            result.durationMinutes = max(range.lowerBound, current.durationMinutes - 15)
+        } else if words.hasAny(["longer", "länger", "laenger"]) {
+            result.durationMinutes = min(range.upperBound, current.durationMinutes + 15)
+        } else if let minutes = change.durationMinutes {
+            result.durationMinutes = minutes
+        }
+
+        if words.hasAny(["harder", "tougher", "härter", "haerter", "intensiver"]) {
+            result.intensity = .hard
+        } else if words.hasAny(["easier", "lighter", "leichter", "lockerer"]) {
+            result.intensity = .easy
+        } else if let intensity = change.intensity {
+            result.intensity = intensity
+        }
+
+        // A named area or a type of day ("push", "full body") switches the focus.
+        if !change.targetMuscles.isEmpty || change.focus != .fullBody
+            || KeywordWorkoutParser.statedFocus(in: words) == .fullBody {
+            result.targetMuscles = change.targetMuscles
+            result.focus = change.focus
+        }
+        result.excluded.subtract(change.targetMuscles)
+        result.excluded.formUnion(change.excluded)
+        if !change.equipmentOnly.isEmpty { result.equipmentOnly = change.equipmentOnly }
+        if change.bodyweightOnly { result.bodyweightOnly = true }
+        return result
+    }
 }
 
 /// Maps equipment words (English and German) to `Equipment` raw values.
@@ -189,6 +238,11 @@ struct KeywordText {
 
 @Generable(description: "A structured gym-workout request parsed from a free-text description")
 struct WorkoutRequestSpec {
+    // First, so the model settles it before picking a focus: without it, a
+    // request naming no area ("I only have 20 minutes") came back as core.
+    // Quoted words rather than a yes/no, so the app can check they're there.
+    @Guide(description: "The words of the request that refer to a body part, muscle or training area, copied exactly, slang included, e.g. ['glutes'] for 'tone my glutes', ['quads'] for 'quads and calves, heavy'. Empty when no word refers to one, e.g. for 'an easy one after work' or 'something for 25 minutes'.")
+    var areaWords: [String]
     @Guide(description: "The overall training focus. Use fullBody when no area is named.")
     var focus: Focus
     @Guide(description: "Every specific muscle area the person names to train, in the order named, e.g. [arms] for 'arm day', [chest, arms] for 'chest and triceps', [legs] for 'leg day'. Empty for split names like push, pull, upper body or full body.")
@@ -215,6 +269,16 @@ struct WorkoutRequestSpec {
     }
     @Generable enum MuscleArea: String {
         case arms, legs, glutes, back, chest, shoulders, core, cardio
+    }
+
+    /// True when the model quoted at least one area word that is really in
+    /// `text` — an invented one doesn't count.
+    func namesTrainingArea(in text: String) -> Bool {
+        let request = text.lowercased()
+        return areaWords.contains { word in
+            let word = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            return word.count >= 2 && request.contains(word)
+        }
     }
 
     var parsed: ParsedWorkoutRequest {
@@ -279,6 +343,8 @@ final class WorkoutRequestParser {
         "5x5 legs" → focus legs, targetMuscles [legs]
         "Schultern und Arme, locker" → focus upperBody, targetMuscles [shoulders, arms], intensity easy
         "30 Minuten Ganzkörper ohne Geräte" → focus fullBody, duration 30, bodyweightOnly true
+        "an easy one after work" → areaWords [], focus fullBody, intensity easy
+        "tone my glutes" → areaWords [glutes], focus legs, targetMuscles [glutes]
         """)
     }
 
@@ -289,15 +355,41 @@ final class WorkoutRequestParser {
         sessions.prewarm()
     }
 
-    /// The parsed request, and whether the model (rather than the keyword
-    /// fallback) produced it.
+    /// The parsed request, and whether the model contributed to it.
     func parse(_ text: String) async -> (request: ParsedWorkoutRequest, usedModel: Bool) {
-        if let parsed = await parseWithModel(text) { return (parsed, true) }
-        return (KeywordWorkoutParser.parse(text), false)
+        let keywords = KeywordWorkoutParser.parse(text)
+        // The model only helps where the keywords find no training area.
+        guard !KeywordWorkoutParser.namesTrainingArea(text),
+              let reading = await modelReading(text) else { return (keywords, false) }
+        // No area named at all ("I only have 20 minutes"): the keywords'
+        // whole-body default is right, and the model's pick would be a guess.
+        guard reading.namesTrainingArea else { return (keywords, true) }
+        return (Self.combine(model: reading.request, keywords: keywords), true)
+    }
+
+    /// The keyword parse, with the model's reading of what to train.
+    ///
+    /// Length, intensity and equipment always come from the keywords: the
+    /// iOS 27 on-device model fills them in when nobody said them ("hard leg
+    /// day" → 10 minutes, kettlebells only), which the evaluation caught
+    /// (`ModelEvaluationTests`). Training areas are where wording varies too
+    /// much for keywords, so there — and only when the keywords found none —
+    /// the model's reading is used.
+    static func combine(model: ParsedWorkoutRequest, keywords: ParsedWorkoutRequest) -> ParsedWorkoutRequest {
+        var result = keywords
+        result.focus = model.focus
+        result.targetMuscles = model.targetMuscles
+        result.excluded = model.excluded
+        return result
     }
 
     /// Nil when the model is unavailable or the call fails.
     func parseWithModel(_ text: String) async -> ParsedWorkoutRequest? {
+        await modelReading(text)?.request
+    }
+
+    /// The model's parse, and whether it found a training area named at all.
+    private func modelReading(_ text: String) async -> (request: ParsedWorkoutRequest, namesTrainingArea: Bool)? {
         guard isModelAvailable else { return nil }
         let session = sessions.take()
         defer { sessions.prewarm() }
@@ -306,7 +398,7 @@ final class WorkoutRequestParser {
             // words must always produce the same workout spec.
             let response = try await session.respond(to: text, generating: WorkoutRequestSpec.self,
                                                      options: GenerationOptions(samplingMode: .greedy))
-            return response.content.parsed
+            return (response.content.parsed, response.content.namesTrainingArea(in: text))
         } catch {
             appLog("Workout request parsing failed: \(error)")
             return nil
@@ -325,27 +417,28 @@ enum KeywordWorkoutParser {
     static let negations: Set<String> = ["without", "no", "not", "except", "excluding", "skip", "minus", "sans",
                                          "ohne", "kein", "keine", "keinen", "nicht", "außer", "ausser"]
 
+    /// The focus the words name, or nil when they name none.
+    static func statedFocus(in t: KeywordText) -> NLFocus? {
+        if t.hasAny(["cardio", "hiit", "conditioning", "sweat", "aerobic", "ausdauer*", "kondition*"]) { return .cardio }
+        if t.hasAny(["full body", "fullbody", "full-body", "ganzkörper*", "ganzkoerper*"]) { return .fullBody }
+        if t.hasAny(["upper", "oberkörper*", "oberkoerper*"]) { return .upperBody }
+        if t.hasAny(["push", "chest", "brust*"]) { return .push }
+        if t.hasAny(["pull", "back", "rücken*", "ruecken*"]) { return .pull }
+        if t.hasAny(["leg", "squat", "lower", "bein*", "unterkörper*", "unterkoerper*"]) { return .legs }
+        if t.hasAny(["core", "abs", "bauch*", "rumpf*"]) { return .core }
+        return nil
+    }
+
+    /// True when the text names a focus or a muscle area the keywords know.
+    static func namesTrainingArea(_ raw: String) -> Bool {
+        let t = KeywordText(raw)
+        return statedFocus(in: t) != nil || t.words.contains { !MuscleAreaWord.groups(for: $0).isEmpty }
+    }
+
     static func parse(_ raw: String) -> ParsedWorkoutRequest {
         let t = KeywordText(raw)
 
-        let focus: NLFocus
-        if t.hasAny(["cardio", "hiit", "conditioning", "sweat", "aerobic", "ausdauer*", "kondition*"]) {
-            focus = .cardio
-        } else if t.hasAny(["full body", "fullbody", "full-body", "ganzkörper*", "ganzkoerper*"]) {
-            focus = .fullBody
-        } else if t.hasAny(["upper", "oberkörper*", "oberkoerper*"]) {
-            focus = .upperBody
-        } else if t.hasAny(["push", "chest", "brust*"]) {
-            focus = .push
-        } else if t.hasAny(["pull", "back", "rücken*", "ruecken*"]) {
-            focus = .pull
-        } else if t.hasAny(["leg", "squat", "lower", "bein*", "unterkörper*", "unterkoerper*"]) {
-            focus = .legs
-        } else if t.hasAny(["core", "abs", "bauch*", "rumpf*"]) {
-            focus = .core
-        } else {
-            focus = .fullBody
-        }
+        let focus = statedFocus(in: t) ?? .fullBody
 
         let intensity: NLIntensity?
         if t.hasAny(["hard", "intense", "heavy", "brutal", "hart", "intensiv", "schwer", "anstrengend"]) {
@@ -379,8 +472,11 @@ enum KeywordWorkoutParser {
         where !targets.contains(group) && !excluded.contains(group) {
             targets.append(group)
         }
+        // "30 min, no legs" names legs only to rule them out: not a leg day
+        // (which, minus legs, would have been a core workout).
+        let focusRuledOut = excluded.contains(focus.primaryMuscleGroup)
 
-        return ParsedWorkoutRequest(focus: focus,
+        return ParsedWorkoutRequest(focus: focusRuledOut ? .fullBody : focus,
                                     targetMuscles: targets,
                                     durationMinutes: duration(in: t),
                                     intensity: intensity,
@@ -464,8 +560,23 @@ struct NaturalLanguageWorkoutView: View {
     /// Bumped on every generation so "Try another variation" surfaces a
     /// different-but-equally-suitable set of exercises for the same request.
     @State private var generationCount = 0
+    /// A photo of a workout to read (`PhotoWorkoutReader`, iOS 27).
+    @State private var photoItem: PhotosPickerItem?
+    /// The draft was read off a photo: it has no variations.
+    @State private var draftIsFromPhoto = false
+    /// A follow-up to the current draft ("shorter", "without arms").
+    @State private var changeText = ""
+    @FocusState private var isChangeFocused: Bool
 
     private let gradient = Theme.accent
+
+    /// Opened with a request (from For You): build it right away.
+    @State private var generatesOnAppear: Bool
+
+    init(initialText: String = "") {
+        _text = State(initialValue: initialText)
+        _generatesOnAppear = State(initialValue: !initialText.isEmpty)
+    }
 
     private var modelAvailable: Bool { parser.isModelAvailable }
 
@@ -496,6 +607,18 @@ struct NaturalLanguageWorkoutView: View {
                     Text(modelAvailable
                          ? NSLocalizedString("On-device AI turns your description into a workout using your gym equipment.", comment: "")
                          : NSLocalizedString("Turns your description into a workout using your gym equipment.", comment: ""))
+                }
+
+                if draft == nil, PhotoWorkoutReader.isAvailable {
+                    Section {
+                        PhotosPicker(selection: $photoItem, matching: .images) {
+                            Label(NSLocalizedString("Read a workout from a photo", comment: "Describe a workout: pick a photo of a whiteboard or plan"),
+                                  systemImage: "text.viewfinder")
+                        }
+                        .disabled(isGenerating)
+                    } footer: {
+                        Text(NSLocalizedString("A whiteboard, a printed plan or a screenshot. Read on your iPhone.", comment: "Describe a workout: photo option footer"))
+                    }
                 }
 
                 if draft == nil {
@@ -531,13 +654,30 @@ struct NaturalLanguageWorkoutView: View {
                               systemImage: "clock")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        Button {
-                            Task { await generate() }
-                        } label: {
-                            Label(NSLocalizedString("Try another variation", comment: ""),
-                                  systemImage: "arrow.triangle.2.circlepath")
+                        if !draftIsFromPhoto {
+                            Button {
+                                Task { await generate() }
+                            } label: {
+                                Label(NSLocalizedString("Try another variation", comment: ""),
+                                      systemImage: "arrow.triangle.2.circlepath")
+                            }
+                            .disabled(isGenerating)
+                            HStack {
+                                TextField(NSLocalizedString("Change something, e.g. shorter or without arms", comment: "Describe a workout: follow-up to the generated workout"),
+                                          text: $changeText)
+                                    .focused($isChangeFocused)
+                                    .submitLabel(.done)
+                                    .onSubmit { Task { await applyChange() } }
+                                    .accessibilityIdentifier("nlWorkout.change")
+                                Button {
+                                    Task { await applyChange() }
+                                } label: {
+                                    Image(systemName: "arrow.up.circle.fill")
+                                        .accessibilityLabel(Text(NSLocalizedString("Apply change", comment: "Describe a workout: apply the follow-up")))
+                                }
+                                .disabled(changeText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isGenerating)
+                            }
                         }
-                        .disabled(isGenerating)
                     } header: {
                         Text(NSLocalizedString("Your workout", comment: ""))
                     } footer: {
@@ -569,7 +709,17 @@ struct NaturalLanguageWorkoutView: View {
                     }
                 }
             }
-            .task { parser.prewarm() }
+            .task {
+                parser.prewarm()
+                if generatesOnAppear {
+                    generatesOnAppear = false
+                    await generate()
+                }
+            }
+            .onChange(of: photoItem) { _, item in
+                guard let item else { return }
+                Task { await readPhoto(item) }
+            }
             .overlay {
                 if isGenerating {
                     ProgressView(NSLocalizedString("Building your workout…", comment: ""))
@@ -595,14 +745,40 @@ struct NaturalLanguageWorkoutView: View {
         } else {
             let result = await parser.parse(text)
             request = result.request
-            usedBasicParser = !result.usedModel
+            // The note is about Apple Intelligence missing, not about a request
+            // the keywords handled on their own.
+            usedBasicParser = !result.usedModel && !modelAvailable
             lastParse = (text, result.request, result.usedModel)
         }
+        await buildDraft(from: request)
+    }
 
+    /// Applies a follow-up ("shorter", "without arms") to the current request
+    /// and rebuilds the workout. "Try another variation" keeps it.
+    ///
+    /// Deterministic on purpose: asked to apply a change, the on-device model
+    /// (iOS 27) dropped parts of it and added restrictions nobody asked for.
+    private func applyChange() async {
+        let change = changeText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !change.isEmpty, let lastParse else { return }
+        isChangeFocused = false
+        errorMessage = nil
+        isGenerating = true
+        defer { isGenerating = false }
+        let current = lastParse.request.resolved(for: recoveryBand)
+        let adjusted = lastParse.request.adjusted(by: change, current: current)
+        self.lastParse = (lastParse.text, adjusted, lastParse.usedModel)
+        changeText = ""
+        await buildDraft(from: adjusted)
+    }
+
+    private func buildDraft(from request: ParsedWorkoutRequest) async {
         // Fill in what the user didn't say from today's recovery.
         if request.needsRecovery && recoveryBand == nil {
             let inputs = await RecoveryMetricsProvider().loadInputs(history: finishedWorkouts)
-            recoveryBand = RecoveryEstimator.estimate(from: inputs).band
+            let estimate = RecoveryEstimator.estimate(from: inputs)
+            TodayRecovery.record(estimate)
+            recoveryBand = estimate.band
         }
         let resolved = request.resolved(for: recoveryBand)
         matchedToRecovery = request.needsRecovery && recoveryBand != nil
@@ -632,6 +808,7 @@ struct NaturalLanguageWorkoutView: View {
             return
         }
 
+        draftIsFromPhoto = false
         draft = NLWorkoutDraft(
             name: workoutName(for: request, durationMinutes: resolved.durationMinutes),
             muscleGroup: targetGroups.first ?? request.focus.primaryMuscleGroup,
@@ -642,6 +819,48 @@ struct NaturalLanguageWorkoutView: View {
 
         // Advance the seed so the next "Try another variation" rotates the picks.
         generationCount += 1
+    }
+
+    /// Builds the draft from the exercises on a photo, in its order.
+    private func readPhoto(_ item: PhotosPickerItem) async {
+        errorMessage = nil
+        isGenerating = true
+        defer {
+            isGenerating = false
+            photoItem = nil
+        }
+        guard #available(iOS 27, *),
+              let data = try? await item.loadTransferable(type: Data.self),
+              let image = PhotoWorkoutReader.uprightImage(from: data) else {
+            errorMessage = NSLocalizedString("Couldn't open that photo.", comment: "Describe a workout: photo failed to load")
+            return
+        }
+        let picked: [GymExerciseDefinition]
+        do {
+            picked = try await PhotoWorkoutReader.exercises(in: image, catalog: GymExerciseCatalog.all)
+        } catch {
+            appLog("Reading a workout photo failed: \(error)")
+            picked = []
+        }
+        guard !picked.isEmpty else {
+            errorMessage = NSLocalizedString("Couldn't find exercises in that photo. Try a sharper one, or describe the workout instead.", comment: "Describe a workout: no exercises on the photo")
+            return
+        }
+        // The most common muscle group names the workout, as in Browse.
+        let groups = Dictionary(grouping: picked, by: \.muscleGroup)
+        let muscleGroup = groups.max { $0.value.count < $1.value.count }?.key ?? WorkoutCategory.fullbody.rawValue
+        let minutes = picked.count * 6
+        draft = NLWorkoutDraft(
+            name: String(format: NSLocalizedString("%@ · %d min", comment: "Generated workout name: focus and duration"),
+                         NSLocalizedString("From a photo", comment: "Name of a workout read off a photo"), minutes),
+            muscleGroup: muscleGroup,
+            setLength: NLIntensity.moderate.setLength,
+            difficultyInt: picked.map(\.difficultyInt).max() ?? 2,
+            durationMinutes: minutes,
+            exercises: picked)
+        draftIsFromPhoto = true
+        usedBasicParser = false
+        matchedToRecovery = false
     }
 
     /// Picks `count` exercises that (a) sit as close as possible to the requested
@@ -702,7 +921,9 @@ struct NaturalLanguageWorkoutView: View {
 
         let workout = Workout(
             id: UUID().uuidString,
-            infoText: NSLocalizedString("Created from your description.", comment: ""),
+            infoText: draftIsFromPhoto
+                ? NSLocalizedString("Read from a photo.", comment: "Description of a workout read off a photo")
+                : NSLocalizedString("Created from your description.", comment: ""),
             isUserGenerated: true,
             isNew: true,
             muscleGroup: draft.muscleGroup,

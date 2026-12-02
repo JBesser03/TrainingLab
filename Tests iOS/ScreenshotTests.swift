@@ -11,6 +11,10 @@
 //    xcodebuild test -project TrainingLab.xcodeproj -scheme "Workout App (iOS)" \
 //      -destination id=<udid> -only-testing:"Tests iOS/ScreenshotTests"
 //
+//  TEST_RUNNER_SCREENSHOT_THEME=<style id> (earth, ocean, indigo, pink, clay,
+//  graphite) takes the set in another style, for the website; Settings then
+//  shows that style picked. Without it: Clay, with Graphite picked in Settings.
+//
 //  Files are numbered in App Store order, not in the order they're taken.
 //  Elements are found by identifier (tabs by their icon), so the same
 //  steps work in English and German and on iPhone, iPad and iPhone Duo.
@@ -22,6 +26,8 @@ final class ScreenshotTests: XCTestCase {
 
     private var app: XCUIApplication!
     private var language = "en"
+    /// The style the set is taken in; nil for the App Store set (Clay).
+    private var theme: String?
 
     @MainActor
     override func setUp() async throws {
@@ -31,13 +37,14 @@ final class ScreenshotTests: XCTestCase {
             throw XCTSkip("Set TEST_RUNNER_SCREENSHOT_LANG (en or de) to take screenshots")
         }
         self.language = language
+        theme = environment["SCREENSHOT_THEME"]
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = [
             "-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US",
             "-UITestSkipHealthKit", "-UITestSkipWhatsNew",
-            "-UITestSeedDemoData", "-UITestTheme", "clay",
+            "-UITestSeedDemoData", "-UITestTheme", theme ?? "clay",
             "-debug.useMockHealthData", "YES", "-SimulateNoAppleIntelligence", "YES"
         ]
         app.launch()
@@ -45,7 +52,7 @@ final class ScreenshotTests: XCTestCase {
 
     @MainActor
     func testAppStoreScreenshots() throws {
-        XCTAssertTrue(app.buttons[Self.tabIcons[0]].firstMatch.waitForExistence(timeout: 15), "No tabs")
+        XCTAssertTrue(tabButton(0).waitForExistence(timeout: 15), "No tabs")
 
         // For You: recovery, weekly goals and the generated gym workout.
         tab(0)
@@ -91,14 +98,17 @@ final class ScreenshotTests: XCTestCase {
         save("07-browse")
 
         // Settings with the Mono style (Graphite) picked, then back to Terrakotta.
+        // In another style's set, that style stays picked.
         tab(4)
-        let graphite = app.buttons["settings.theme.graphite"]
-        XCTAssertTrue(graphite.waitForExistence(timeout: 5))
-        graphite.tap()
+        let shown = app.buttons["settings.theme.\(theme ?? "graphite")"]
+        XCTAssertTrue(shown.waitForExistence(timeout: 5))
+        shown.tap()
         settle(1.5)
         save("08-settings-mono")
-        app.buttons["settings.theme.clay"].tap()
-        settle(1)
+        if theme == nil {
+            app.buttons["settings.theme.clay"].tap()
+            settle(1)
+        }
 
         // A gym workout with one set logged. Last, because it isn't saved:
         // the app is closed instead.
@@ -128,11 +138,25 @@ final class ScreenshotTests: XCTestCase {
         let button = app.buttons["BackButton"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 5), "No back button")
         button.tap()
+        // A tap during the push animation can get lost; try once more.
+        if !button.waitForNonExistence(timeout: 3), button.isHittable { button.tap() }
     }
 
     @MainActor
     private func tab(_ index: Int) {
-        app.buttons[Self.tabIcons[index]].firstMatch.tap()
+        tabButton(index).tap()
+    }
+
+    /// A tab by its icon. The bottom tab bar sometimes gives the icon's name
+    /// only to the image inside the button, so there it falls back to the
+    /// bar's buttons in order.
+    @MainActor
+    private func tabButton(_ index: Int) -> XCUIElement {
+        let byIcon = app.buttons[Self.tabIcons[index]].firstMatch
+        if byIcon.exists { return byIcon }
+        let inBar = app.tabBars.buttons.element(boundBy: index)
+        if inBar.exists { return inBar }
+        return byIcon
     }
 
     /// Lets animations, charts and async loading finish before a shot.

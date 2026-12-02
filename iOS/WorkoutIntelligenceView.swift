@@ -160,7 +160,12 @@ enum WorkoutCoach {
         let recovery = plan.recovery
         var lines: [String] = []
         lines.append("Workout: \(plan.split.displayName)")
-        if plan.isUserChosenSplit, let recommended = plan.recommendedSplit {
+        if let sessions = plan.fullBodyForSessionsPerWeek {
+            lines.append("Full body because the person trains about \(sessions) times a week: every area gets trained each session")
+        }
+        if let change = plan.change {
+            lines.append("Changed at the person's request: \"\(change.text)\"")
+        } else if plan.isUserChosenSplit, let recommended = plan.recommendedSplit {
             lines.append("Workout type: chosen by the user (the recommendation was \(recommended.displayName))")
         }
         lines.append("Exercises: " + plan.exercises.map { NSLocalizedString($0.name, comment: "Gym exercise name") }

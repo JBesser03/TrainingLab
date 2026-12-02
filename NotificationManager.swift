@@ -76,10 +76,10 @@ class NotificationManager {
     // MARK: - Requests
 
     private func requests(for plan: Plan) -> [UNNotificationRequest] {
-        switch plan.intervalType {
-        case "fixedDates":
+        switch plan.reminderType {
+        case .fixedDates:
             return plan.interval.compactMap { day, time in
-                guard let weekday = Self.weekdayNumber(for: day) else {
+                guard let weekday = PlanWeekday.number(for: day) else {
                     appLog("Plan reminder: unknown weekday '\(day)'")
                     return nil
                 }
@@ -92,14 +92,14 @@ class NotificationManager {
                 return UNNotificationRequest(identifier: reminderID(plan: plan, suffix: String(weekday)),
                                              content: content(), trigger: trigger)
             }
-        case "setAfterFinishedWorkout":
+        case .afterFinishedWorkout:
             guard let date = plan.interval["nextDate"], date > .now else { return [] }
             let components = Calendar.current.dateComponents(
                 [.year, .month, .day, .hour, .minute, .calendar, .timeZone], from: date)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             return [UNNotificationRequest(identifier: reminderID(plan: plan, suffix: "next"),
                                           content: content(), trigger: trigger)]
-        default:
+        case .none:
             return []
         }
     }
@@ -114,30 +114,5 @@ class NotificationManager {
         content.body = String(localized: "Don't forget to work out!")
         content.sound = .default
         return content
-    }
-
-    // MARK: - Weekday keys
-
-    /// `Calendar` weekday number (1 = Sunday) for a stored weekday key.
-    ///
-    /// Plans store the weekday under its translated name ("Monday", "Montag"),
-    /// in whatever language the app ran in when the plan was set up. Matching
-    /// only the current calendar's symbols broke reminders after a language
-    /// change or on a synced device in another language.
-    nonisolated static func weekdayNumber(for name: String) -> Int? {
-        let english = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
-        var candidates = [Calendar.current.weekdaySymbols, english]
-        for identifier in ["en", "de"] {
-            var calendar = Calendar(identifier: .gregorian)
-            calendar.locale = Locale(identifier: identifier)
-            candidates.append(calendar.weekdaySymbols)
-        }
-        candidates.append(english.map { NSLocalizedString($0, comment: "") })
-        for symbols in candidates {
-            if let index = symbols.firstIndex(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
-                return index + 1
-            }
-        }
-        return nil
     }
 }

@@ -42,10 +42,18 @@ class HealthKitManager: ObservableObject {
         set.insert(HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN)!)
         set.insert(HKObjectType.quantityType(forIdentifier: .restingHeartRate)!)
         set.insert(HKObjectType.categoryType(forIdentifier: .sleepAnalysis)!)
+        if #available(iOS 27, *) {
+            // The HRV measure readiness research uses; watches record it since
+            // watchOS 27 (`RecoveryMetricsProvider.preferredHRV`).
+            set.insert(HKObjectType.quantityType(forIdentifier: .heartRateVariabilityRMSSD)!)
+        }
         // Activity rings on the finished-workout summary.
         set.insert(HKObjectType.activitySummaryType())
         // Volume of bodyweight exercises (`BodyWeight`).
         set.insert(HKObjectType.quantityType(forIdentifier: .bodyMass)!)
+        // A swim's distance, lengths and strokes on its summary (`SwimDetails`).
+        set.insert(HKObjectType.quantityType(forIdentifier: .distanceSwimming)!)
+        set.insert(HKObjectType.quantityType(forIdentifier: .swimmingStrokeCount)!)
         #endif
         return set
     }()
@@ -66,6 +74,8 @@ class HealthKitManager: ObservableObject {
         #if os(iOS)
         // GPS routes for outdoor workouts (RunLocationManager).
         set.insert(HKSeriesType.workoutRoute())
+        // The distance of a swim logged on the iPhone (`SwimHealthWriter`).
+        set.insert(HKObjectType.quantityType(forIdentifier: .distanceSwimming)!)
         #endif
         return set
     }()

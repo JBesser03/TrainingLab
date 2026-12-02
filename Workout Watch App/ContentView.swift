@@ -17,6 +17,8 @@ struct ContentView: View {
     @EnvironmentObject var watchWorkoutManager: WatchWorkoutManager
     @EnvironmentObject var healthKitManager: HealthKitManager
     @State private var healthAccessMissing = false
+    /// A swim asks for its pool first: HealthKit counts lengths by it.
+    @State private var choosingSwimPool = false
     @ObservedObject private var connectivity = WatchConnectivityManager.shared
 
     @Environment(\.modelContext) var modelContext
@@ -107,7 +109,11 @@ struct ContentView: View {
                     // is localized here rather than only in the row.
                     ForEach(quickStartTypes, id: \.type) { item in
                         WorkoutTypeRow(title: item.name, type: item.type) {
-                            startWorkout(type: item.type, workoutName: item.name)
+                            if item.type == .swimming {
+                                choosingSwimPool = true
+                            } else {
+                                startWorkout(type: item.type, workoutName: item.name)
+                            }
                         }
                     }
                 }
@@ -124,6 +130,14 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Workouts")
+            .sheet(isPresented: $choosingSwimPool) {
+                SwimPoolPicker { pool in
+                    choosingSwimPool = false
+                    SwimPool.lastUsed = pool
+                    startWorkout(type: .swimming,
+                                 workoutName: NSLocalizedString("Swimming", comment: "Watch quick start"))
+                }
+            }
             .onAppear {
                 requestStateRefresh()
                 healthAccessMissing = HKHealthStore.shared.authorizationStatus(for: .workoutType()) != .sharingAuthorized
@@ -434,5 +448,34 @@ struct WorkoutHistoryRow: View {
                 .foregroundStyle(.tint)
         }
         .contentShape(Rectangle())
+    }
+}
+
+
+/// Where the swim is: HealthKit needs the pool length to count lengths and
+/// distance. The last choice comes first.
+struct SwimPoolPicker: View {
+    let onPick: (SwimPool) -> Void
+
+    var body: some View {
+        List {
+            ForEach(SwimPool.allCases) { pool in
+                Button {
+                    onPick(pool)
+                } label: {
+                    HStack {
+                        Image(systemName: pool == .openWater ? "water.waves" : "figure.pool.swim")
+                            .foregroundStyle(.cyan)
+                        Text(pool.displayName)
+                        Spacer()
+                        if pool == SwimPool.lastUsed {
+                            Image(systemName: "checkmark")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle(NSLocalizedString("Where are you swimming?", comment: "Watch: swim pool choice title"))
     }
 }

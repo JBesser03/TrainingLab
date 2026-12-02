@@ -14,9 +14,11 @@
 import Testing
 import Foundation
 import HealthKit
+import ImageIO
 import SwiftData
 import UIKit
 @testable import Workout_Multiplatform
+import Evaluations
 
 // MARK: - WatchMessage delivery
 
@@ -29,7 +31,7 @@ struct WatchMessageDeliveryTests {
     @Test func discreteEventsRequireGuaranteedDelivery() {
         let discrete: [WatchMessage] = [
             .workoutStart, .workoutPause, .workoutResume, .workoutEnd,
-            .exerciseStart, .exerciseComplete, .workoutJoin
+            .exerciseStart, .workoutJoin
         ]
         for message in discrete {
             #expect(
@@ -45,9 +47,7 @@ struct WatchMessageDeliveryTests {
     /// `.workoutState` push was queued every tick.
     @Test func continuousEventsDoNotRequireGuaranteedDelivery() {
         let continuous: [WatchMessage] = [
-            .workoutState, .timerSync, .healthKitUpdate,
-            .heartRateUpdate, .caloriesUpdate, .requestSync,
-            .authorizationStatus
+            .workoutState, .timerSync, .healthKitUpdate, .requestSync
         ]
         for message in continuous {
             #expect(
@@ -258,7 +258,7 @@ struct RecoveryEstimatorTests {
                         rhr: Double? = nil, rhrBase: Double? = nil,
                         sleep: Double? = nil,
                         acute: Double = 0, chronic: Double? = nil) -> RecoveryInputs {
-        RecoveryInputs(hrvSDNN: hrv, hrvBaseline: hrvBase,
+        RecoveryInputs(hrv: hrv, hrvBaseline: hrvBase,
                        restingHR: rhr, restingHRBaseline: rhrBase,
                        sleepHoursLastNight: sleep,
                        acuteLoad: acute, chronicLoad: chronic)
@@ -548,6 +548,40 @@ struct WorkoutStateRestFieldTests {
         let decoded = try JSONDecoder().decode(WorkoutState.self, from: JSONEncoder().encode(end))
         #expect(decoded.discarded == true)
     }
+
+    /// `updated` keeps everything but the one-shot fields, which each update
+    /// sets for itself alone — as the field-by-field rebuilds it replaced did.
+    @Test func updatedCarriesStateButNotOneShotFields() {
+        let state = WorkoutState(workoutId: "w", workoutName: "Push", isActive: true,
+                                 currentExerciseId: "e", currentExerciseName: "Dips",
+                                 currentExerciseIndex: 2, totalExercises: 4, elapsedTime: 100,
+                                 workoutActivityType: 37, workoutLocationType: 3,
+                                 isResting: true, restSecondsRemaining: 30,
+                                 discarded: true, currentExerciseReps: 12)
+        let paused = state.updated { $0.isPaused = true }
+        #expect(paused.isPaused)
+        #expect(paused.workoutId == "w" && paused.workoutName == "Push" && paused.isActive)
+        #expect(paused.currentExerciseId == "e" && paused.currentExerciseName == "Dips")
+        #expect(paused.currentExerciseIndex == 2 && paused.totalExercises == 4 && paused.elapsedTime == 100)
+        #expect(paused.workoutActivityType == 37 && paused.workoutLocationType == 3)
+        #expect(paused.isResting == true && paused.restSecondsRemaining == 30)
+        #expect(paused.discarded == false)
+        #expect(paused.currentExerciseReps == nil)
+    }
+
+    /// Missing rest fields (a payload from an older build) come out as
+    /// `false` / `0`, not nil: the watch reacts to `isResting` changing.
+    @Test func updatedNormalizesMissingRestFields() throws {
+        let legacy = """
+        {"workoutId":"x","workoutName":"y","isActive":true,"isPaused":false,\
+        "currentExerciseIndex":0,"totalExercises":0,"elapsedTime":0,\
+        "exerciseElapsedTime":0,"workoutActivityType":63,"workoutLocationType":0}
+        """.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(WorkoutState.self, from: legacy)
+        let resumed = decoded.updated { $0.isPaused = false }
+        #expect(resumed.isResting == false)
+        #expect(resumed.restSecondsRemaining == 0)
+    }
 }
 
 // MARK: - WeightUnit conversion / formatting
@@ -731,8 +765,6 @@ struct FinishedWorkoutPersistenceTests {
 
     /// In-memory SwiftData context mirroring the app's schema.
     private func makeContext() throws -> ModelContext {
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
         let container = try ModelContainer(
             for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -869,8 +901,6 @@ struct iOSWorkoutObserverWatchEndTests {
     /// banner can open it; a watch quick start (random id) is not.
     @Test func watchStartedWorkoutIsFoundOnPhone() async throws {
         let connectivity = WatchConnectivityManager.shared
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
         let container = try ModelContainer(
             for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -1083,7 +1113,15 @@ struct GymExerciseCatalogCompletenessTests {
     /// A count drift here means an entry was accidentally dropped or
     /// duplicated. Seed ids are permanent, so this number only ever grows.
     @Test func catalogHasExpectedSize() {
-        #expect(GymExerciseCatalog.all.count == 170)
+        #expect(GymExerciseCatalog.all.count == 215)
+    }
+
+    /// Names are dedup keys: `deduplicateExercises` groups exercises by
+    /// lowercased name, so two catalog entries sharing one would be merged
+    /// on every device.
+    @Test func seedNamesAreUnique() {
+        let names = GymExerciseCatalog.all.map { $0.name.lowercased() }
+        #expect(Set(names).count == names.count)
     }
 
     /// The muscle-group filters shown in the UI must each have something behind
@@ -1094,9 +1132,13 @@ struct GymExerciseCatalogCompletenessTests {
                                             .chest, .shoulders, .cardio, .hiit, .yoga,
                                             .mobilityFlexibility]
         for group in browsable {
-            let matches = GymExerciseCatalog.all.filter { $0.muscleGroup == group.rawValue }
+            let groups = group.exerciseFilterGroups
+            let matches = GymExerciseCatalog.all.filter { groups.contains($0.muscleGroup) }
             #expect(!matches.isEmpty, "\(group.displayName) has no exercises")
         }
+        // "Upper body" shows the chest, back, shoulder and arm work.
+        let upper = WorkoutCategory.upperbody.exerciseFilterGroups
+        #expect(GymExerciseCatalog.all.filter { upper.contains($0.muscleGroup) }.count >= 60)
     }
 
     /// The staple barbell lifts every gym-goer searches for must exist, under a
@@ -1126,6 +1168,71 @@ struct GymExerciseCatalogCompletenessTests {
         // Rear delts and traps go with the pulling, not the pressing.
         #expect(def("seed-exercise-face-pull")?.bucket == .pull)
         #expect(def("seed-exercise-shrugs")?.bucket == .pull)
+    }
+
+    /// Every strength exercise is reachable by some type of day: its bucket
+    /// and its muscle group belong to the same split. Good Morning (Back,
+    /// legs bucket) and the rear-delt work (Shoulders, pull bucket) weren't —
+    /// no generated session could ever pick them.
+    @Test func everyStrengthExerciseFitsSomeDay() {
+        let strength: Set<TrainingBucket> = [.push, .pull, .legs, .core]
+        let unreachable = GymExerciseCatalog.all.filter { def in
+            strength.contains(def.bucket) && !GymSplit.allCases.contains { split in
+                split.trainingBuckets.contains(def.bucket) && split.targetedMuscleGroups.contains(def.muscleGroup)
+            }
+        }
+        #expect(unreachable.isEmpty, "No day can pick: \(unreachable.map(\.name))")
+    }
+
+    /// A day's third main lift used to have one candidate: after a squat and
+    /// a hinge, only Hip Thrust was left on leg day; after two presses, only
+    /// Dips on push day. Over two weeks both now vary.
+    @Test func thirdMainLiftVaries() {
+        let all = Set(Equipment.allCases.map(\.rawValue))
+        let ready = RecoveryEstimate(score: 85, band: .ready, factors: [], hasHealthData: true)
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        func days(_ split: GymSplit) -> [[String]] {
+            (0..<14).compactMap { day in
+                PersonalizedWorkoutGenerator(availableEquipment: all, history: [])
+                    .generate(recovery: ready, now: start.addingTimeInterval(Double(day) * 86_400), split: split)?
+                    .exercises.map(\.id)
+            }
+        }
+        let legs = days(.leg), push = days(.push)
+        #expect(legs.count == 14 && push.count == 14)
+        // Moderate days and a home setup, where one triceps compound used to win every time.
+        let moderate = RecoveryEstimate(score: 60, band: .moderate, factors: [], hasHealthData: true)
+        let home = Set([Equipment.dumbbells, .weightBench, .exerciseMat].map(\.rawValue))
+        for (equipment, recovery) in [(all, moderate), (home, ready), (home, moderate)] {
+            var counts: [String: Int] = [:]
+            for day in 0..<14 {
+                for id in PersonalizedWorkoutGenerator(availableEquipment: equipment, history: [])
+                    .generate(recovery: recovery, now: start.addingTimeInterval(Double(day) * 86_400), split: .push)?
+                    .exercises.map(\.id) ?? [] { counts[id, default: 0] += 1 }
+            }
+            let tricepsCompounds = ["seed-exercise-dips", "seed-exercise-close-grip-bench-press"]
+            for id in tricepsCompounds {
+                #expect((counts[id] ?? 0) < 10, "\(id) on \(counts[id] ?? 0) of 14 push days (\(recovery.band))")
+            }
+        }
+        let hipThrusts = legs.filter { $0.contains("seed-exercise-hip-thrust") }.count
+        #expect(hipThrusts < 10, "Hip Thrust on \(hipThrusts) of 14 leg days")
+        let lunges = Set(legs.flatMap { $0 }.filter { GymExerciseCatalog.byID[$0]?.pattern == .lunge })
+        #expect(lunges.count >= 2, "Leg days rotate only \(lunges) as lunges")
+        let dips = push.filter { $0.contains("seed-exercise-dips") }.count
+        #expect(dips < 10, "Dips on \(dips) of 14 push days")
+    }
+
+    /// Filed where people look for them and where the work happens.
+    @Test func exercisesAreFiledByTheMusclesTheyTrain() {
+        for id in ["seed-exercise-sumo-deadlift", "seed-exercise-trap-bar-deadlift", "seed-exercise-good-morning"] {
+            #expect(def(id)?.muscleGroup == WorkoutCategory.legs.rawValue, "\(id) is leg work")
+            #expect(def(id)?.bucket == .legs, "\(id) belongs on leg day")
+        }
+        #expect(def("seed-exercise-dead-hang")?.muscleGroup == WorkoutCategory.arms.rawValue)
+        #expect(def("seed-exercise-battle-ropes")?.muscleGroup == WorkoutCategory.hiit.rawValue)
+        // Pull days reach the rear delts and traps filed under Shoulders.
+        #expect(GymSplit.pull.targetedMuscleGroups.contains(WorkoutCategory.shoulders.rawValue))
     }
 
     /// An exercise that needs a machine, a bar or a bench must say so, or it
@@ -1429,8 +1536,6 @@ struct TemplateCatalogSeedingTests {
 
     /// In-memory SwiftData context mirroring the app's schema.
     private func makeContext() throws -> ModelContext {
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
         let container = try ModelContainer(
             for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -1461,6 +1566,75 @@ struct TemplateCatalogSeedingTests {
         // of every movement it touches.
         let exerciseIDs = try ctx.fetch(FetchDescriptor<Exercise>()).map(\.id)
         #expect(Set(exerciseIDs).count == exerciseIDs.count, "re-seeding duplicated exercises")
+    }
+
+    /// Every preset runs for its weeks: as many sessions as its schedule
+    /// says, its workouts in turn (or climbing its levels), each workout
+    /// linked to the plan once — and a second launch keeps the progress.
+    @Test func presetPlansRunForWeeks() throws {
+        let ctx = try makeContext()
+        let plans = seedTemplateCatalog(modelContext: ctx, existingExercises: []).plans
+        #expect(Set(plans.map(\.id)) == Set(PresetPlanSchedule.lengths.keys))
+        for plan in plans {
+            let length = try #require(PresetPlanSchedule.lengths[plan.id])
+            let sequence = plan.workoutsSequenceIDs
+            #expect(sequence.count == length.sessions, "\(plan.id): \(sequence.count) sessions")
+            #expect(sequence.count >= 12, "\(plan.id) is too short to be a training block")
+            for workout in plan.workouts ?? [] {
+                #expect(workout.plan?.filter { $0.id == plan.id }.count == 1, "\(plan.id) linked twice to \(workout.id)")
+            }
+        }
+        let starter = try #require(plans.first { $0.id == "seed-plan-full-body-starter" })
+        let distinct = Array(starter.workoutsSequenceIDs.prefix(2))
+        #expect(distinct[0] != distinct[1])
+        #expect(starter.workoutsSequenceIDs.enumerated().allSatisfy { $0.element == distinct[$0.offset % 2] },
+                "Full body should alternate A and B")
+        // The progression plans climb: each level for two weeks, in order.
+        let core = try #require(plans.first { $0.id == "seed-plan-core-progression" })
+        let levels = core.workoutsSequenceIDs.reduce(into: [String]()) { if $0.last != $1 { $0.append($1) } }
+        #expect(levels.count == 3)
+        #expect(PresetPlanSchedule.week(ofSession: 6, planID: core.id) == 3)
+
+        // Progress survives the next launch's reconcile.
+        starter.finishedWorkoutsSequence = Array(starter.workoutsSequenceIDs.prefix(5))
+        let existing = (try? ctx.fetch(FetchDescriptor<Exercise>())) ?? []
+        _ = seedTemplateCatalog(modelContext: ctx, existingExercises: existing)
+        #expect(starter.finishedWorkoutsSequence.count == 5)
+        #expect(starter.firstIncompleteSlot() == 5)
+    }
+
+    /// The plan screen scrolls to the next session once it's past the first
+    /// two, and not at all when every session is done.
+    @Test func planScreenScrollsToTheNextSession() {
+        let row = { (done: Int, total: Int) -> [PlanWorkoutRowState] in
+            (0..<total).map { $0 < done ? .completed : $0 == done ? .current : .upcoming }
+        }
+        #expect(PlanPreview.scrollTarget(for: row(0, 24)) == nil)
+        #expect(PlanPreview.scrollTarget(for: row(1, 24)) == nil)
+        #expect(PlanPreview.scrollTarget(for: row(2, 24)) == 2)
+        #expect(PlanPreview.scrollTarget(for: row(17, 24)) == 17)
+        #expect(PlanPreview.scrollTarget(for: row(24, 24)) == nil)
+    }
+
+    /// Updating the app moves a preset that still has the sequence the app
+    /// shipped onto its weeks, but leaves one the user edited alone.
+    @Test func updateKeepsEditedPresetSequences() throws {
+        let ctx = try makeContext()
+        let plans = seedTemplateCatalog(modelContext: ctx, existingExercises: []).plans
+        let starter = try #require(plans.first { $0.id == "seed-plan-full-body-starter" })
+        let cycle = Array(starter.workoutsSequenceIDs.prefix(2))
+        let ppl = try #require(plans.first { $0.id == "seed-plan-ppl-beginner" })
+        let edited = Array(ppl.workoutsSequenceIDs.prefix(3).reversed()) + [cycle[0]]
+
+        starter.workoutsSequenceIDs = cycle          // as the previous version shipped it
+        starter.finishedWorkoutsSequence = cycle
+        ppl.workoutsSequenceIDs = edited             // changed in the plan editor
+        let existing = (try? ctx.fetch(FetchDescriptor<Exercise>())) ?? []
+        _ = seedTemplateCatalog(modelContext: ctx, existingExercises: existing)
+
+        #expect(starter.workoutsSequenceIDs.count == 24)
+        #expect(starter.firstIncompleteSlot() == 2, "the two sessions done stay done")
+        #expect(ppl.workoutsSequenceIDs == edited)
     }
 
     /// Re-seeding over content that has drifted must pull it back to the
@@ -2056,9 +2230,11 @@ struct RecommendationAccuracyTests {
                                muscleGroup: category.rawValue, exercisesSequenceID: [])
     }
 
+    /// The rotation's pick; a full-body day isn't part of it (it's chosen by
+    /// sessions a week, `FullBodyAndPaceTests`).
     private func bestSplit(history: [FinishedWorkout]) -> GymSplit? {
         let lastTrained = PersonalizedWorkoutGenerator.lastTrainedByBucket(history: history)
-        return GymSplit.allCases.max {
+        return GymSplit.allCases.filter { $0 != .fullBody }.max {
             PersonalizedWorkoutGenerator.freshness(for: $0, lastTrained: lastTrained, now: now)
                 < PersonalizedWorkoutGenerator.freshness(for: $1, lastTrained: lastTrained, now: now)
         }
@@ -2216,7 +2392,7 @@ struct RecommendationAccuracyTests {
 
     @Test func allSignalsMeansFullConfidence() {
         let estimate = RecoveryEstimator.estimate(from: RecoveryInputs(
-            hrvSDNN: 60, hrvBaseline: 55, restingHR: 55, restingHRBaseline: 56,
+            hrv: 60, hrvBaseline: 55, restingHR: 55, restingHRBaseline: 56,
             sleepHoursLastNight: 7.5, acuteLoad: 60, chronicLoad: 60))
         #expect(estimate.signals == Set(RecoverySignal.allCases))
         #expect(abs(estimate.confidence - 1) < 0.0001)
@@ -2273,8 +2449,6 @@ struct RecommendationAccuracyTests {
 
     /// Skipped rep-based exercises don't count as trained once sets were logged.
     @Test func performedExercisesDropSkippedOnes() throws {
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
         let container = try ModelContainer(
             for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
@@ -2311,8 +2485,8 @@ struct PersonalBaselineTests {
     /// The same 10% HRV dip matters more for someone whose HRV is normally
     /// very stable than for someone whose HRV swings a lot day to day.
     @Test func hrvIsJudgedAgainstPersonalSpread() {
-        let stable = RecoveryInputs(hrvSDNN: 45, hrvHistory: Self.repeated([49, 50, 51]))
-        let noisy = RecoveryInputs(hrvSDNN: 45, hrvHistory: Self.repeated([35, 50, 65]))
+        let stable = RecoveryInputs(hrv: 45, hrvHistory: Self.repeated([49, 50, 51]))
+        let noisy = RecoveryInputs(hrv: 45, hrvHistory: Self.repeated([35, 50, 65]))
         let stableImpact = RecoveryEstimator.hrvImpact(hrv: 45, inputs: stable)!.impact
         let noisyImpact = RecoveryEstimator.hrvImpact(hrv: 45, inputs: noisy)!.impact
         #expect(stableImpact < noisyImpact)
@@ -2321,7 +2495,7 @@ struct PersonalBaselineTests {
 
     /// Too little history falls back to the plain ratio against the baseline.
     @Test func shortHistoryFallsBackToRatio() {
-        let inputs = RecoveryInputs(hrvSDNN: 50, hrvBaseline: 50, hrvHistory: [40, 60])
+        let inputs = RecoveryInputs(hrv: 50, hrvBaseline: 50, hrvHistory: [40, 60])
         #expect(RecoveryEstimator.hrvImpact(hrv: 50, inputs: inputs)!.impact == 0)
     }
 
@@ -2532,8 +2706,6 @@ struct SeedDeduplicationTests {
     private let container: ModelContainer
 
     init() throws {
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
         container = try ModelContainer(
             for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -2678,15 +2850,57 @@ struct SeedDeduplicationTests {
 @Suite("Plan reminder weekday keys")
 struct PlanReminderWeekdayTests {
 
-    /// Plans store the weekday under the name shown when the plan was set up.
-    /// Both languages must resolve regardless of the current one, or reminders
-    /// break after a language change or on a synced device.
+    /// Older builds stored the weekday under the name shown when the plan was
+    /// set up. Both languages must resolve regardless of the current one, or
+    /// reminders break after a language change or on a synced device.
     @Test func resolvesEnglishAndGermanNames() {
-        #expect(NotificationManager.weekdayNumber(for: "Sunday") == 1)
-        #expect(NotificationManager.weekdayNumber(for: "Monday") == 2)
-        #expect(NotificationManager.weekdayNumber(for: "Montag") == 2)
-        #expect(NotificationManager.weekdayNumber(for: "samstag") == 7)
-        #expect(NotificationManager.weekdayNumber(for: "nextDate") == nil)
+        #expect(PlanWeekday.number(for: "Sunday") == 1)
+        #expect(PlanWeekday.number(for: "Monday") == 2)
+        #expect(PlanWeekday.number(for: "Montag") == 2)
+        #expect(PlanWeekday.number(for: "samstag") == 7)
+        #expect(PlanWeekday.number(for: "nextDate") == nil)
+    }
+
+    /// Translated keys become the English storage keys; "nextDate" stays.
+    @Test func normalizesTranslatedKeys() {
+        let monday = Date(timeIntervalSince1970: 1_000)
+        let friday = Date(timeIntervalSince1970: 2_000)
+        let next = Date(timeIntervalSince1970: 3_000)
+        let normalized = PlanWeekday.normalized(["Montag": monday, "Friday": friday, "nextDate": next])
+        #expect(normalized == ["Monday": monday, "Friday": friday, "nextDate": next])
+    }
+
+    /// A day stored under both names keeps the time under its English key.
+    @Test func englishKeyWinsOverTranslatedDuplicate() {
+        let english = Date(timeIntervalSince1970: 1_000)
+        let german = Date(timeIntervalSince1970: 2_000)
+        #expect(PlanWeekday.normalized(["Monday": english, "Montag": german]) == ["Monday": english])
+    }
+
+    /// The bug: a plan set up in German showed no days in English.
+    @Test func describesTranslatedKeysInCurrentLanguage() {
+        let date = Date()
+        let text = Plan.reminderDescription(interval: ["Montag": date, "Dienstag": date, "Donnerstag": date],
+                                            type: .fixedDates)
+        let monday = PlanWeekday.displayName(for: "Monday")
+        let tuesday = PlanWeekday.displayName(for: "Tuesday")
+        let thursday = PlanWeekday.displayName(for: "Thursday")
+        #expect(text == "\(monday)-\(tuesday), \(thursday)")
+    }
+
+    /// The raw values are what `Plan.intervalType` stores (and syncs).
+    @Test func reminderTypeKeepsStoredValues() {
+        #expect(PlanReminderType.none.rawValue == "")
+        #expect(PlanReminderType.fixedDates.rawValue == "fixedDates")
+        #expect(PlanReminderType.afterFinishedWorkout.rawValue == "setAfterFinishedWorkout")
+        let plan = Plan(goal: 1, infoText: "", muscleGroup: 1, name: "P", interval: [:], intervalType: "setAfterFinishedWorkout")
+        #expect(plan.reminderType == .afterFinishedWorkout)
+    }
+
+    @Test func noRemindersDescribeAsEmpty() {
+        #expect(Plan.reminderDescription(interval: [:], type: .none) == "")
+        #expect(Plan.reminderDescription(interval: [:], type: .fixedDates) == "")
+        #expect(Plan.reminderDescription(interval: [:], type: .afterFinishedWorkout) == "")
     }
 }
 
@@ -2919,8 +3133,6 @@ struct WeeklyGoalSportTests {
 struct ExercisePlanTests {
 
     private func makeContext() throws -> ModelContext {
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
         let container = try ModelContainer(
             for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -3138,6 +3350,38 @@ struct TrainingAidTests {
         let suggestion = ProgressionAdvisor.suggestion(lastSets: [set(lb.toKilograms(135), 8)], targetReps: 8, stepKg: lb.toKilograms(2.5))
         guard case .addWeight(let kg)? = suggestion else { Issue.record("No suggestion in pounds"); return }
         #expect(abs(lb.fromKilograms(kg) - 137.5) < 0.001)
+    }
+
+    @Test func lowRecoveryStartsLighter() {
+        let last = [set(60, 8), set(60, 8)]
+        // 90 % of 60 is 54 → down to the step: 52.5.
+        #expect(ProgressionAdvisor.advice(recentSessions: [last], targetReps: 8, stepKg: 2.5, lowRecovery: true)
+                == .lighten(toKg: 52.5, reason: .lowRecovery))
+        // Without weight there's nothing to take off: repeat last time.
+        #expect(ProgressionAdvisor.advice(recentSessions: [[set(0, 12)]], targetReps: 12, stepKg: 2.5, lowRecovery: true) == nil)
+        // A normal day keeps the usual progression.
+        #expect(ProgressionAdvisor.advice(recentSessions: [last], targetReps: 8, stepKg: 2.5, lowRecovery: false)
+                == .addWeight(toKg: 62.5))
+    }
+
+    @Test func threeShortSessionsAtOneWeightLighten() {
+        let short = [set(80, 5), set(80, 4)]
+        #expect(ProgressionAdvisor.advice(recentSessions: [short, short, short], targetReps: 5, stepKg: 2.5, lowRecovery: false)
+                == .lighten(toKg: 70, reason: .stalled))   // 72 → 70
+        // Two short sessions aren't a stall yet.
+        #expect(ProgressionAdvisor.advice(recentSessions: [short, short], targetReps: 5, stepKg: 2.5, lowRecovery: false) == nil)
+        // Short at a heavier weight than before is progress, not a stall.
+        let lighterBefore = [set(77.5, 5), set(77.5, 4)]
+        #expect(ProgressionAdvisor.advice(recentSessions: [short, short, lighterBefore], targetReps: 5, stepKg: 2.5, lowRecovery: false) == nil)
+        // A session that made every rep breaks the run.
+        #expect(ProgressionAdvisor.advice(recentSessions: [short, [set(80, 5), set(80, 5)], short], targetReps: 5, stepKg: 2.5, lowRecovery: false) == nil)
+    }
+
+    @Test func lighterIsAlwaysAWholeStepDown() {
+        #expect(ProgressionAdvisor.lighter(than: 20, stepKg: 2.5) == 17.5)   // 18 → 17.5
+        #expect(ProgressionAdvisor.lighter(than: 10, stepKg: 2.5) == 7.5)    // 9 → 7.5, one step at least
+        #expect(ProgressionAdvisor.lighter(than: 2.5, stepKg: 2.5) == nil)   // nothing lighter than one step
+        #expect(ProgressionAdvisor.lighter(than: 0, stepKg: 2.5) == nil)
     }
 
     @Test func repeatsAfterAShortSetOrAFailedOne() {
@@ -3521,8 +3765,6 @@ struct WatchEndTests {
 struct LoadingEquipmentAndCalorieTests {
 
     private func makeContext() throws -> ModelContext {
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
         let container = try ModelContainer(
             for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
@@ -3618,5 +3860,1413 @@ struct LoadingEquipmentAndCalorieTests {
         #expect(sledOnly.loggingDetails.bodyweightExerciseIDs.isEmpty)
         #expect(sledOnly.loggingDetails.bodyWeightKg == nil)
         #expect(!removeSmithSledFromBodyweightLogs(modelContext: context), "Idempotent")
+    }
+}
+
+// MARK: - Item managers
+
+@Suite("Item managers")
+@MainActor
+struct ItemManagerTests {
+
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(
+            for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        return ModelContext(container)
+    }
+
+    @Test func addsExerciseFromDummy() throws {
+        let ctx = try makeContext()
+        var dummy = AddExerciseDummy()
+        dummy.name = "Curl"
+        dummy.repCount = 10
+        dummy.duration = 30
+        ExerciseItemManager.addItem(fromDummy: dummy, in: ctx)
+        let saved = try ctx.fetch(FetchDescriptor<Exercise>())
+        #expect(saved.map(\.name) == ["Curl"])
+        #expect(saved.first?.repCount == 10)
+        // Rep-based: no work duration.
+        #expect(saved.first?.duration == nil)
+    }
+
+    /// Deleting an exercise also takes it out of the workouts that list it.
+    @Test func deletingExerciseRemovesItFromWorkouts() throws {
+        let ctx = try makeContext()
+        let exercise = Exercise(id: "ex", difficultyInt: 2, equipment: [], muscleGroup: 1, name: "Dips")
+        ctx.insert(exercise)
+        let workout = Workout(id: "w", infoText: "", isUserGenerated: true, muscleGroup: 1, setLength: 3,
+                              straightSets: false, difficultyInt: 2, name: "Push", duration: 10,
+                              exercisesSequenceID: ["ex", "other", "ex"], finishedExercisesSequence: [],
+                              workoutActivityType: 50, workoutSessionLocation: 1)
+        ctx.insert(workout)
+        ExerciseItemManager.delete(exercise: exercise, in: ctx)
+        #expect(try ctx.fetch(FetchDescriptor<Exercise>()).isEmpty)
+        #expect(workout.exercisesSequenceID == ["other"])
+    }
+
+    @Test func addsWorkoutFromDummy() throws {
+        let ctx = try makeContext()
+        var dummy = AddWorkoutDummy()
+        dummy.workoutName = "Legs"
+        dummy.exercisesSequenceID = ["a", "b"]
+        WorkoutItemManager.addWorkout(fromDummy: dummy, in: ctx)
+        let saved = try ctx.fetch(FetchDescriptor<Workout>())
+        #expect(saved.map(\.name) == ["Legs"])
+        #expect(saved.first?.exercisesSequenceID == ["a", "b"])
+        #expect(saved.first?.isUserGenerated == true)
+    }
+
+    /// Deleting a workout also takes it out of the plans that list it.
+    @Test func deletingWorkoutRemovesItFromPlans() throws {
+        let ctx = try makeContext()
+        let workout = Workout(id: "w", infoText: "", isUserGenerated: true, muscleGroup: 1, setLength: 3,
+                              straightSets: false, difficultyInt: 2, name: "Push", duration: 10,
+                              exercisesSequenceID: [], finishedExercisesSequence: [],
+                              workoutActivityType: 50, workoutSessionLocation: 1)
+        ctx.insert(workout)
+        let plan = Plan(goal: 1, infoText: "", muscleGroup: 1, name: "P", interval: [:], intervalType: "",
+                        workoutsSequenceIDs: ["w", "x"], finishedWorkoutsSequence: ["w"])
+        ctx.insert(plan)
+        WorkoutItemManager.delete(workout: workout, in: ctx)
+        #expect(try ctx.fetch(FetchDescriptor<Workout>()).isEmpty)
+        #expect(plan.workoutsSequenceIDs == ["x"])
+        #expect(plan.finishedWorkoutsSequence.isEmpty)
+    }
+}
+
+// MARK: - HRV measure (SDNN / RMSSD)
+
+@Suite("HRV measure choice")
+struct HRVMeasureTests {
+
+    private typealias Reading = RecoveryMetricsProvider.HRVReading
+    private let week = Array(repeating: 50.0, count: RecoveryEstimator.minBaselineDays)
+
+    /// RMSSD takes over only with a full baseline of its own.
+    @Test func rmssdWithFullBaselineIsPreferred() {
+        let choice = RecoveryMetricsProvider.preferredHRV(rmssd: Reading(recent: 60, history: week),
+                                                          sdnn: Reading(recent: 45, history: week))
+        #expect(choice.metric == .rmssd)
+        #expect(choice.reading.recent == 60)
+    }
+
+    /// A watch that just started recording RMSSD keeps scoring on SDNN.
+    @Test func newRmssdKeepsSdnnUntilItsBaselineIsFull() {
+        let choice = RecoveryMetricsProvider.preferredHRV(rmssd: Reading(recent: 60, history: [55, 58]),
+                                                          sdnn: Reading(recent: 45, history: week))
+        #expect(choice.metric == .sdnn)
+        #expect(choice.reading.recent == 45)
+    }
+
+    @Test func rmssdAloneIsUsedWithoutSdnn() {
+        let choice = RecoveryMetricsProvider.preferredHRV(rmssd: Reading(recent: 60, history: [55]),
+                                                          sdnn: Reading(recent: nil, history: []))
+        #expect(choice.metric == .rmssd)
+    }
+
+    /// Before iOS 27 (no RMSSD samples) nothing changes.
+    @Test func withoutRmssdSdnnIsUsed() {
+        let sdnn = Reading(recent: 45, history: [44, 46])
+        let choice = RecoveryMetricsProvider.preferredHRV(rmssd: Reading(), sdnn: sdnn)
+        #expect(choice.metric == .sdnn)
+        #expect(choice.reading == sdnn)
+    }
+
+    /// Readings taken asleep win over the rest of the night window.
+    @Test func readingPrefersSamplesTakenAsleep() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let night = RecoveryMetricsProvider.lastNightWindow(now: now, calendar: calendar)
+        let windows = RecoveryMetricsProvider.HRVWindows(
+            night: night, pastNights: [],
+            last24h: DateInterval(start: now.addingTimeInterval(-86_400), end: now), pastDayBlocks: [])
+        let asleepStart = night.start.addingTimeInterval(4 * 3600)
+        let asleep = [(start: asleepStart, end: asleepStart.addingTimeInterval(6 * 3600))]
+        let samples = [(date: night.start.addingTimeInterval(3600), value: 30.0),       // evening, awake
+                       (date: asleepStart.addingTimeInterval(3600), value: 70.0)]      // asleep
+        #expect(RecoveryMetricsProvider.hrvReading(samples, asleep: asleep, windows: windows).recent == 70)
+        // No sleep data: the whole night window.
+        #expect(RecoveryMetricsProvider.hrvReading(samples, asleep: [], windows: windows).recent == 50)
+    }
+}
+
+@Suite("Recovery baseline progress")
+struct RecoveryBaselineProgressTests {
+
+    /// A short history says it's still learning; a full one doesn't.
+    @Test func shortBaselineSaysHowFarAlong() {
+        let short = RecoveryEstimator.estimate(from: RecoveryInputs(hrv: 60, hrvBaseline: 50, hrvHistory: [50, 52, 48]))
+        let hrv = short.factors.first { $0.systemImage == "waveform.path.ecg" }
+        #expect(hrv?.detail.contains("3") == true)
+        #expect(hrv?.detail.contains(" · ") == true)
+
+        let full = RecoveryEstimator.estimate(from: RecoveryInputs(hrv: 60, hrvHistory: Array(repeating: 50, count: 10)))
+        let fullHRV = full.factors.first { $0.systemImage == "waveform.path.ecg" }
+        #expect(fullHRV != nil)
+        #expect(fullHRV?.detail.contains(" · ") == false)
+    }
+}
+
+// MARK: - Heart-rate zones
+
+@Suite("Heart-rate zones")
+struct HeartRateZoneTests {
+
+    private func times(_ minutes: [Double]) -> HeartRateZoneTimes {
+        HeartRateZoneTimes(zones: minutes.enumerated().map {
+            HeartRateZoneTimes.Zone(number: $0.offset + 1, lowerBPM: nil, upperBPM: nil, seconds: $0.element * 60)
+        })
+    }
+
+    /// Lowest zone 2, highest 9, any zone count.
+    @Test func zoneEffortSpansTheScale() {
+        #expect(HeartRateZoneTimes.effort(ofZone: 1, count: 5) == 2)
+        #expect(HeartRateZoneTimes.effort(ofZone: 5, count: 5) == 9)
+        #expect(HeartRateZoneTimes.effort(ofZone: 2, count: 3) == 5.5)
+    }
+
+    @Test func effortIsTimeWeighted() {
+        // 20 min easy, 20 min at the top: halfway.
+        #expect(times([20, 0, 0, 0, 20]).effort == 5.5)
+        // All in zone 3 of 5.
+        #expect(times([0, 0, 30, 0, 0]).effort == 5.5)
+    }
+
+    /// A few minutes of heart rate isn't a session's effort.
+    @Test func tooLittleDataHasNoEffort() {
+        #expect(times([2, 1, 0, 0, 0]).effort == nil)
+    }
+
+    @Test func heartRateFindsItsZone() {
+        let bounds: [(lower: Double?, upper: Double?)] = [(nil, 120), (120, 140), (140, 160), (160, nil)]
+        #expect(HealthMetrics.zoneNumber(bpm: 100, bounds: bounds) == 1)
+        #expect(HealthMetrics.zoneNumber(bpm: 120, bounds: bounds) == 2)   // a lower bound belongs to its zone
+        #expect(HealthMetrics.zoneNumber(bpm: 159.9, bounds: bounds) == 3)
+        #expect(HealthMetrics.zoneNumber(bpm: 190, bounds: bounds) == 4)
+        #expect(HealthMetrics.zoneNumber(bpm: 100, bounds: []) == nil)
+    }
+
+    /// Payloads from builds without the zone still decode.
+    @Test func metricsWithoutZoneDecode() throws {
+        let old = #"{"heartRate":130,"timestamp":0}"#.data(using: .utf8)!
+        let decoded = try JSONDecoder().decode(HealthMetrics.self, from: old)
+        #expect(decoded.heartRate == 130)
+        #expect(decoded.heartRateZone == nil)
+        let new = try JSONDecoder().decode(HealthMetrics.self,
+                                           from: JSONEncoder().encode(HealthMetrics(heartRate: 150, heartRateZone: 3)))
+        #expect(new.heartRateZone == 3)
+    }
+}
+
+@Suite("Zone-weighted training load")
+struct ZoneTrainingLoadTests {
+
+    private let start = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func finished(effort: Int?) -> FinishedWorkout {
+        let workout = FinishedWorkout(endDate: start.addingTimeInterval(3600), name: "Run", startDate: start,
+                                      muscleGroup: WorkoutCategory.cardio.rawValue,
+                                      workoutType: Int(HKWorkoutActivityType.running.rawValue),
+                                      exercisesSequenceID: [])
+        workout.perceivedEffort = effort
+        return workout
+    }
+
+    private var hardZones: ZoneSession {
+        ZoneSession(start: start.addingTimeInterval(30), end: start.addingTimeInterval(3590),
+                    zones: HeartRateZoneTimes(zones: (1...5).map {
+                        HeartRateZoneTimes.Zone(number: $0, lowerBPM: nil, upperBPM: nil, seconds: $0 == 5 ? 3000 : 0)
+                    }))
+    }
+
+    @Test func zonesSetTheEffortOfUnratedSessions() {
+        let sessions = TrainingLoad.sessions(history: [finished(effort: nil)], external: [], zoneSessions: [hardZones])
+        #expect(sessions[0].effort == 9)
+    }
+
+    /// The user's own rating comes first.
+    @Test func ratingBeatsZones() {
+        let sessions = TrainingLoad.sessions(history: [finished(effort: 4)], external: [], zoneSessions: [hardZones])
+        #expect(sessions[0].effort == 4)
+    }
+
+    @Test func otherAppsWorkoutsUseTheirZones() {
+        let ride = ExternalWorkout(start: start, end: start.addingTimeInterval(3600),
+                                   activityType: Int(HKWorkoutActivityType.cycling.rawValue))
+        #expect(TrainingLoad.sessions(history: [], external: [ride], zoneSessions: [hardZones])[0].effort == 9)
+        #expect(TrainingLoad.sessions(history: [], external: [ride])[0].effort == 5)
+    }
+}
+
+// MARK: - App Intents
+
+@Suite("App Intents", .serialized)
+@MainActor
+struct TrainingAppIntentTests {
+
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(
+            for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        return ModelContext(container)
+    }
+
+    private func workout(_ id: String, _ name: String, own: Bool, hidden: Bool = false, created: TimeInterval = 0) -> Workout {
+        let workout = Workout(id: id, infoText: "", isUserGenerated: own, muscleGroup: 1, setLength: 3,
+                              straightSets: false, difficultyInt: 2, name: name, duration: 30,
+                              exercisesSequenceID: [], finishedExercisesSequence: [],
+                              workoutActivityType: 50, workoutSessionLocation: 1)
+        workout.isHidden = hidden
+        workout.index = created   // `createdAt` is stored here
+        return workout
+    }
+
+    /// Own workouts first (newest first), then the catalog by name; hidden
+    /// ones (For You sessions, retired presets) never.
+    @Test func startableWorkoutsOrderAndFilter() throws {
+        let ctx = try makeContext()
+        ctx.insert(workout("c2", "Zeta", own: false))
+        ctx.insert(workout("c1", "Alpha", own: false))
+        ctx.insert(workout("o1", "Mine old", own: true, created: 100))
+        ctx.insert(workout("o2", "Mine new", own: true, created: 200))
+        ctx.insert(workout("h", "Hidden", own: true, hidden: true))
+        #expect(WorkoutEntityQuery.startableWorkouts(in: ctx).map(\.id) == ["o2", "o1", "c1", "c2"])
+    }
+
+    /// Pause / resume reach the running workout only through the handlers it
+    /// installs; with none, the intent says nothing is running.
+    @Test func pauseAndResumeNeedARunningWorkout() {
+        let session = WorkoutLiveSession.shared
+        session.clear()
+        #expect(session.pause() == false)
+        var paused = 0, resumed = 0
+        session.onPause = { paused += 1 }
+        session.onResume = { resumed += 1 }
+        #expect(session.pause())
+        #expect(session.resume())
+        #expect(paused == 1 && resumed == 1)
+        session.clear()
+        #expect(session.resume() == false)
+    }
+
+    /// "Start" hands the workout to the UI — unless one is already running.
+    @Test func startIntentRequestsTheWorkout() async throws {
+        let settings = SettingsManager.shared
+        let savedSnapshot = settings.resumeSnapshot
+        defer { settings.resumeSnapshot = savedSnapshot; IntentNavigator.shared.request = nil }
+        let entity = WorkoutEntity(workout("w1", "Push", own: true))
+
+        settings.resumeSnapshot = nil
+        IntentNavigator.shared.request = nil
+        _ = try await StartTrainingWorkoutIntent(workout: entity).perform()
+        #expect(IntentNavigator.shared.request == .init(workoutID: "w1", start: true))
+
+        IntentNavigator.shared.request = nil
+        settings.resumeSnapshot = ResumeSnapshot(workoutID: "other", workoutName: "Other", exerciseIndex: 0, setIndex: 0,
+                                                 setCount: 3, startDate: .now, loggedWeights: [:], loggedReps: [:])
+        _ = try await StartTrainingWorkoutIntent(workout: entity).perform()
+        #expect(IntentNavigator.shared.request == nil)
+    }
+}
+
+// MARK: - Workout recap facts
+
+@Suite("Workout recap facts")
+@MainActor
+struct WorkoutRecapFactsTests {
+
+    private let calendar = Calendar(identifier: .gregorian)
+
+    private func finished(_ name: String, endDaysAgo: Int, kg: Double, reps: Int, effort: Int? = nil) -> FinishedWorkout {
+        let end = Date(timeIntervalSince1970: 1_800_000_000).addingTimeInterval(Double(-endDaysAgo) * 86_400)
+        let workout = FinishedWorkout(endDate: end, name: name, startDate: end.addingTimeInterval(-45 * 60),
+                                      muscleGroup: 1, exercisesSequenceID: ["bench"])
+        workout.setWeights = ["bench": [kg, kg, kg]]
+        workout.setReps = ["bench": [reps, reps, reps]]
+        workout.perceivedEffort = effort
+        return workout
+    }
+
+    @Test func factsCompareWithTheLastSessionOfTheSameWorkout() {
+        let today = finished("Push", endDaysAgo: 0, kg: 60, reps: 8, effort: 7)
+        let lastPush = finished("Push", endDaysAgo: 3, kg: 55, reps: 8)
+        let olderPush = finished("Push", endDaysAgo: 10, kg: 50, reps: 8)
+        let pull = finished("Pull", endDaysAgo: 1, kg: 40, reps: 10)
+        let facts = WorkoutRecap.facts(for: today, exercises: [], history: [today, lastPush, olderPush, pull],
+                                       prExerciseIDs: [], unit: .kilograms, calendar: calendar)
+        #expect(facts.contains("Duration: 45 minutes"))
+        #expect(facts.contains("Sets logged: 3"))
+        #expect(facts.contains("How hard it felt: 7 of 10"))
+        #expect(facts.contains("Last time: 3 days ago"))
+        #expect(facts.contains("Volume last time"))
+        #expect(!facts.contains("First time"))
+    }
+
+    /// More exercises aren't progress: volume compares only what both had.
+    @Test func volumeComparesOnlySharedExercises() {
+        let today = finished("Push", endDaysAgo: 0, kg: 60, reps: 8)
+        today.setWeights["fly"] = [20, 20]
+        today.setReps["fly"] = [12, 12]
+        let last = finished("Push", endDaysAgo: 3, kg: 50, reps: 8)
+        let facts = WorkoutRecap.facts(for: today, exercises: [], history: [today, last],
+                                       prExerciseIDs: [], unit: .kilograms, calendar: calendar)
+        // Bench only: 3 × 60 × 8 = 1,440 now, 3 × 50 × 8 = 1,200 then.
+        #expect(facts.contains("Volume of the exercises also done last time: now"))
+        #expect(facts.contains(WeightUnit.kilograms.format(kilograms: 1440)))
+        #expect(facts.contains(WeightUnit.kilograms.format(kilograms: 1200)))
+        #expect(!facts.contains("Volume last time"))
+
+        let other = finished("Push", endDaysAgo: 3, kg: 50, reps: 8)
+        other.setWeights = ["dips": [0, 0]]
+        other.setReps = ["dips": [10, 10]]
+        let unrelated = WorkoutRecap.facts(for: today, exercises: [], history: [today, other],
+                                           prExerciseIDs: [], unit: .kilograms, calendar: calendar)
+        #expect(unrelated.contains("Different exercises than last time"))
+        #expect(!unrelated.contains("Volume"))
+    }
+
+    /// A recap is written once per workout and kept while its facts hold.
+    @Test func recapsAreKeptPerWorkout() throws {
+        let file = FileManager.default.temporaryDirectory.appending(path: "recaps-\(UUID().uuidString).json")
+        RecapStore.useFile(file)
+        defer {
+            try? FileManager.default.removeItem(at: file)
+            RecapStore.useFile(URL.cachesDirectory.appending(path: "workout-recaps.json"))
+        }
+        RecapStore.store("Strong push day.", for: "w1", facts: "A")
+        #expect(RecapStore.text(for: "w1", facts: "A") == "Strong push day.")
+        #expect(RecapStore.text(for: "w1", facts: "B") == nil)   // the facts changed
+        #expect(RecapStore.text(for: "w2", facts: "A") == nil)
+        // Read back from the file, as after a relaunch.
+        RecapStore.useFile(file)
+        #expect(RecapStore.text(for: "w1", facts: "A") == "Strong push day.")
+        // The oldest go once there are too many.
+        let start = Date(timeIntervalSince1970: 0)
+        for i in 0..<RecapStore.limit {
+            RecapStore.store("r\(i)", for: "x\(i)", facts: "A", now: start.addingTimeInterval(Double(i)))
+        }
+        #expect(RecapStore.text(for: "x0", facts: "A") == nil)
+        #expect(RecapStore.text(for: "x\(RecapStore.limit - 1)", facts: "A") != nil)
+    }
+
+    @Test func firstSessionSaysSo() {
+        let today = finished("Legs", endDaysAgo: 0, kg: 80, reps: 5)
+        let facts = WorkoutRecap.facts(for: today, exercises: [], history: [today],
+                                       prExerciseIDs: [], unit: .kilograms, calendar: calendar)
+        #expect(facts.contains("First time doing this workout"))
+    }
+
+    /// The guard that drops a recap: every number must come from the facts.
+    @Test func recapNumbersMustComeFromTheFacts() {
+        let facts = "Duration: 45 minutes\nTotal volume lifted: 1,440 kg"
+        #expect(WorkoutCoach.usesOnlyKnownNumbers("45 strong minutes and 1,440 kg moved.", facts: facts))
+        #expect(!WorkoutCoach.usesOnlyKnownNumbers("You burned 500 kcal.", facts: facts))
+    }
+}
+
+// MARK: - Photo → workout
+
+@Suite("Photo workout reader")
+@MainActor
+struct PhotoWorkoutReaderTests {
+
+    /// A JPEG of `width`×`height` pixels tagged with EXIF `orientation`, as
+    /// the camera writes a portrait shot (6: stored rotated, shown upright).
+    private func jpeg(width: Int, height: Int, orientation: Int) throws -> Data {
+        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(),
+                                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        context.setFillColor(gray: 0.5, alpha: 1)
+        context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let image = try #require(context.makeImage())
+        let data = NSMutableData()
+        let destination = try #require(CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImage(destination, image, [kCGImagePropertyOrientation: orientation] as CFDictionary)
+        #expect(CGImageDestinationFinalize(destination))
+        return data as Data
+    }
+
+    @Test func photosAreTurnedUprightAndScaledDown() throws {
+        // Stored landscape, tagged "rotate to portrait".
+        let portrait = try #require(PhotoWorkoutReader.uprightImage(from: try jpeg(width: 400, height: 300, orientation: 6)))
+        #expect(portrait.width == 300 && portrait.height == 400)
+        let big = try #require(PhotoWorkoutReader.uprightImage(from: try jpeg(width: 3000, height: 1500, orientation: 1),
+                                                               maxPixelSize: 1000))
+        #expect(big.width == 1000 && big.height == 500)
+        #expect(PhotoWorkoutReader.uprightImage(from: Data("not an image".utf8)) == nil)
+    }
+
+    /// Every catalog exercise can be answered by its English name.
+    @Test func choicesCoverTheCatalog() {
+        let choices = PhotoWorkoutReader.choices(for: GymExerciseCatalog.all)
+        for exercise in GymExerciseCatalog.all {
+            #expect(choices[exercise.name] != nil, "\(exercise.name) can't be chosen")
+        }
+    }
+
+    @Test func wordsDropSetsRepsAndSpellOutAbbreviations() {
+        #expect(PhotoWorkoutReader.words("BB Bench Press 4x8") == ["barbell", "bench", "press"])
+        #expect(PhotoWorkoutReader.words("Pull-ups 3xAMRAP") == ["pull", "up"])
+        #expect(PhotoWorkoutReader.words("DB Curls, 3 sets of 12") == ["dumbbell", "curl", "of"])
+        #expect(PhotoWorkoutReader.words("Plank 3x45s") == ["plank"])
+    }
+
+    /// The lines of a typical whiteboard, including the one the image-only
+    /// matching got wrong ("BB Bench Press" → Barbell Row).
+    @Test func whiteboardLinesMatchTheirExercises() {
+        let choices = PhotoWorkoutReader.choices(for: GymExerciseCatalog.all)
+        func name(_ line: String) -> String? { PhotoWorkoutReader.match(line, choices: choices)?.name }
+        #expect(name("BB Bench Press 4x8") == "Bench Press")
+        #expect(name("DB Row 3x10") == "Dumbbell Row")
+        #expect(name("Pull-ups 3xAMRAP") == "Pull-ups")
+        #expect(name("Plank 3x45s") == "Plank")
+        #expect(name("Incline DB Press") == "Incline Dumbbell Press")
+    }
+
+    /// Lines that aren't exercises match nothing (the model then decides).
+    @Test func notesMatchNothing() {
+        let choices = PhotoWorkoutReader.choices(for: GymExerciseCatalog.all)
+        #expect(PhotoWorkoutReader.match("Cooldown: stretch", choices: choices) == nil)
+        #expect(PhotoWorkoutReader.match("WOD — Tuesday", choices: choices) == nil)
+        #expect(PhotoWorkoutReader.match("4x8", choices: choices) == nil)
+    }
+}
+
+// MARK: - Describe a workout: follow-ups
+
+@Suite("Workout request follow-ups")
+struct WorkoutRequestFollowUpTests {
+
+    private let base = KeywordWorkoutParser.parse("45 min upper body")
+    private let current = (durationMinutes: 45, intensity: NLIntensity.moderate)
+
+    @Test func shorterAndLongerMoveTheCurrentLength() {
+        #expect(base.adjusted(by: "shorter", current: current).durationMinutes == 30)
+        #expect(base.adjusted(by: "kürzer", current: current).durationMinutes == 30)
+        #expect(base.adjusted(by: "longer", current: current).durationMinutes == 60)
+        #expect(base.adjusted(by: "shorter", current: (10, .moderate)).durationMinutes == ParsedWorkoutRequest.durationRange.lowerBound)
+    }
+
+    @Test func statedValuesWin() {
+        #expect(base.adjusted(by: "make it 30 min", current: current).durationMinutes == 30)
+        #expect(base.adjusted(by: "harder", current: current).intensity == .hard)
+        #expect(base.adjusted(by: "lockerer", current: current).intensity == .easy)
+        let dumbbells = base.adjusted(by: "dumbbells only", current: current)
+        #expect(dumbbells.equipmentOnly == KeywordWorkoutParser.parse("dumbbells only").equipmentOnly)
+        #expect(!dumbbells.equipmentOnly.isEmpty)
+    }
+
+    /// "Without arms" drops them and keeps the rest of the request.
+    @Test func exclusionsAddUp() {
+        let arms = Set(KeywordWorkoutParser.parse("arms").targetMuscles)
+        let adjusted = base.adjusted(by: "without arms", current: current)
+        #expect(arms.isSubset(of: adjusted.excluded))
+        #expect(adjusted.focus == base.focus)
+        #expect(adjusted.durationMinutes == 45)
+        #expect(adjusted.targetGroups.allSatisfy { !arms.contains($0) })
+    }
+
+    /// Naming another area switches to it, and brings back one excluded before.
+    @Test func namingAnAreaSwitchesToIt() {
+        let noLegs = KeywordWorkoutParser.parse("full body without legs")
+        let legs = noLegs.adjusted(by: "legs instead", current: current)
+        #expect(legs.focus == .legs)
+        #expect(!legs.targetGroups.isEmpty)
+        #expect(legs.excluded.isDisjoint(with: legs.targetMuscles))
+    }
+}
+
+// MARK: - Exercise preference (For You)
+
+@Suite("Exercise preference")
+@MainActor
+struct ExercisePreferenceTests {
+
+    private let now = Date(timeIntervalSince1970: 1_790_000_000)
+    private let ready = RecoveryEstimate(score: 85, band: .ready, factors: [], hasHealthData: true)
+    private let all = Set(Equipment.allCases.map(\.rawValue))
+
+    /// A session that planned `planned` and logged sets for `logged`.
+    private func session(daysAgo: Double, planned: [String], logged: [String]) -> FinishedWorkout {
+        let end = now.addingTimeInterval(-daysAgo * 86_400)
+        let workout = FinishedWorkout(endDate: end, name: "T", startDate: end.addingTimeInterval(-3600),
+                                      muscleGroup: WorkoutCategory.back.rawValue, exercisesSequenceID: planned)
+        workout.setReps = Dictionary(uniqueKeysWithValues: logged.map { ($0, [8, 8]) })
+        return workout
+    }
+
+    @Test func scoresDoneSkippedAndUnlogged() {
+        let history = [
+            session(daysAgo: 1, planned: ["b", "a", "c"], logged: ["a"]),
+            session(daysAgo: 3, planned: ["b", "a"], logged: ["a"]),
+            session(daysAgo: 5, planned: ["a", "c"], logged: ["a", "c"]),
+            session(daysAgo: 7, planned: ["a"], logged: ["a"]),
+            // Nothing logged (a watch-only session): no sign of a skip.
+            session(daysAgo: 9, planned: ["d"], logged: []),
+            // Ended early twice, before "e": not reached isn't skipped.
+            session(daysAgo: 11, planned: ["a", "e"], logged: ["a"]),
+            session(daysAgo: 13, planned: ["a", "e"], logged: ["a"]),
+        ]
+        let scores = PersonalizedWorkoutGenerator.exercisePreference(history: history)
+        #expect(scores["a"] == 3)        // done six times, capped
+        #expect(scores["b"] == -1)       // left out twice before a logged one, never done
+        #expect(scores["c"] == 1)        // done once; not reached once
+        #expect(scores["d"] == 1)
+        #expect(scores["e"] == nil)
+        #expect(scores["x"] == nil)
+    }
+
+    @Test func todaysRecoveryOnlyCountsWhenMeasuredToday() {
+        defer { TodayRecovery.reset() }
+        let low = RecoveryEstimate(score: 25, band: .rest, factors: [], hasHealthData: true, signals: [.hrv, .sleep])
+        TodayRecovery.record(low, at: now)
+        #expect(TodayRecovery.isLow(now: now))
+        #expect(!TodayRecovery.isLow(now: now.addingTimeInterval(2 * 86_400)))
+        // The neutral default (no signals) isn't a measurement…
+        TodayRecovery.record(RecoveryEstimate(score: 25, band: .rest, factors: [], hasHealthData: false), at: now)
+        #expect(!TodayRecovery.isLow(now: now))
+        // …and training load alone is too little to lower every weight.
+        TodayRecovery.record(RecoveryEstimate(score: 25, band: .rest, factors: [], hasHealthData: true,
+                                              signals: [.trainingLoad]), at: now)
+        #expect(!TodayRecovery.isLow(now: now))
+    }
+
+    /// Favourites are for the main lifts; smaller exercises keep rotating,
+    /// but a skipped one is still passed over.
+    @Test func onlyMainLiftsBecomeFavourites() throws {
+        let main = try #require(GymExerciseCatalog.all.first { $0.role == .primary })
+        let small = try #require(GymExerciseCatalog.all.first { $0.role > .secondary && $0.repCount > 0 })
+        let skippedSmall = try #require(GymExerciseCatalog.all.first { $0.role > .secondary && $0.repCount > 0 && $0.id != small.id })
+        let history = (1...3).map { session(daysAgo: Double($0), planned: [skippedSmall.id, main.id, small.id],
+                                            logged: [main.id, small.id]) }
+        let scores = PersonalizedWorkoutGenerator.exercisePreference(history: history)
+        #expect(scores[main.id] == 3)
+        #expect(scores[small.id] == 0)
+        #expect(scores[skippedSmall.id] == -1)
+    }
+
+    @Test func noHistoryKeepsTheSelection() {
+        let pool = GymExerciseCatalog.exercises(for: .pull, availableEquipment: all)
+        let plain = GymExerciseCatalog.select(from: pool, targetGroups: GymSplit.pull.targetedMuscleGroups,
+                                              count: 6, maxDifficulty: 3, rotationSeed: 42)
+        let withEmpty = GymExerciseCatalog.select(from: pool, targetGroups: GymSplit.pull.targetedMuscleGroups,
+                                                  count: 6, maxDifficulty: 3, rotationSeed: 42, preference: [:], minimumChoices: 3)
+        #expect(plain.map(\.id) == withEmpty.map(\.id))
+    }
+
+    /// A compound the default plan doesn't pick, but the user does regularly.
+    private func familiarAlternative() throws -> (baseline: [String], exercise: GymExerciseDefinition) {
+        let generator = PersonalizedWorkoutGenerator(availableEquipment: all, history: [])
+        let baseline = try #require(generator.generate(recovery: ready, now: now, split: .pull)).exercises.map(\.id)
+        let pool = GymExerciseCatalog.exercises(for: .pull, availableEquipment: all)
+        let alternative = try #require(pool.first { $0.role <= .secondary && !baseline.contains($0.id) })
+        return (baseline, alternative)
+    }
+
+    @Test func prefersExercisesTheUserDoes() throws {
+        let (_, alternative) = try familiarAlternative()
+        let history = (1...3).map { session(daysAgo: Double($0 * 4), planned: [alternative.id], logged: [alternative.id]) }
+        let plan = try #require(PersonalizedWorkoutGenerator(availableEquipment: all, history: history)
+            .generate(recovery: ready, now: now, split: .pull))
+        #expect(plan.exercises.map(\.id).contains(alternative.id))
+    }
+
+    @Test func passesOverExercisesTheUserSkips() throws {
+        let (baseline, _) = try familiarAlternative()
+        let skippedID = baseline[0]
+        let history = (1...2).map { session(daysAgo: Double($0 * 4), planned: [skippedID, "other"], logged: ["other"]) }
+        let plan = try #require(PersonalizedWorkoutGenerator(availableEquipment: all, history: history)
+            .generate(recovery: ready, now: now, split: .pull))
+        #expect(!plan.exercises.map(\.id).contains(skippedID))
+    }
+
+    /// Favourites mustn't freeze the plan: Regenerate still gives another one.
+    @Test func regenerateStillVariesWithPreferences() throws {
+        let (_, alternative) = try familiarAlternative()
+        let history = (1...3).map { session(daysAgo: Double($0 * 4), planned: [alternative.id], logged: [alternative.id]) }
+        let generator = PersonalizedWorkoutGenerator(availableEquipment: all, history: history)
+        let first = try #require(generator.generate(recovery: ready, now: now, variation: 0, split: .pull))
+        let second = try #require(generator.generate(recovery: ready, now: now, variation: 1, split: .pull))
+        #expect(first.exercises.map(\.id) != second.exercises.map(\.id))
+    }
+}
+
+// MARK: - Changing today's workout (For You)
+
+@Suite("Today's change")
+@MainActor
+struct TodayChangeTests {
+
+    private let now = Date(timeIntervalSince1970: 1_790_000_000)
+    private let ready = RecoveryEstimate(score: 85, band: .ready, factors: [], hasHealthData: true)
+    private let all = Set(Equipment.allCases.map(\.rawValue))
+
+    private func plan(_ text: String, history: [FinishedWorkout] = []) throws -> PersonalizedWorkoutPlan {
+        let change = TodayChange(text: text, request: KeywordWorkoutParser.parse(text))
+        return try #require(PersonalizedWorkoutGenerator(availableEquipment: all, history: history)
+            .generate(recovery: ready, now: now, change: change))
+    }
+
+    /// At the default pace (2.5 min a set, 4 sets on a ready day: 10 min an
+    /// exercise), a stated length sets the number of exercises; below three,
+    /// the sets come down instead.
+    @Test func statedLengthSetsTheSize() throws {
+        let short = try plan("only 30 minutes")
+        #expect(short.durationMinutes == 30)
+        #expect(short.exercises.count == 3)
+        #expect(short.setLength == 4)
+        #expect(short.change?.text == "only 30 minutes")
+        #expect(try plan("an hour").exercises.count == 6)
+        let twenty = try plan("20 min")
+        #expect(twenty.exercises.count == 3)   // never below three…
+        #expect(twenty.setLength == 3)         // …so fewer sets: 3 × 3 × 2.5 ≈ 20
+    }
+
+    @Test func easyMakesItLighterOnAReadyDay() throws {
+        let easy = try plan("something easy")
+        #expect(easy.exercises.count == 3)
+        #expect(easy.setLength == 2)
+    }
+
+    @Test func excludedAreaDropsItsDayAndItsExercises() throws {
+        // A negated area isn't the focus: "no legs" is no request for core.
+        let parsed = KeywordWorkoutParser.parse("30 min, no legs")
+        #expect(parsed.focus == .fullBody)
+        #expect(!parsed.targetGroups.contains(WorkoutCategory.legs.rawValue))
+        #expect(parsed.targetGroups.count > 1)
+        #expect(KeywordWorkoutParser.parse("keine Beine heute").focus == .fullBody)
+        #expect(!(try plan("30 min, no legs").changeAreaUnmatched))
+
+        let noLegs = try plan("no legs today")
+        #expect(noLegs.split != .leg)
+        #expect(!noLegs.availableSplits.contains(.leg))
+        #expect(!noLegs.exercises.contains { $0.muscleGroup == WorkoutCategory.legs.rawValue })
+    }
+
+    @Test func namedAreaPicksTheDayThatTrainsIt() throws {
+        // Back trained yesterday, so pull wouldn't be recommended on its own.
+        let end = now.addingTimeInterval(-86_400)
+        let history = [FinishedWorkout(endDate: end, name: "T", startDate: end.addingTimeInterval(-3600),
+                                       muscleGroup: WorkoutCategory.back.rawValue, exercisesSequenceID: [])]
+        let back = try plan("back please", history: history)
+        #expect(back.split == .pull || back.split == .pullFullbody)
+        #expect(back.recommendedSplit != .pull)
+        #expect(!back.changeAreaUnmatched)
+    }
+
+    @Test func areaNoDayTrainsFirstIsFlagged() throws {
+        let core = try plan("core, 30 min")
+        #expect(core.changeAreaUnmatched)
+        #expect(core.durationMinutes == 30)   // the rest of the change still applies
+        #expect(!(try plan("30 min").changeAreaUnmatched))
+        #expect(!(try plan("full body").changeAreaUnmatched))
+    }
+
+    /// Changes add up, relative words start from the workout shown, a type of
+    /// day switches the focus, and words with nothing to follow change nothing.
+    @Test func changesMergeOntoTheCurrentOne() {
+        let current = (durationMinutes: 36, intensity: NLIntensity.hard)
+        func change(_ base: ParsedWorkoutRequest, _ text: String) -> ParsedWorkoutRequest {
+            base.adjusted(by: KeywordWorkoutParser.parse(text), text: text, current: current)
+        }
+        let none = ParsedWorkoutRequest(focus: .fullBody)
+        #expect(change(none, "shorter").durationMinutes == 21)
+        #expect(change(none, "longer").durationMinutes == 51)
+        #expect(change(none, "easier").intensity == .easy)
+        #expect(change(none, "make it a push day").focus == .push)
+        #expect(change(none, "hmm, not sure") == none)
+
+        let thirty = change(none, "30 min")
+        let both = change(thirty, "no legs")
+        #expect(both.durationMinutes == 30)
+        #expect(both.excluded.contains(WorkoutCategory.legs.rawValue))
+        #expect(both.focus == .fullBody)
+    }
+
+    /// "At home" rules out gear, not the floor work a mat is for.
+    @Test func atHomeKeepsMatExercises() throws {
+        let home = KeywordWorkoutParser.parse("quick core session at home")
+        #expect(home.allowedEquipment(available: all) == [Equipment.exerciseMat.rawValue])
+        let crunch = try #require(GymExerciseCatalog.all.first { $0.name == "Crunch" })
+        #expect(Set(crunch.equipment).isSubset(of: home.allowedEquipment(available: all)))
+    }
+
+    @Test func equipmentRestrictionHolds() throws {
+        let dumbbells = Set([Equipment.dumbbells.rawValue, Equipment.exerciseMat.rawValue])
+        let restricted = try plan("dumbbells only")
+        #expect(restricted.exercises.allSatisfy { Set($0.equipment).isSubset(of: dumbbells) })
+    }
+}
+
+// MARK: - Exercise info
+
+@Suite("Exercise info")
+@MainActor
+struct ExerciseInfoTests {
+    /// Every catalog exercise has a how-to with its parts. Only relaxation
+    /// poses (Corpse, Mountain) name no muscles.
+    @Test func everyCatalogExerciseHasAGuide() {
+        let guides = ExerciseGuide.all
+        let missing = GymExerciseCatalog.all.map(\.id).filter { guides[$0] == nil }
+        #expect(missing.isEmpty, "No how-to for \(missing.prefix(5))")
+        #expect(guides.count == GymExerciseCatalog.all.count)
+        for (id, guide) in guides {
+            #expect(GymExerciseCatalog.byID[id] != nil, "\(id) isn't in the catalog")
+            #expect(guide.cues.count == 3, "\(id)")
+            #expect(!guide.mistake.isEmpty, "\(id)")
+            #expect(Set(guide.main).isDisjoint(with: guide.also), "\(id) lists a muscle twice")
+        }
+        let withoutMuscles = guides.filter { $0.value.main.isEmpty }.keys.sorted()
+        #expect(withoutMuscles == ["seed-exercise-corpse-pose", "seed-exercise-mountain-pose"])
+    }
+
+    /// Every sentence of every how-to, and every muscle, has its German text.
+    /// The strings come in the language the tests run in, so a sentence
+    /// counts when the German table has it as an English key or as a value.
+    @Test func guidesAreTranslated() throws {
+        let path = try #require(Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil,
+                                                 forLocalization: "de"))
+        let german = try #require(NSDictionary(contentsOfFile: path) as? [String: String])
+        let values = Set(german.values)
+        let shown = ExerciseGuide.all.values.flatMap { $0.cues + [$0.mistake] } + Muscle.allCases.map(\.displayName)
+        let missing = shown.filter { german[$0] == nil && !values.contains($0) }
+        #expect(missing.isEmpty, "No German for: \(missing.prefix(5))")
+    }
+
+    /// A catalog exercise and its saved copy show the same thing.
+    @Test func infoFromCatalogAndSavedExerciseAgree() throws {
+        let definition = try #require(GymExerciseCatalog.byID["seed-exercise-bench-press"])
+        let saved = Exercise(id: definition.id, difficultyInt: definition.difficultyInt,
+                             equipment: definition.equipment, muscleGroup: definition.muscleGroup, name: definition.name)
+        let fromCatalog = ExerciseInfo(definition), fromSaved = ExerciseInfo(saved)
+        #expect(fromCatalog.id == fromSaved.id)
+        #expect(fromCatalog.name == fromSaved.name)
+        #expect(fromCatalog.difficulty == fromSaved.difficulty)
+        #expect(fromCatalog.equipment == fromSaved.equipment)
+    }
+}
+
+// MARK: - Taking an exercise out by name (For You)
+
+@Suite("Exercise removal")
+@MainActor
+struct ExerciseRemovalTests {
+
+    private let card: [GymExerciseDefinition] = [
+        "seed-exercise-back-squat", "seed-exercise-bench-press", "seed-exercise-leg-press",
+        "seed-exercise-lat-pulldown", "seed-exercise-barbell-curl", "seed-exercise-hammer-curls",
+        "seed-exercise-clean-and-press", "seed-exercise-close-grip-bench-press"
+    ].compactMap { GymExerciseCatalog.byID[$0] }
+
+    private func removed(_ text: String) -> [String] {
+        ExerciseRemoval.parse(text, exercises: card).removed.map(\.id).sorted()
+    }
+
+    @Test func namedExercisesAreTakenOut() {
+        #expect(card.count == 8)
+        // The full name takes only that exercise; part of one, every match.
+        #expect(removed("no bench") == ["seed-exercise-bench-press", "seed-exercise-close-grip-bench-press"])
+        #expect(removed("not bench press") == ["seed-exercise-bench-press"])
+        #expect(removed("not exercise bench press") == ["seed-exercise-bench-press"])
+        #expect(removed("skip the lat pulldown") == ["seed-exercise-lat-pulldown"])
+        #expect(removed("remove leg press") == ["seed-exercise-leg-press"])
+        // Plural and short forms; "curls" names both curls.
+        #expect(removed("no squats") == ["seed-exercise-back-squat"])
+        #expect(removed("no curls") == ["seed-exercise-barbell-curl", "seed-exercise-hammer-curls"])
+        // A list, and a name with "and" in it.
+        #expect(removed("no squats and leg press") == ["seed-exercise-back-squat", "seed-exercise-leg-press"])
+        #expect(removed("no clean and press") == ["seed-exercise-clean-and-press"])
+        #expect(removed("ohne Bench Press") == ["seed-exercise-bench-press"])
+    }
+
+    /// Areas, equipment and everything else stay with the other parts of a
+    /// change.
+    @Test func otherChangesAreLeftAlone() {
+        for text in ["no legs", "without arms", "no barbell", "no machines", "drop sets", "not too hard",
+                     "30 min", "kein Bauch", "no more than 30 minutes"] {
+            let result = ExerciseRemoval.parse(text, exercises: card)
+            #expect(result.removed.isEmpty, "\(text)")
+            #expect(result.rest == text, "\(text)")
+        }
+    }
+
+    /// "no squats" takes the squat out — not leg work, as "no legs" would.
+    @Test func restIsParsedWithoutTheRemoval() {
+        let result = ExerciseRemoval.parse("30 min, no squats", exercises: card)
+        #expect(result.removed.map(\.id) == ["seed-exercise-back-squat"])
+        #expect(result.restSaysSomething)
+        let request = KeywordWorkoutParser.parse(result.rest)
+        #expect(request.durationMinutes == 30)
+        #expect(request.excluded.isEmpty)
+        #expect(!ExerciseRemoval.parse("not bench press, please", exercises: card).restSaysSomething)
+    }
+
+    @Test func wordFormsMatch() {
+        #expect(ExerciseRemoval.same("kniebeugen", "kniebeuge"))
+        #expect(!ExerciseRemoval.same("press", "pressdown"))
+        #expect(!ExerciseRemoval.same("row", "rowing"))
+    }
+
+    /// Only the named exercise goes: the others stay, in order, and the
+    /// length follows the shorter list.
+    @Test func generatorDropsOnlyTheNamedExercise() throws {
+        let now = Date(timeIntervalSince1970: 1_790_000_000)
+        let ready = RecoveryEstimate(score: 85, band: .ready, factors: [], hasHealthData: true)
+        let generator = PersonalizedWorkoutGenerator(availableEquipment: Set(Equipment.allCases.map(\.rawValue)),
+                                                     history: [])
+        let before = try #require(generator.generate(recovery: ready, now: now))
+        let target = before.exercises[1]
+        let change = TodayChange(text: "not \(target.name)", request: ParsedWorkoutRequest(focus: .fullBody),
+                                 removedExercises: [target.id])
+        let after = try #require(generator.generate(recovery: ready, now: now, change: change))
+        #expect(after.split == before.split)
+        #expect(after.exercises.map(\.id) == before.exercises.map(\.id).filter { $0 != target.id })
+        #expect(after.durationMinutes < before.durationMinutes)
+    }
+}
+
+// MARK: - Full-body days and pace (For You)
+
+@Suite("Full-body days and pace")
+@MainActor
+struct FullBodyAndPaceTests {
+
+    private let start = Date(timeIntervalSince1970: 1_790_000_000)
+    private let ready = RecoveryEstimate(score: 85, band: .ready, factors: [], hasHealthData: true)
+    private let all = Set(Equipment.allCases.map(\.rawValue))
+
+    private func session(daysAgo: Double, minutes: Double, sets: Int, strength: Bool = true) -> FinishedWorkout {
+        let end = start.addingTimeInterval(-daysAgo * 86_400)
+        let type = strength ? HKWorkoutActivityType.traditionalStrengthTraining : .running
+        let workout = FinishedWorkout(endDate: end, name: "T", startDate: end.addingTimeInterval(-minutes * 60),
+                                      muscleGroup: 1, workoutType: Int(type.rawValue), exercisesSequenceID: ["a"])
+        workout.setReps = ["a": Array(repeating: 8, count: sets)]
+        return workout
+    }
+
+    @Test func paceIsLearnedFromFinishedWorkouts() {
+        #expect(PersonalizedWorkoutGenerator.minutesPerSet(history: []) == PersonalizedWorkoutGenerator.defaultMinutesPerSet)
+        // Two usable sessions aren't enough to go on.
+        #expect(PersonalizedWorkoutGenerator.minutesPerSet(history: [session(daysAgo: 1, minutes: 60, sets: 20),
+                                                                     session(daysAgo: 3, minutes: 60, sets: 20)]) == 2.5)
+        // Median of 3, 3.5 and 4 minutes a set; a 2-set session doesn't count.
+        let history = [session(daysAgo: 1, minutes: 60, sets: 20), session(daysAgo: 3, minutes: 70, sets: 20),
+                       session(daysAgo: 5, minutes: 80, sets: 20), session(daysAgo: 6, minutes: 30, sets: 2)]
+        #expect(PersonalizedWorkoutGenerator.minutesPerSet(history: history) == 3.5)
+        // Within 1.5…5: a session left running overnight can't make it absurd.
+        let slow = (1...3).map { session(daysAgo: Double($0), minutes: 600, sets: 10) }
+        #expect(PersonalizedWorkoutGenerator.minutesPerSet(history: slow) == 5)
+        // Only gym sessions: a circuit's timed exercises log no sets.
+        let circuits = (1...3).map { session(daysAgo: Double($0), minutes: 40, sets: 4, strength: false) }
+        #expect(PersonalizedWorkoutGenerator.minutesPerSet(history: circuits) == 2.5)
+    }
+
+    /// A slower pace makes the session longer, not harder: the predicted
+    /// difficulty stays what it was tuned on.
+    @Test func paceDoesNotChangeThePredictedDifficulty() throws {
+        let slow = (1...3).map { session(daysAgo: Double($0), minutes: 100, sets: 20) }
+        let quick = (1...3).map { session(daysAgo: Double($0), minutes: 40, sets: 20) }
+        let slowPlan = try #require(PersonalizedWorkoutGenerator(availableEquipment: all, history: slow)
+            .generate(recovery: ready, now: start))
+        let quickPlan = try #require(PersonalizedWorkoutGenerator(availableEquipment: all, history: quick)
+            .generate(recovery: ready, now: start))
+        #expect(slowPlan.durationMinutes > quickPlan.durationMinutes)
+        #expect(slowPlan.prediction.rawRating == quickPlan.prediction.rawRating)
+    }
+
+    /// "Last trained" on a full-body day is the latest of its main areas,
+    /// not legs alone.
+    @Test func fullBodyLastTrainedIsTheLatestArea() throws {
+        let push = try #require(GymExerciseCatalog.all.first { $0.bucket == .push && $0.role == .primary })
+        let legs = try #require(GymExerciseCatalog.all.first { $0.bucket == .legs && $0.role == .primary })
+        func done(_ def: GymExerciseDefinition, daysAgo: Double) -> FinishedWorkout {
+            let workout = session(daysAgo: daysAgo, minutes: 60, sets: 0)
+            workout.exercisesSequenceID = [def.id]
+            workout.setReps = [def.id: [8, 8, 8]]
+            return workout
+        }
+        let plan = try #require(PersonalizedWorkoutGenerator(
+            availableEquipment: all, history: [done(push, daysAgo: 1), done(legs, daysAgo: 5)], sessionsPerWeek: 2)
+            .generate(recovery: ready, now: start))
+        #expect(plan.split == .fullBody)
+        let hours = try #require(plan.hoursSinceTrained)
+        #expect(abs(hours - 24) < 1)
+    }
+
+    @Test func lengthFollowsThePace() throws {
+        let generator = PersonalizedWorkoutGenerator(availableEquipment: all, history: [])
+        let plan = try #require(generator.generate(recovery: ready, now: start))
+        // 6 exercises × 4 sets × 2.5 min — not the old flat 36.
+        #expect(plan.exercises.count == 6)
+        #expect(plan.durationMinutes == 60)
+        #expect(PersonalizedWorkoutGenerator.roundedMinutes(7) == 10)
+        #expect(PersonalizedWorkoutGenerator.roundedMinutes(43) == 45)
+    }
+
+    @Test func sessionsPerWeekFromGoalOrHistory() {
+        #expect(PersonalizedWorkoutGenerator.sessionsPerWeek(goalTarget: 4, history: [], now: start) == 4)
+        #expect(PersonalizedWorkoutGenerator.sessionsPerWeek(goalTarget: nil, history: [], now: start) == 2)
+        // Under two weeks of history: still a newcomer.
+        let fresh = (0..<6).map { session(daysAgo: Double($0) * 2, minutes: 60, sets: 20) }
+        #expect(PersonalizedWorkoutGenerator.sessionsPerWeek(goalTarget: nil, history: fresh, now: start) == 2)
+        // Five a week for four weeks; runs don't count.
+        let regular = (0..<20).map { session(daysAgo: Double($0) * 1.4, minutes: 60, sets: 20) }
+            + (0..<8).map { session(daysAgo: Double($0) * 3, minutes: 30, sets: 0, strength: false) }
+        #expect(PersonalizedWorkoutGenerator.sessionsPerWeek(goalTarget: nil, history: regular, now: start) == 5)
+    }
+
+    @Test func fewSessionsAWeekGetAFullBodyDay() throws {
+        func recommended(_ perWeek: Int?) throws -> PersonalizedWorkoutPlan {
+            try #require(PersonalizedWorkoutGenerator(availableEquipment: all, history: [], sessionsPerWeek: perWeek)
+                .generate(recovery: ready, now: start))
+        }
+        let twice = try recommended(2)
+        #expect(twice.split == .fullBody)
+        #expect(twice.fullBodyForSessionsPerWeek == 2)
+        #expect(try recommended(3).split == .fullBody)
+        #expect(try recommended(5).split != .fullBody)
+        #expect(try recommended(nil).split != .fullBody)
+        // Still on offer in the picker either way.
+        #expect(try recommended(5).availableSplits.contains(.fullBody))
+    }
+
+    /// Every full-body day has a main lift for legs, push and pull — each one
+    /// the equipment allows — at any readiness.
+    @Test func fullBodyDayHasLegsPushAndPull() {
+        let kinds = Equipment.allCases.filter { $0 != .other }.map(\.rawValue)
+        var sets: [Set<Int>] = [Set(kinds)]
+        for (i, a) in kinds.enumerated() { for b in kinds[(i + 1)...] { sets.append([a, b, Equipment.exerciseMat.rawValue]) } }
+        let bands = [ready,
+                     RecoveryEstimate(score: 60, band: .moderate, factors: [], hasHealthData: true),
+                     RecoveryEstimate(score: 30, band: .rest, factors: [], hasHealthData: true)]
+        var missing: [String] = []
+        for equipment in sets {
+            for recovery in bands {
+                guard let plan = PersonalizedWorkoutGenerator(availableEquipment: equipment, history: [], sessionsPerWeek: 2)
+                    .generate(recovery: recovery, now: start), plan.split == .fullBody else { continue }
+                let buckets = Set(plan.exercises.map(\.bucket))
+                let possible = Set(GymExerciseCatalog.exercises(for: .fullBody, availableEquipment: equipment)
+                    .filter { $0.role <= .secondary }.map(\.bucket))
+                    .intersection([.legs, .push, .pull])
+                if !buckets.isSuperset(of: possible) {
+                    missing.append("\(equipment.sorted()) at \(recovery.band): \(plan.exercises.map(\.name))")
+                }
+            }
+        }
+        #expect(missing.isEmpty, "\(missing.count) full-body days lack an area, e.g. \(missing.prefix(3))")
+    }
+
+    /// Six weeks of following For You: how long each area waits. Push/pull/
+    /// legs alone left 10.5 days at two sessions a week.
+    @Test func sixWeeksReachEveryAreaOften() {
+        for perWeek in [2, 3, 5] {
+            let gap = 7.0 / Double(perWeek)
+            var history: [FinishedWorkout] = []
+            var trained: [TrainingBucket: [Double]] = [:]
+            for i in 0..<(perWeek * 6) {
+                let day = Double(i) * gap
+                let now = start.addingTimeInterval(day * 86_400)
+                guard let plan = PersonalizedWorkoutGenerator(availableEquipment: all, history: history,
+                                                              sessionsPerWeek: perWeek)
+                    .generate(recovery: ready, now: now) else { continue }
+                let ids = plan.exercises.map(\.id)
+                let done = FinishedWorkout(endDate: now.addingTimeInterval(3600), name: plan.split.displayName,
+                                           startDate: now, muscleGroup: plan.split.primaryMuscleGroup,
+                                           exercisesSequenceID: ids)
+                done.setReps = Dictionary(uniqueKeysWithValues: ids.map { ($0, [8, 8, 8]) })
+                history.insert(done, at: 0)
+                for bucket in Set(plan.exercises.map(\.bucket)) { trained[bucket, default: []].append(day) }
+            }
+            for bucket in [TrainingBucket.legs, .push, .pull] {
+                let days = trained[bucket] ?? []
+                let longest = zip(days.dropFirst(), days).map { $0 - $1 }.max() ?? .infinity
+                // Full body: every session (3.5 days apart at 2 a week).
+                // Push/pull/legs at 5: every third session, 4.2 days.
+                #expect(longest <= 4.5, "\(perWeek)× a week: \(bucket) waits \(longest) days")
+            }
+        }
+    }
+}
+
+// MARK: - Vague requests stay whole-body
+
+@Suite("Training-area wording")
+@MainActor
+struct TrainingAreaWordingTests {
+    /// Without the model, a request that names no area must stay a
+    /// whole-body session — the fallback the model only ever narrows.
+    @Test func keywordsKeepVagueRequestsWholeBody() {
+        let vague = (WorkoutAreaEvalCase.tuned + WorkoutAreaEvalCase.fresh).filter(\.wholeBody)
+        #expect(vague.count == 14)
+        for evalCase in vague {
+            #expect(evalCase.isMet(by: KeywordWorkoutParser.parse(evalCase.prompt)), "\(evalCase.prompt)")
+        }
+    }
+}
+
+// MARK: - Model evaluations (Evaluations framework, iOS 27)
+
+/// A "describe a workout" request and what it should produce.
+struct ParserEvalSample: SampleProtocol {
+    let input: String
+    let expected: ParserOutcome?
+}
+
+/// `WorkoutParserEvalCase.Outcome` — the parts of a request that change the
+/// workout — in the Codable form the framework records.
+struct ParserOutcome: Codable, Sendable, Equatable {
+    let groups: [Int]
+    let durationMinutes: Int?
+    let intensity: String?
+    let equipment: [Int]
+
+    init(_ request: ParsedWorkoutRequest) {
+        let outcome = WorkoutParserEvalCase.Outcome(request)
+        groups = outcome.groups.sorted()
+        durationMinutes = outcome.durationMinutes
+        intensity = outcome.intensity.map { "\($0)" }
+        equipment = outcome.equipment.sorted()
+    }
+}
+
+/// "Describe a workout" as the app parses it (keywords plus the on-device
+/// model, `WorkoutRequestParser.parse`) against `WorkoutParserEvalCase.all`:
+/// a score per field and for whole requests, to compare prompt and schema
+/// changes. Set `rawModel` to measure the model alone.
+@available(iOS 27, *)
+struct WorkoutParserModelEvaluation: Evaluation {
+    static let correct = Metric("correct")
+    static let muscles = Metric("muscles")
+    static let duration = Metric("duration")
+    static let intensity = Metric("intensity")
+    static let equipment = Metric("equipment")
+
+    var rawModel = false
+
+    var name: String { rawModel ? "Describe a workout: on-device model alone" : "Describe a workout: parser" }
+
+    var dataset: ArrayLoader<ParserEvalSample> {
+        ArrayLoader(samples: WorkoutParserEvalCase.all.map {
+            ParserEvalSample(input: $0.prompt, expected: ParserOutcome($0.expected))
+        })
+    }
+
+    func subject(from sample: ParserEvalSample) async throws -> ModelSubject<ParserOutcome> {
+        guard let parsed = await Self.parse(sample.input, rawModel: rawModel) else { throw CancellationError() }
+        return ModelSubject(value: ParserOutcome(parsed))
+    }
+
+    @MainActor
+    private static func parse(_ text: String, rawModel: Bool) async -> ParsedWorkoutRequest? {
+        let parser = WorkoutRequestParser()
+        return rawModel ? await parser.parseWithModel(text) : await parser.parse(text).request
+    }
+
+    private static func check(_ metric: Metric, _ matches: Bool, _ detail: @autoclosure () -> String) -> Metric {
+        matches ? metric.passing() : metric.failing(rationale: detail())
+    }
+
+    var evaluators: Evaluators {
+        Evaluator<ParserEvalSample> { sample, subject in
+            Self.check(Self.correct, sample.expected == subject.value, "\(subject.value)")
+        }
+        Evaluator<ParserEvalSample> { sample, subject in
+            Self.check(Self.muscles, sample.expected?.groups == subject.value.groups, "\(subject.value.groups)")
+        }
+        Evaluator<ParserEvalSample> { sample, subject in
+            Self.check(Self.duration, sample.expected?.durationMinutes == subject.value.durationMinutes,
+                       "\(String(describing: subject.value.durationMinutes))")
+        }
+        Evaluator<ParserEvalSample> { sample, subject in
+            Self.check(Self.intensity, sample.expected?.intensity == subject.value.intensity,
+                       "\(String(describing: subject.value.intensity))")
+        }
+        Evaluator<ParserEvalSample> { sample, subject in
+            Self.check(Self.equipment, sample.expected?.equipment == subject.value.equipment, "equipment differs")
+        }
+    }
+
+    func aggregateMetrics(using aggregator: inout MetricsAggregator) {
+        for metric in [Self.correct, Self.muscles, Self.duration, Self.intensity, Self.equipment] {
+            aggregator.computeMean(of: metric)
+        }
+    }
+}
+
+/// A request's expected training areas, in the Codable form the framework records.
+struct AreaExpectation: Codable, Sendable, Equatable {
+    let required: [Int]
+    let allowed: [Int]
+    let wholeBody: Bool
+
+    init(_ evalCase: WorkoutAreaEvalCase) {
+        required = evalCase.required.map(\.rawValue).sorted()
+        allowed = evalCase.allowed.map(\.rawValue).sorted()
+        wholeBody = evalCase.wholeBody
+    }
+
+    var evalCase: WorkoutAreaEvalCase {
+        WorkoutAreaEvalCase(prompt: "",
+                            required: Set(required.compactMap(WorkoutCategory.init(rawValue:))),
+                            allowed: Set(allowed.compactMap(WorkoutCategory.init(rawValue:))),
+                            wholeBody: wholeBody)
+    }
+}
+
+/// The trained groups a parse came to.
+struct AreaGroups: Codable, Sendable, Equatable {
+    let groups: [Int]
+}
+
+/// No single expected answer — several area sets pass — so `expected` stays
+/// nil and `criteria` says what passes.
+struct AreaEvalSample: SampleProtocol {
+    let input: String
+    let expected: AreaGroups?
+    let criteria: AreaExpectation
+}
+
+/// "Describe a workout" on unusual and vague wording (`WorkoutAreaEvalCase`),
+/// scored on the training areas only. `fresh` picks the set never tuned against.
+@available(iOS 27, *)
+struct WorkoutAreaModelEvaluation: Evaluation {
+    static let areas = Metric("areas")
+
+    var fresh = false
+
+    var name: String { fresh ? "Training areas: fresh wording" : "Training areas: tuned wording" }
+
+    var dataset: ArrayLoader<AreaEvalSample> {
+        ArrayLoader(samples: (fresh ? WorkoutAreaEvalCase.fresh : WorkoutAreaEvalCase.tuned).map {
+            AreaEvalSample(input: $0.prompt, expected: nil, criteria: AreaExpectation($0))
+        })
+    }
+
+    func subject(from sample: AreaEvalSample) async throws -> ModelSubject<AreaGroups> {
+        let groups = await Self.groups(sample.input)
+        return ModelSubject(value: AreaGroups(groups: groups))
+    }
+
+    @MainActor
+    private static func groups(_ text: String) async -> [Int] {
+        WorkoutAreaEvalCase.groups(of: await WorkoutRequestParser().parse(text).request).sorted()
+    }
+
+    private static func check(_ sample: AreaEvalSample, groups: [Int]) -> Metric {
+        var request = ParsedWorkoutRequest(focus: .fullBody)
+        request.targetMuscles = groups
+        let met = sample.criteria.evalCase.isMet(by: request)
+        return met ? areas.passing() : areas.failing(rationale: "\(sample.input) → \(groups)")
+    }
+
+    var evaluators: Evaluators {
+        Evaluator<AreaEvalSample> { sample, subject in
+            Self.check(sample, groups: subject.value.groups)
+        }
+    }
+
+    func aggregateMetrics(using aggregator: inout MetricsAggregator) {
+        aggregator.computeMean(of: Self.areas)
+    }
+}
+
+/// Opt-in: runs the real model, so it's slow and its score can move. Run with
+/// `TEST_RUNNER_RUN_MODEL_EVALUATIONS=1 xcodebuild test … -only-testing:WorkoutAppTests/ModelEvaluationTests`
+/// on an Apple Intelligence device or the iOS 27 Simulator.
+@Suite("Model evaluations", .enabled(if: ProcessInfo.processInfo.environment["RUN_MODEL_EVALUATIONS"] == "1"))
+struct ModelEvaluationTests {
+
+    /// The share of requests parsed fully right. 2026-11-29, iOS 27.2
+    /// Simulator: 0.93, then 1.0 once the model quotes the words that name an
+    /// area (`areaWords`) — before, requests naming none ("easy recovery
+    /// session") came back as core. A prompt or schema change must not drop
+    /// below this.
+    static let minimumCorrect = 0.9
+
+    @Test func describeAWorkoutParser() async throws {
+        guard #available(iOS 27, *) else { return }
+        guard await MainActor.run(body: { AppleIntelligence.isAvailable }) else { return }
+        let result = try await WorkoutParserModelEvaluation().run()
+        print(result.groupedSummary)
+        let correct = result.aggregateValue(.mean(of: WorkoutParserModelEvaluation.correct))
+        print("EVAL parser correct:", correct)
+        #expect(correct >= Self.minimumCorrect)
+    }
+
+    /// Unusual and vague wording, areas only. 2026-11-29, iOS 27.2 Simulator:
+    /// tuned 21/24 (0.875), fresh 15/18 (0.83); the keyword parser alone
+    /// scores 10/24 and 8/18. Misses: goals without a body part ("posture",
+    /// "V-taper"), which stay whole-body.
+    @Test func trainingAreas() async throws {
+        guard #available(iOS 27, *) else { return }
+        guard await MainActor.run(body: { AppleIntelligence.isAvailable }) else { return }
+        for (fresh, floor) in [(false, 0.8), (true, 0.75)] {
+            let result = try await WorkoutAreaModelEvaluation(fresh: fresh).run()
+            print(result.groupedSummary)
+            let score = result.aggregateValue(.mean(of: WorkoutAreaModelEvaluation.areas))
+            print("EVAL areas \(fresh ? "fresh" : "tuned"):", score)
+            #expect(score >= floor)
+        }
+    }
+
+    /// The model alone, for comparing prompts and model versions. Reported,
+    /// not enforced: the iOS 27 model fills in unstated fields, which is why
+    /// the app takes those from the keywords.
+    @Test func onDeviceModelAlone() async throws {
+        guard #available(iOS 27, *) else { return }
+        guard await MainActor.run(body: { AppleIntelligence.isAvailable }) else { return }
+        let result = try await WorkoutParserModelEvaluation(rawModel: true).run()
+        print(result.groupedSummary)
+        print("EVAL model correct:", result.aggregateValue(.mean(of: WorkoutParserModelEvaluation.correct)))
+    }
+}
+
+// MARK: - Swimming
+
+@Suite("Swimming")
+@MainActor
+struct SwimmingTests {
+
+    /// Each pool sets up a swim HealthKit accepts, and reads back the same.
+    @Test func poolsRoundTripThroughTheConfiguration() {
+        for pool in SwimPool.allCases {
+            let configuration = HKWorkoutConfiguration()
+            pool.configure(configuration)
+            #expect(configuration.activityType == .swimming)
+            #expect(SwimPool(configuration: configuration) == pool, "\(pool)")
+            if pool == .openWater {
+                #expect(configuration.swimmingLocationType == .openWater)
+                #expect(configuration.locationType == .outdoor)
+                #expect(configuration.lapLength == nil)
+            } else {
+                #expect(configuration.swimmingLocationType == .pool)
+                #expect(configuration.locationType == .indoor)
+                #expect(configuration.lapLength != nil)
+            }
+        }
+        // A swim that says nothing about where isn't a pool yet.
+        let unknown = HKWorkoutConfiguration()
+        unknown.activityType = .swimming
+        #expect(SwimPool(configuration: unknown) == nil)
+        #expect(SwimPool.pool(lengthMeters: 22.86) == .yards25)
+        #expect(SwimPool.pool(lengthMeters: 50) == .meters50)
+        #expect(SwimPool.pool(lengthMeters: 25) == .meters25)
+    }
+
+    @Test func lengthsAndPace() {
+        #expect(SwimMath.lengths(distanceMeters: 1000, pool: .meters25) == 40)
+        #expect(SwimMath.lengths(distanceMeters: 1000, pool: .meters50) == 20)
+        #expect(SwimMath.lengths(distanceMeters: 24.9, pool: .meters25) == 0)
+        #expect(SwimMath.lengths(distanceMeters: 1000, pool: .openWater) == nil)
+        // 40 lengths of 25 yd.
+        #expect(SwimMath.lengths(distanceMeters: 40 * 25 * 0.9144, pool: .yards25) == 40)
+        #expect(abs(SwimMath.displayDistance(meters: 914.4, pool: .yards25) - 1000) < 0.01)
+
+        // 1,000 m in 20 minutes: 2:00 per 100 m.
+        let pace = SwimMath.pacePer100(seconds: 20 * 60, distanceMeters: 1000, pool: .meters25)
+        #expect(pace == 120)
+        #expect(SwimMath.formatPace(112) == "1:52")
+        #expect(SwimMath.formatPace(59.6) == "1:00")
+        // Not before the first 25.
+        #expect(SwimMath.pacePer100(seconds: 60, distanceMeters: 20, pool: .meters25) == nil)
+    }
+
+    @Test func energyEstimate() {
+        #expect(SwimLog.estimatedEnergy(bodyWeightKg: 70, seconds: 3600) == 490)
+        #expect(SwimLog.estimatedEnergy(bodyWeightKg: nil, seconds: 1800) == 245)
+    }
+
+    /// What the summary card shows, in yards for a yard pool.
+    @Test func summaryValues() {
+        let swim = SwimDetails(distanceMeters: 914.4, pool: .yards25, lengths: 40, strokes: 600,
+                               activeSeconds: 20 * 60, healthKitID: nil)
+        #expect(swim.distanceText.contains("1") && swim.distanceText.contains("yd"))
+        #expect(swim.pacePer100 == 120)
+        let noPool = SwimDetails(distanceMeters: 1500, pool: nil, lengths: nil, strokes: nil,
+                                 activeSeconds: 30 * 60, healthKitID: nil)
+        #expect(noPool.pacePer100 == 120)
+        #expect(noPool.distanceText.contains("m"))
+    }
+}
+
+// MARK: - History time breakdown
+
+@Suite("History time breakdown")
+struct TimeBreakdownTests {
+    private var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        calendar.firstWeekday = 2
+        return calendar
+    }
+
+    private func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
+        calendar.date(from: DateComponents(year: year, month: month, day: day, hour: 12))!
+    }
+
+    private func entry(_ start: Date, minutes: Double, _ activity: String, area: String? = nil) -> TimeEntry {
+        TimeEntry(id: UUID().uuidString, start: start, duration: minutes * 60, activity: activity, area: area)
+    }
+
+    /// From 100 hours on, the total drops its minutes (rounded to the hour).
+    @Test func totalDropsMinutesFrom100Hours() {
+        let hour: TimeInterval = 3600
+        #expect(HistoryDuration.format(100 * hour + 37 * 60) == HistoryDuration.format(101 * hour))
+        #expect(HistoryDuration.format(250 * hour + 10 * 60) == HistoryDuration.format(250 * hour))
+        #expect(HistoryDuration.format(99 * hour + 30 * 60) != HistoryDuration.format(99 * hour))
+        #expect(HistoryDuration.format(5 * hour + 30 * 60) != HistoryDuration.format(5 * hour))
+        #expect(!HistoryDuration.format(0).isEmpty)
+        #expect(!HistoryDuration.format(20).isEmpty)
+    }
+
+    @Test func sharesAreLongestFirst() {
+        let now = date(2026, 12, 1)
+        let entries = [entry(now, minutes: 60, "Strength", area: "Legs"),
+                       entry(now, minutes: 30, "Swimming"),
+                       entry(now, minutes: 45, "Strength", area: "Push"),
+                       entry(now, minutes: 20, "Strength", area: "Legs")]
+        let activities = TimeBreakdown.shares(entries) { $0.activity }
+        #expect(activities.map(\.name) == ["Strength", "Swimming"])
+        #expect(activities[0].seconds == 125 * 60 && activities[0].count == 3)
+        // Other apps' workouts have no area and aren't counted there.
+        let areas = TimeBreakdown.shares(entries) { $0.area }
+        #expect(areas.map(\.name) == ["Legs", "Push"])
+        #expect(areas.reduce(0) { $0 + $1.seconds } == 125 * 60)
+    }
+
+    /// Twelve weekly bars for 12 weeks, gaps included; older workouts left out.
+    @Test func weeklyBucketsIncludeGaps() {
+        let now = date(2026, 12, 1)
+        let entries = [entry(now, minutes: 60, "Strength"),
+                       entry(date(2026, 11, 30), minutes: 30, "Strength"),
+                       entry(date(2026, 10, 1), minutes: 40, "Running"),
+                       entry(date(2025, 1, 1), minutes: 90, "Running")]
+        let inPeriod = TimeBreakdown.entries(entries, in: .weeks12, now: now, calendar: calendar)
+        #expect(inPeriod.count == 3)
+        let buckets = TimeBreakdown.buckets(inPeriod, unit: .weekOfYear,
+                                            from: TimeBreakdown.start(of: .weeks12, now: now, calendar: calendar),
+                                            now: now, calendar: calendar)
+        #expect(buckets.count == 12)
+        #expect(buckets.last?.seconds == 5400.0)
+        #expect(buckets.reduce(0) { $0 + $1.seconds } == 130 * 60)
+        #expect(buckets.filter { $0.seconds == 0 }.count == 10)
+    }
+
+    /// All time draws months for a short history, years for a long one.
+    @Test func allTimeUnitFollowsTheHistory() {
+        let now = date(2026, 12, 1)
+        let short = [entry(date(2026, 3, 1), minutes: 30, "Strength")]
+        let long = [entry(date(2022, 3, 1), minutes: 30, "Strength")]
+        #expect(TimeBreakdown.unit(for: .all, entries: short, now: now, calendar: calendar) == .month)
+        #expect(TimeBreakdown.unit(for: .all, entries: long, now: now, calendar: calendar) == .year)
+        let years = TimeBreakdown.buckets(long, unit: .year, from: nil, now: now, calendar: calendar)
+        #expect(years.count == 5)
+        let months = TimeBreakdown.buckets(short, unit: .month,
+                                           from: TimeBreakdown.start(of: .months12, now: now, calendar: calendar),
+                                           now: now, calendar: calendar)
+        #expect(months.count == 12)
     }
 }

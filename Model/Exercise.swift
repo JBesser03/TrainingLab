@@ -42,9 +42,13 @@ import HealthKit
         }
     }
     
+    /// Unused, kept as a stored property for the same reason as
+    /// `addIsPartOfWorkout`.
     var hasAnimation: Bool = false
     var isActive: Bool = false
     var isDone: Bool = false
+    /// Unused, kept as a stored property for the same reason as
+    /// `addIsPartOfWorkout`.
     var isPartOfWorkout: Bool = false
     var muscleGroup: Int = 100
     var name: String = ""

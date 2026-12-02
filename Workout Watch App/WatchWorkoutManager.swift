@@ -31,6 +31,10 @@ struct WatchMetrics {
     /// `distanceWalkingRunning`. Without the cycling read the metric
     /// stayed at 0 for cycling workouts even though HK was recording it.
     var distance: Double?
+    /// Strokes counted in a swim.
+    var strokes: Double?
+    /// The heart-rate zone of `heartRate` (1 = easiest), watchOS 27 and later.
+    var heartRateZone: Int?
 }
 
 // MARK: - WatchWorkoutManager
@@ -44,6 +48,9 @@ class WatchWorkoutManager: NSObject, ObservableObject {
     @Published var isActive: Bool = false
     @Published var currentWorkout: WatchWorkoutInfo?
     @Published var currentMetrics = WatchMetrics()
+    /// The pool of the running swim (nil when it isn't one), for the swim
+    /// numbers on the wrist.
+    @Published private(set) var swimPool: SwimPool?
     /// User-visible error message — set when the workout can't start, e.g.
     /// because HealthKit workout-type share is denied. ContentView shows this
     /// in an alert so the user understands they need to fix permissions
@@ -96,14 +103,15 @@ class WatchWorkoutManager: NSObject, ObservableObject {
     ]
 
     /// A pool swim needs its pool and lap length or HealthKit rejects the
-    /// session, and nothing that starts a workout (the iPhone, quick start, a
-    /// synced workout) sets them — so a swim is taken to be in a 25 m pool.
-    nonisolated static func prepared(_ configuration: HKWorkoutConfiguration) -> HKWorkoutConfiguration {
+    /// session. The swim quick start and the iPhone's swim sheet set them;
+    /// anything else (a synced workout, an older iPhone) gets the pool chosen
+    /// last on this watch.
+    nonisolated static func prepared(_ configuration: HKWorkoutConfiguration,
+                                     pool: SwimPool = SwimPool.lastUsed) -> HKWorkoutConfiguration {
         guard configuration.activityType == .swimming,
               configuration.swimmingLocationType == .unknown,
               let copy = configuration.copy() as? HKWorkoutConfiguration else { return configuration }
-        copy.swimmingLocationType = .pool
-        copy.lapLength = HKQuantity(unit: .meter(), doubleValue: 25)
+        pool.configure(copy)
         return copy
     }
     /// True when the running session mirrors a workout started on the iPhone
@@ -288,12 +296,18 @@ class WatchWorkoutManager: NSObject, ObservableObject {
             HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!,
             HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning)!,
             HKQuantityType.quantityType(forIdentifier: .distanceCycling)!,
+            HKQuantityType.quantityType(forIdentifier: .distanceSwimming)!,
+            HKQuantityType.quantityType(forIdentifier: .swimmingStrokeCount)!,
             HKObjectType.workoutType()
         ]
+        // A session only saves the samples the app may write: without the
+        // swim types, a swim reached Health with neither distance nor strokes.
         let typesToWrite: Set<HKSampleType> = [
             HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)!,
             HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning)!,
             HKQuantityType.quantityType(forIdentifier: .distanceCycling)!,
+            HKQuantityType.quantityType(forIdentifier: .distanceSwimming)!,
+            HKQuantityType.quantityType(forIdentifier: .swimmingStrokeCount)!,
             HKObjectType.workoutType()
         ]
 
@@ -344,6 +358,24 @@ class WatchWorkoutManager: NSObject, ObservableObject {
             workoutName: summary.name,
             notifyPhone: true
         )
+    }
+
+    /// A swim the iPhone's swim sheet handed over (`startWatchApp` with the
+    /// pool set): the iPhone has no workout screen for it, so it runs like a
+    /// swim started here — with its own id — and is reported to the iPhone,
+    /// which saves it to the history when it ends.
+    func startHandedOverSwim(configuration: HKWorkoutConfiguration) async throws {
+        let name = NSLocalizedString("Swimming", comment: "Watch quick start")
+        watchConnectivity.currentWorkoutState = WorkoutState(
+            workoutId: UUID().uuidString,
+            workoutName: name,
+            isActive: false,
+            isPaused: false,
+            startTime: Date(),
+            workoutActivityType: HKWorkoutActivityType.swimming.rawValue,
+            workoutLocationType: configuration.locationType.rawValue
+        )
+        try await startWorkout(configuration: configuration, workoutName: name, notifyPhone: true)
     }
 
     func startWorkout(type: HKWorkoutActivityType, workoutName: String, notifyPhone: Bool) async throws {
@@ -461,6 +493,7 @@ class WatchWorkoutManager: NSObject, ObservableObject {
         lastSyncedWorkoutId = localWorkoutId
         currentWorkout = WatchWorkoutInfo()
         currentMetrics = WatchMetrics()
+        swimPool = SwimPool(configuration: configuration)
         isActive = true
         publishCurrentWorkoutState(isPaused: false)
 
@@ -540,6 +573,7 @@ class WatchWorkoutManager: NSObject, ObservableObject {
         defer {
             isActive = false
             currentWorkout = nil
+            swimPool = nil
             workoutSession = nil
             workoutBuilder = nil
             workoutStartTime = nil
@@ -600,32 +634,23 @@ class WatchWorkoutManager: NSObject, ObservableObject {
 
     private func publishCurrentWorkoutState(isPaused: Bool) {
         let existing = watchConnectivity.currentWorkoutState
-        let state = WorkoutState(
+        let state = existing.updated {
             // While a session runs, report its own id/name (see endWorkout).
-            workoutId: isActive || existing.workoutId.isEmpty ? localWorkoutId : existing.workoutId,
-            workoutName: isActive || existing.workoutName.isEmpty ? localWorkoutName : existing.workoutName,
-            // Use the real session state instead of hardcoding `true`. The
-            // previous bug let the watch echo back `isActive = true` even
-            // after the local session had ended, which left iOS thinking
-            // the workout was still running.
-            isActive: isActive,
-            isPaused: isPaused,
-            startTime: existing.startTime ?? workoutStartTime ?? Date(),
-            currentExerciseId: existing.currentExerciseId,
-            currentExerciseName: existing.currentExerciseName,
-            currentExerciseIndex: existing.currentExerciseIndex,
-            totalExercises: existing.totalExercises,
-            elapsedTime: currentWorkout?.elapsedTime ?? existing.elapsedTime,
-            estimatedCalories: currentMetrics.activeEnergyBurned ?? existing.estimatedCalories,
-            exerciseStartTime: existing.exerciseStartTime,
-            exerciseElapsedTime: existing.exerciseElapsedTime,
+            $0.workoutId = isActive || existing.workoutId.isEmpty ? localWorkoutId : existing.workoutId
+            $0.workoutName = isActive || existing.workoutName.isEmpty ? localWorkoutName : existing.workoutName
+            // The real session state, not a hardcoded `true`: echoing `true`
+            // after the local session had ended left iOS thinking the workout
+            // was still running.
+            $0.isActive = isActive
+            $0.isPaused = isPaused
+            $0.startTime = existing.startTime ?? workoutStartTime ?? Date()
+            $0.elapsedTime = currentWorkout?.elapsedTime ?? existing.elapsedTime
+            $0.estimatedCalories = currentMetrics.activeEnergyBurned ?? existing.estimatedCalories
             // The session's own while one runs, so the watch's echo back to
             // iOS doesn't silently revert them.
-            workoutActivityType: sessionSport?.activityType ?? existing.workoutActivityType,
-            workoutLocationType: sessionSport?.locationType ?? existing.workoutLocationType,
-            isResting: existing.isResting ?? false,
-            restSecondsRemaining: existing.restSecondsRemaining ?? 0
-        )
+            $0.workoutActivityType = sessionSport?.activityType ?? existing.workoutActivityType
+            $0.workoutLocationType = sessionSport?.locationType ?? existing.workoutLocationType
+        }
         watchConnectivity.currentWorkoutState = state
     }
 
@@ -701,27 +726,20 @@ class WatchWorkoutManager: NSObject, ObservableObject {
         // `.workoutState` (non-guaranteed) so it doesn't fill the
         // transferUserInfo queue with per-tick payloads.
         let existing = watchConnectivity.currentWorkoutState
-        let state = WorkoutState(
+        // `updated` carries the rest state: dropping it reset the rest
+        // countdown on the wrist ~3 s in.
+        let state = existing.updated {
             // While a session runs, report its own id/name (see endWorkout).
-            workoutId: isActive || existing.workoutId.isEmpty ? localWorkoutId : existing.workoutId,
-            workoutName: isActive || existing.workoutName.isEmpty ? localWorkoutName : existing.workoutName,
-            isActive: isActive,
-            isPaused: currentWorkout?.isPaused ?? false,
-            startTime: existing.startTime ?? workoutStartTime ?? Date(),
-            currentExerciseId: existing.currentExerciseId,
-            currentExerciseName: existing.currentExerciseName,
-            currentExerciseIndex: existing.currentExerciseIndex,
-            totalExercises: existing.totalExercises,
-            elapsedTime: elapsed,
-            estimatedCalories: currentMetrics.activeEnergyBurned ?? existing.estimatedCalories,
-            exerciseStartTime: existing.exerciseStartTime,
-            exerciseElapsedTime: existing.exerciseElapsedTime,
-            workoutActivityType: sessionSport?.activityType ?? existing.workoutActivityType,
-            workoutLocationType: sessionSport?.locationType ?? existing.workoutLocationType,
-            // Dropping these reset the rest countdown on the wrist ~3 s in.
-            isResting: existing.isResting ?? false,
-            restSecondsRemaining: existing.restSecondsRemaining ?? 0
-        )
+            $0.workoutId = isActive || existing.workoutId.isEmpty ? localWorkoutId : existing.workoutId
+            $0.workoutName = isActive || existing.workoutName.isEmpty ? localWorkoutName : existing.workoutName
+            $0.isActive = isActive
+            $0.isPaused = currentWorkout?.isPaused ?? false
+            $0.startTime = existing.startTime ?? workoutStartTime ?? Date()
+            $0.elapsedTime = elapsed
+            $0.estimatedCalories = currentMetrics.activeEnergyBurned ?? existing.estimatedCalories
+            $0.workoutActivityType = sessionSport?.activityType ?? existing.workoutActivityType
+            $0.workoutLocationType = sessionSport?.locationType ?? existing.workoutLocationType
+        }
         watchConnectivity.currentWorkoutState = state
         watchConnectivity.broadcastCurrentState()
     }
@@ -757,9 +775,14 @@ class WatchWorkoutManager: NSObject, ObservableObject {
         // populating — only one will be non-nil per workout type.
         let walkRun = stats[HKQuantityType.quantityType(forIdentifier: .distanceWalkingRunning)!]?.sumQuantity()
         let cycling = stats[HKQuantityType.quantityType(forIdentifier: .distanceCycling)!]?.sumQuantity()
-        if let dist = walkRun ?? cycling {
+        let swimming = stats[HKQuantityType.quantityType(forIdentifier: .distanceSwimming)!]?.sumQuantity()
+        if let dist = walkRun ?? cycling ?? swimming {
             currentMetrics.distance = dist.doubleValue(for: .meter())
         }
+        if let strokes = stats[HKQuantityType.quantityType(forIdentifier: .swimmingStrokeCount)!]?.sumQuantity() {
+            currentMetrics.strokes = strokes.doubleValue(for: .count())
+        }
+        currentMetrics.heartRateZone = heartRateZone(of: builder, bpm: currentMetrics.heartRate, unit: hrUnit)
 
         let now = Date()
         if let last = lastHealthMetricsBroadcastAt,
@@ -775,9 +798,21 @@ class WatchWorkoutManager: NSObject, ObservableObject {
             totalCalories: currentMetrics.activeEnergyBurned,
             distance: currentMetrics.distance,
             steps: nil,
-            timestamp: now
+            timestamp: now,
+            heartRateZone: currentMetrics.heartRateZone
         )
         watchConnectivity.updateHealthMetrics(payload)
+    }
+
+    /// The zone `bpm` is in, by the session's heart-rate zones (the user's
+    /// from the Health app, or the system's). Nil before watchOS 27.
+    private func heartRateZone(of builder: HKLiveWorkoutBuilder, bpm: Double?, unit: HKUnit) -> Int? {
+        guard #available(watchOS 27, *), let bpm,
+              let group = builder.zoneGroup(for: HKQuantityType(.heartRate)) else { return nil }
+        let bounds = group.configuration.zones
+            .sorted { $0.index < $1.index }
+            .map { (lower: $0.minimum?.doubleValue(for: unit), upper: $0.maximum?.doubleValue(for: unit)) }
+        return HealthMetrics.zoneNumber(bpm: bpm, bounds: bounds)
     }
 }
 
@@ -868,6 +903,7 @@ extension WatchWorkoutManager: HKWorkoutSessionDelegate {
         info.isPaused = isPaused
         currentWorkout = info
         currentMetrics = WatchMetrics()
+        swimPool = SwimPool(configuration: session.workoutConfiguration)
         isActive = true
         publishCurrentWorkoutState(isPaused: isPaused)
         startTimer()

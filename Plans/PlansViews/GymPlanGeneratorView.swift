@@ -12,6 +12,11 @@ import HealthKit
 // MARK: - Gym Split
 
 enum GymSplit: String, CaseIterable, Identifiable {
+    /// One main lift each for legs, push and pull, plus core: every area in
+    /// one session — what For You suggests at up to three sessions a week,
+    /// where a push/pull/legs rotation reaches each area only every 7–10 days.
+    /// First, so For You's type picker shows it without scrolling.
+    case fullBody
     case push
     case pull
     case leg
@@ -27,6 +32,7 @@ enum GymSplit: String, CaseIterable, Identifiable {
         case .leg:           return NSLocalizedString("Legs", comment: "Gym split, leg day")
         case .pushFullbody:  return NSLocalizedString("Push + Full Body", comment: "Gym split, push fullbody day")
         case .pullFullbody:  return NSLocalizedString("Pull + Full Body", comment: "Gym split, pull fullbody day")
+        case .fullBody:      return NSLocalizedString("Full Body", comment: "Gym split, full body day")
         }
     }
 
@@ -37,6 +43,7 @@ enum GymSplit: String, CaseIterable, Identifiable {
         case .leg:           return NSLocalizedString("Legs", comment: "Gym split short")
         case .pushFullbody:  return NSLocalizedString("Push/FB", comment: "Gym split short, push fullbody")
         case .pullFullbody:  return NSLocalizedString("Pull/FB", comment: "Gym split short, pull fullbody")
+        case .fullBody:      return NSLocalizedString("Full Body", comment: "Gym split, full body day")
         }
     }
 
@@ -47,6 +54,7 @@ enum GymSplit: String, CaseIterable, Identifiable {
         case .leg:           return "figure.strengthtraining.functional"
         case .pushFullbody:  return "arrow.up.forward.circle"
         case .pullFullbody:  return "arrow.down.backward.circle"
+        case .fullBody:      return "figure.cross.training"
         }
     }
 
@@ -61,6 +69,7 @@ enum GymSplit: String, CaseIterable, Identifiable {
         case .leg:           return [.legs, .core]
         case .pushFullbody:  return [.push, .fullBody, .core]
         case .pullFullbody:  return [.pull, .fullBody, .core]
+        case .fullBody:      return [.legs, .push, .pull, .core]
         }
     }
 
@@ -74,9 +83,12 @@ enum GymSplit: String, CaseIterable, Identifiable {
                 WorkoutCategory.arms.rawValue
             ]
         case .pull:
+            // Shoulders last: rear delts, face pulls and shrugs are pull work,
+            // filed under Shoulders, and no pull day could reach them.
             return [
                 WorkoutCategory.back.rawValue,
-                WorkoutCategory.arms.rawValue
+                WorkoutCategory.arms.rawValue,
+                WorkoutCategory.shoulders.rawValue
             ]
         case .leg:
             return [
@@ -96,7 +108,16 @@ enum GymSplit: String, CaseIterable, Identifiable {
                 WorkoutCategory.back.rawValue,
                 WorkoutCategory.arms.rawValue,
                 WorkoutCategory.fullbody.rawValue,
-                WorkoutCategory.core.rawValue
+                WorkoutCategory.core.rawValue,
+                WorkoutCategory.shoulders.rawValue
+            ]
+        case .fullBody:
+            return [
+                WorkoutCategory.legs.rawValue,
+                WorkoutCategory.chest.rawValue,
+                WorkoutCategory.back.rawValue,
+                WorkoutCategory.core.rawValue,
+                WorkoutCategory.shoulders.rawValue
             ]
         }
     }
@@ -109,7 +130,14 @@ enum GymSplit: String, CaseIterable, Identifiable {
         case .leg:           return WorkoutCategory.legs.rawValue
         case .pushFullbody:  return WorkoutCategory.fullbody.rawValue
         case .pullFullbody:  return WorkoutCategory.fullbody.rawValue
+        case .fullBody:      return WorkoutCategory.fullbody.rawValue
         }
+    }
+
+    /// Buckets that each get a main lift before anything else, so a full-body
+    /// day always has its squat or hinge, its press and its pull.
+    var anchorBuckets: [TrainingBucket] {
+        self == .fullBody ? [.legs, .push, .pull] : []
     }
 }
 
@@ -158,7 +186,8 @@ struct GymPlanGeneratorView: View {
         .pull: 1,
         .leg: 1,
         .pushFullbody: 0,
-        .pullFullbody: 0
+        .pullFullbody: 0,
+        .fullBody: 0
     ]
     @State private var targetDate: Date = Calendar.current.date(byAdding: .weekOfYear, value: 6, to: Date()) ?? Date()
 
@@ -500,7 +529,18 @@ struct GymPlanGeneratorView: View {
         let grouped = Dictionary(grouping: pool, by: { $0.muscleGroup })
 
         var picked: [GymExerciseDefinition] = []
-        for muscleGroup in split.targetedMuscleGroups {
+        // Two per muscle group would make a full-body day ten exercises long:
+        // it gets For You's selection instead — a leg, push and pull lift
+        // first, six exercises in all.
+        if !split.anchorBuckets.isEmpty {
+            picked = GymExerciseCatalog.select(from: pool,
+                                               targetGroups: split.targetedMuscleGroups,
+                                               count: 6,
+                                               maxDifficulty: 3,
+                                               rotationSeed: sessionIndex,
+                                               anchors: split.anchorBuckets)
+        }
+        for muscleGroup in split.targetedMuscleGroups where split.anchorBuckets.isEmpty {
             guard let candidates = grouped[muscleGroup], !candidates.isEmpty else { continue }
             let offset = sessionIndex % candidates.count
             picked.append(candidates[offset])

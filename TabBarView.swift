@@ -24,6 +24,9 @@ struct TabBarView: View {
     @State private var isResumeSummaryPresented = false
     @State private var showWhatsNew = WhatsNew.shouldShow
     @State private var showOnboarding = Onboarding.shouldShow
+    /// A workout Siri, Shortcuts or Spotlight asked to show or start.
+    @State private var intentWorkout: IntentWorkout?
+    @ObservedObject private var intentNavigator = IntentNavigator.shared
     
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -121,6 +124,18 @@ struct TabBarView: View {
         .sheet(isPresented: $isResumeSummaryPresented) {
             FinishedWorkoutView(specificWorkout: nil)
         }
+        .sheet(item: $intentWorkout) { request in
+            NavigationStack {
+                WorkoutPreviewiOS(workout: request.workout, startsImmediately: request.start)
+            }
+        }
+        .onChange(of: intentNavigator.request, initial: true) { _, request in
+            guard let request else { return }
+            intentNavigator.request = nil
+            // Not over the first-run setup, or a workout that's running.
+            guard !showOnboarding, resumeWorkout == nil, let match = workout(id: request.workoutID) else { return }
+            intentWorkout = IntentWorkout(workout: match, start: request.start)
+        }
         // Marked seen however it's closed (button or swipe), so it shows once.
         .sheet(isPresented: $showWhatsNew, onDismiss: WhatsNew.markSeen) {
             WhatsNewView()
@@ -167,6 +182,9 @@ struct TabBarView: View {
                 await NotificationManager.shared.refreshPlanReminders(context: modelContext)
                 // Keeps the watch's workout list current (see `WatchLibrary`).
                 WatchConnectivityManager.shared.sendWorkoutLibrary(context: modelContext)
+                // And Spotlight's and Siri's (`WorkoutSpotlight`).
+                do { try await WorkoutSpotlight.reindex() }
+                catch { appLog("Spotlight indexing failed: \(error)") }
             }
         }
         // Outermost, so sheets and covers presented from here carry it too.
@@ -206,6 +224,13 @@ struct TabBarView: View {
         descriptor.fetchLimit = 1
         return try? modelContext.fetch(descriptor).first
     }
+}
+
+/// See `TabBarView.intentWorkout`.
+private struct IntentWorkout: Identifiable {
+    let workout: Workout
+    let start: Bool
+    var id: String { workout.id }
 }
 
 private struct ResumeWorkoutBanner: View {

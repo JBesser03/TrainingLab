@@ -50,6 +50,7 @@ struct ForYouView: View {
     /// Other apps' workouts this week (Apple Workout, Strava, …), which count
     /// toward goals too. Loaded in `load()`.
     @State private var externalThisWeek: [ExternalWorkout] = []
+    @State private var showSwimSheet = false
     /// Bumped by the toolbar's Regenerate so it yields a different exercise
     /// selection instead of rebuilding the day's identical plan.
     @State private var variation = 0
@@ -58,6 +59,15 @@ struct ForYouView: View {
     /// day changes (see `load()`).
     @State private var chosenSplit: GymSplit?
     @State private var chosenSplitAt: Date?
+    /// What the user typed to change today's workout; holds like `chosenSplit`.
+    @State private var todayChange: TodayChange?
+    @State private var todayChangeAt: Date?
+    @State private var isApplyingChange = false
+    /// Said under the field when a typed change found nothing to change.
+    @State private var changeNotice: String?
+    @State private var changeParser = WorkoutRequestParser()
+    /// "Describe a workout", opened with a change the day types can't follow.
+    @State private var describeRequest: DescribeRequest?
     #if DEBUG
     @State private var mockEnabled = DebugHealthData.isEnabled
     @AppStorage(AppleIntelligence.simulateUnavailableKey) private var simulateNoAppleIntelligence = false
@@ -149,6 +159,13 @@ struct ForYouView: View {
         .sheet(isPresented: $isSummaryPresented, onDismiss: { Task { await load() } }) {
             FinishedWorkoutView(specificWorkout: nil)
         }
+        .sheet(isPresented: $showSwimSheet, onDismiss: { Task { await load() } }) {
+            SwimStartSheet(watchAvailable: settings.appleWatchUsage
+                           && WatchConnectivityManager.shared.checkWatchAvailability())
+        }
+        .sheet(item: $describeRequest) { request in
+            NaturalLanguageWorkoutView(initialText: request.text)
+        }
         .task {
             WorkoutCoach.prewarm()
             await load()
@@ -168,7 +185,13 @@ struct ForYouView: View {
                     .padding(.horizontal)
             } else if let plan {
                 GeneratedWorkoutCard(plan: plan, narrative: narrative, didSave: didSave,
-                                     onSelectSplit: selectSplit) {
+                                     onSelectSplit: selectSplit,
+                                     onChange: { text in Task { await applyChange(text) } },
+                                     onClearChange: clearChange,
+                                     onDescribe: { describeRequest = DescribeRequest(text: $0) },
+                                     onChangeFocus: { changeParser.prewarm() },
+                                     isApplyingChange: isApplyingChange,
+                                     changeNotice: changeNotice) {
                     startGymWorkout(plan)
                 } onSave: {
                     save(plan)
@@ -190,7 +213,13 @@ struct ForYouView: View {
         // session for its sport.
         ForEach(otherOpenGoals, id: \.goal.id) { item in
             GoalSessionCard(goal: item.goal, sports: item.sports) { type in
-                startSession(GoalSessionBuilder.makeWorkout(type: type, uniqueName: uniqueWorkoutName(type.name)))
+                // A swim can't be tracked by a phone next to the pool: it
+                // runs on the watch, or is logged afterwards.
+                if type == .swimming {
+                    showSwimSheet = true
+                } else {
+                    startSession(GoalSessionBuilder.makeWorkout(type: type, uniqueName: uniqueWorkoutName(type.name)))
+                }
             }
             .padding(.horizontal)
         }
@@ -295,6 +324,7 @@ struct ForYouView: View {
         let inputs = await RecoveryMetricsProvider().loadInputs(history: history)
         let estimate = RecoveryEstimator.estimate(from: inputs)
         recovery = estimate
+        TodayRecovery.record(estimate)
 
         // A hand-picked type only holds until the history moves on — a workout
         // finished here, in Browse, from a plan or on the watch — or the day
@@ -303,6 +333,11 @@ struct ForYouView: View {
            (history.first.map { $0.endDate > chosenAt } ?? false) || !Calendar.current.isDateInToday(chosenAt) {
             chosenSplit = nil
             chosenSplitAt = nil
+        }
+        if let changedAt = todayChangeAt,
+           (history.first.map { $0.endDate > changedAt } ?? false) || !Calendar.current.isDateInToday(changedAt) {
+            todayChange = nil
+            todayChangeAt = nil
         }
 
         // Gym: always computed — it's either the no-goals fallback or the
@@ -329,10 +364,13 @@ struct ForYouView: View {
     }
 
     private func buildGymPlan(recovery: RecoveryEstimate, history: [FinishedWorkout]) {
+        let gymGoal = settings.weeklyGoals.first { $0.category.id == GoalCategory.gym.id }?.targetPerWeek
         let generator = PersonalizedWorkoutGenerator(
             availableEquipment: settings.availableGymEquipment,
-            history: history)
-        let generated = generator.generate(recovery: recovery, variation: variation, split: chosenSplit)
+            history: history,
+            sessionsPerWeek: PersonalizedWorkoutGenerator.sessionsPerWeek(goalTarget: gymGoal, history: history))
+        let generated = generator.generate(recovery: recovery, variation: variation, split: chosenSplit,
+                                           change: todayChange)
         // The equipment may no longer build the chosen type; the generator then
         // fell back to the recommendation, so stop asking for it.
         if chosenSplit != nil, generated?.split != chosenSplit {
@@ -345,6 +383,59 @@ struct ForYouView: View {
         // Not awaited: the plan is ready now, and the card shows the
         // deterministic title/rationale until the model's wording arrives.
         requestNarrative(for: generated)
+    }
+
+    /// Parses a typed change like "Describe a workout" does, adds it to the
+    /// change already in effect — "shorter" and "harder" relative to the
+    /// workout on the card — and rebuilds the card. A type chosen before
+    /// gives way to it, unless the change only takes exercises out.
+    private func applyChange(_ text: String) async {
+        guard let recovery, let plan else { return }
+        // "not bench press": exercises on the card named after a "no" just
+        // go. The rest of the text is parsed as usual, so "no squats" doesn't
+        // turn into "no legs".
+        let removal = ExerciseRemoval.parse(text, exercises: plan.exercises)
+        let base = todayChange?.request ?? ParsedWorkoutRequest(focus: .fullBody)
+        var merged = base
+        if removal.restSaysSomething {
+            isApplyingChange = true
+            let parsed = await changeParser.parse(removal.rest).request
+            isApplyingChange = false
+            merged = base.adjusted(by: parsed, text: removal.rest,
+                                   current: (durationMinutes: plan.durationMinutes, intensity: plan.intensity))
+        }
+        let removedBefore = todayChange?.removedExercises ?? []
+        let removed = removedBefore.union(removal.removed.map(\.id))
+        guard merged != base || removed != removedBefore else {
+            changeNotice = String(format: NSLocalizedString("Nothing to change in “%@”. Try a length, how hard, equipment, an area or “no” and an exercise.", comment: "For You: the typed change didn't say anything the workout could follow, e.g. 'Nothing to change in “hmm”. …'"), text)
+            return
+        }
+        changeNotice = nil
+        Haptics.select()
+        todayChange = TodayChange(text: todayChange.map { "\($0.text) · \(text)" } ?? text, request: merged,
+                                  removedExercises: removed)
+        todayChangeAt = .now
+        // Only taking exercises out keeps the type on the card.
+        if merged != base {
+            chosenSplit = nil
+            chosenSplitAt = nil
+        }
+        didSave = false
+        withAnimation {
+            buildGymPlan(recovery: recovery, history: finishedWorkouts)
+        }
+    }
+
+    private func clearChange() {
+        guard let recovery else { return }
+        Haptics.select()
+        changeNotice = nil
+        todayChange = nil
+        todayChangeAt = nil
+        didSave = false
+        withAnimation {
+            buildGymPlan(recovery: recovery, history: finishedWorkouts)
+        }
     }
 
     private func regenerate() async {
@@ -370,7 +461,8 @@ struct ForYouView: View {
     /// cached narrative still fits.
     private func narrativeKey(_ plan: PersonalizedWorkoutPlan) -> String {
         let daysSinceTrained = plan.hoursSinceTrained.map { "\(Int($0 / 24))" } ?? "-"
-        return ([plan.split.rawValue, "\(plan.isUserChosenSplit)", "\(plan.recovery.score)", plan.prediction.label, daysSinceTrained]
+        return ([plan.split.rawValue, "\(plan.isUserChosenSplit)", "\(plan.recovery.score)", plan.prediction.label, daysSinceTrained,
+                 plan.change?.text ?? ""]
                 + plan.exercises.map(\.id)).joined(separator: "|")
     }
 
@@ -505,14 +597,6 @@ struct ForYouView: View {
                     .font(.footnote)
             }
             .buttonStyle(.bordered)
-
-            NavigationLink {
-                WorkoutParserEvaluationView()
-            } label: {
-                Label("Evaluate workout-request parsing", systemImage: "checklist")
-                    .font(.footnote)
-            }
-            .buttonStyle(.bordered)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -545,6 +629,12 @@ struct ForYouView: View {
         Task { await load() }
     }
     #endif
+}
+
+/// Text to open "Describe a workout" with.
+private struct DescribeRequest: Identifiable {
+    let id = UUID()
+    let text: String
 }
 
 #Preview {

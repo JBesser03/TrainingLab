@@ -84,6 +84,9 @@ final class WorkoutLiveSession {
 
     var onCompleteSet: (() -> Void)?
     var onSkipExercise: (() -> Void)?
+    /// Pause / resume for Siri and Shortcuts (`PauseTrainingWorkoutIntent`).
+    var onPause: (() -> Void)?
+    var onResume: (() -> Void)?
 
     private init() {}
 
@@ -92,10 +95,15 @@ final class WorkoutLiveSession {
     /// half-restored session would be worse than doing nothing.
     func completeSet() { onCompleteSet?() }
     func skipExercise() { onSkipExercise?() }
+    /// False when no workout is running here.
+    func pause() -> Bool { onPause.map { $0(); return true } ?? false }
+    func resume() -> Bool { onResume.map { $0(); return true } ?? false }
 
     func clear() {
         onCompleteSet = nil
         onSkipExercise = nil
+        onPause = nil
+        onResume = nil
     }
 }
 

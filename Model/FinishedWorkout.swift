@@ -233,7 +233,9 @@ public enum WorkoutAdditionalData: Codable, Hashable {
         case .running(distance: let distance):
             return "\(distance) km"
         case .swimming(swimmingDistance: let swimmingDistance):
-            return "\(swimmingDistance) m"
+            return Measurement(value: swimmingDistance.rounded(), unit: UnitLength.meters)
+                .formatted(.measurement(width: .abbreviated, usage: .asProvided,
+                                        numberFormatStyle: .number.precision(.fractionLength(0))))
         case .cycling(distance: let distance):
             return "\(distance) km"
         case .hiking(distance: let distance, steps: let steps):

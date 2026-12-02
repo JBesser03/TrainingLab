@@ -18,7 +18,7 @@ class AddPlanViewModel: ObservableObject {
     @Published var muscleGroup = WorkoutCategory.undefined.rawValue
     @Published var infoText = ""
     @Published var interval: [String: Date] = [:]
-    @Published var intervalType: String = ""
+    @Published var intervalType: PlanReminderType = .none
     
     @Published var selectedWorkoutForDetail: Workout? = nil
     @Published var showDetail = false
@@ -58,9 +58,8 @@ class EditPlanViewModel: ObservableObject {
     @Published var muscleGroup = WorkoutCategory.undefined.rawValue
     @Published var infoText = ""
     @Published var interval: [String: Date] = [:]
-    @Published var intervalType: String = ""
+    @Published var intervalType: PlanReminderType = .none
     @Published var workoutsSequenceIDs: [String] = []
-    @Published var showDeletePlanAlert = false
     
     @Published var selectedWorkoutForDetail: Workout? = nil
     
@@ -96,8 +95,8 @@ class EditPlanViewModel: ObservableObject {
         goal = plan.goal
         muscleGroup = plan.muscleGroup
         infoText = plan.infoText
-        interval = plan.interval
-        intervalType = plan.intervalType
+        interval = PlanWeekday.normalized(plan.interval)
+        intervalType = plan.reminderType
         workoutsSequenceIDs = plan.workoutsSequenceIDs
     }
 }

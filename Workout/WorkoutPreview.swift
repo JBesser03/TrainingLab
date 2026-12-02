@@ -32,9 +32,15 @@ struct WorkoutPreviewiOS: View {
     }
     //private var workoutAsPlan: WorkoutPlan
     
-    init(workout: Workout, canStartWorkout: Bool = true) {
+    /// Starts the workout as soon as the page appears, for "Start" from Siri
+    /// or Shortcuts (`StartTrainingWorkoutIntent`): the same path as the button.
+    private let startsImmediately: Bool
+    @State private var didStartImmediately = false
+
+    init(workout: Workout, canStartWorkout: Bool = true, startsImmediately: Bool = false) {
         self.workout = workout
         self.canStartWorkout = canStartWorkout
+        self.startsImmediately = startsImmediately
     }
 
     /// Build a WorkoutKit `WorkoutPlan` that mirrors this workout's exercises
@@ -280,13 +286,16 @@ struct WorkoutPreviewiOS: View {
         }
         .navigationTitle(workout.displayName)
         .onAppear {
+            if startsImmediately, canStartWorkout, !didStartImmediately {
+                didStartImmediately = true
+                startWorkout()
+            }
             if SettingsManager.shared.appleWatchUsage {
                 iOSWorkoutObserver.requestSync()
                 iOSWorkoutObserver.previewWorkoutOnWatch(
                     workoutName: workout.displayName,
                     exerciseName: workout.exercises?.first?.displayName ?? "",
-                    exerciseDuration: Double(workout.duration),
-                    muscleGroup: workout.muscleGroup
+                    exerciseDuration: Double(workout.duration)
                 )
             }
         }

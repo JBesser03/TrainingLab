@@ -84,16 +84,6 @@ import HealthKit
     /// User-facing, localized workout description. See `displayName`.
     var displayInfoText: String { NSLocalizedString(infoText, comment: "Workout description") }
 
-    /// User-facing, localized subtitle. Catalog tiers store "Template · Tier"
-    /// (see `CatalogWorkoutBuilder`), so each component is localized on its own
-    /// and reuses the existing template/tier translations.
-    var displayShortInfo: String {
-        shortInfo
-            .components(separatedBy: " · ")
-            .map { NSLocalizedString($0, comment: "Workout short info") }
-            .joined(separator: " · ")
-    }
-
     /// User-facing, localized difficulty, derived from `difficultyInt`.
     ///
     /// Use this, never the stored `difficulty` string: no initializer accepts

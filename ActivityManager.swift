@@ -9,14 +9,6 @@ import Foundation
 import HealthKit
 import Combine
 
-// MARK: - Activity Ring Data
-
-struct ActivityRingData {
-    var moveProgress: Double = 0
-    var exerciseProgress: Double = 0
-    var standProgress: Double = 0
-}
-
 // MARK: - Activity Manager
 
 /// Fetches HealthKit activity summary data for displaying activity rings.

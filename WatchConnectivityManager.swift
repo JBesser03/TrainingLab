@@ -29,14 +29,10 @@ enum WatchMessage: String, CaseIterable {
     case workoutResume = "workout_resume"
     case workoutEnd = "workout_end"
     case exerciseStart = "exercise_start"
-    case exerciseComplete = "exercise_complete"
     case timerSync = "timer_sync"
     case healthKitUpdate = "healthkit_update"
     case workoutState = "workout_state"
-    case heartRateUpdate = "heart_rate_update"
-    case caloriesUpdate = "calories_update"
     case requestSync = "request_sync"
-    case authorizationStatus = "authorization_status"
     /// Watch → iPhone: skip / restart the current exercise. iOS is the
     /// source of truth for the exercise sequence during an iOS-initiated
     /// workout, so the watch proxies the user's intent.
@@ -54,7 +50,7 @@ enum WatchMessage: String, CaseIterable {
     var requiresGuaranteedDelivery: Bool {
         switch self {
         case .workoutStart, .workoutPause, .workoutResume, .workoutEnd,
-             .exerciseStart, .exerciseComplete, .workoutJoin:
+             .exerciseStart, .workoutJoin:
             return true
         default:
             return false
@@ -74,50 +70,50 @@ enum ExerciseControl: String, Codable {
 
 /// Current workout state that can be synchronized between devices
 struct WorkoutState: Codable {
-    let workoutId: String
-    let workoutName: String
-    let isActive: Bool
-    let isPaused: Bool
-    let startTime: Date?
-    let currentExerciseId: String?
+    var workoutId: String
+    var workoutName: String
+    var isActive: Bool
+    var isPaused: Bool
+    var startTime: Date?
+    var currentExerciseId: String?
     /// Display name of the current exercise. Sent directly so the watch
     /// doesn't have to look up the exercise via CloudKit-synced SwiftData
     /// — that lookup returns nil on a fresh install before CloudKit has
     /// finished syncing, which was leaving the watch with no exercise label.
-    let currentExerciseName: String?
-    let currentExerciseIndex: Int
-    let totalExercises: Int
-    let elapsedTime: TimeInterval
-    let estimatedCalories: Double?
-    let exerciseStartTime: Date?
-    let exerciseElapsedTime: TimeInterval
+    var currentExerciseName: String?
+    var currentExerciseIndex: Int
+    var totalExercises: Int
+    var elapsedTime: TimeInterval
+    var estimatedCalories: Double?
+    var exerciseStartTime: Date?
+    var exerciseElapsedTime: TimeInterval
     /// HK activity type for the workout (raw value of HKWorkoutActivityType).
     /// Without this, the watch defaults every mirrored session to
     /// `.functionalStrengthTraining` — recording running / cycling /
     /// HIIT workouts with the wrong activity type in HealthKit.
-    let workoutActivityType: UInt
+    var workoutActivityType: UInt
     /// HK session location type (raw value of HKWorkoutSessionLocationType).
     /// Indoor vs. outdoor changes calorie / distance accuracy on watchOS.
-    let workoutLocationType: Int
+    var workoutLocationType: Int
     /// `true` while iOS is in the inter-exercise REST period (the blue
     /// rest countdown on the phone). Distinct from `isPaused`, which is a
     /// manual HK session pause. Optional so payloads encoded before this
     /// field existed still decode (synthesized Codable tolerates a missing
     /// optional); read as `?? false`.
-    let isResting: Bool?
+    var isResting: Bool?
     /// Seconds of rest remaining when the rest period started. The watch
     /// interpolates this down locally (rest length is fixed), so iOS only
     /// pushes it once at rest-start instead of every tick.
-    let restSecondsRemaining: TimeInterval?
+    var restSecondsRemaining: TimeInterval?
     /// Set on a `.workoutEnd` when the user chose "End without saving", so the
     /// other device discards its side too instead of saving. Optional for the
     /// same backward-compatibility reason as `isResting`; read as `?? false`.
-    let discarded: Bool?
+    var discarded: Bool?
     /// The current exercise's reps as planned in this workout, which can differ
     /// from the exercise's library default. Only the exercise-change update
     /// sets it — the watch keeps the last one per exercise. Optional for the
     /// same backward-compatibility reason as `isResting`.
-    let currentExerciseReps: Int?
+    var currentExerciseReps: Int?
 
     init(workoutId: String = "",
          workoutName: String = "",
@@ -158,9 +154,138 @@ struct WorkoutState: Codable {
         self.discarded = discarded
         self.currentExerciseReps = currentExerciseReps
     }
+
+    /// A copy with `change` applied, for an update that keeps the rest of the
+    /// state. `discarded` and `currentExerciseReps` don't carry over: an update
+    /// sets them only for itself. The rest fields carry over, a missing value
+    /// read as `false` / `0`.
+    func updated(_ change: (inout WorkoutState) -> Void) -> WorkoutState {
+        var copy = self
+        copy.discarded = false
+        copy.currentExerciseReps = nil
+        copy.isResting = isResting ?? false
+        copy.restSecondsRemaining = restSecondsRemaining ?? 0
+        change(&copy)
+        return copy
+    }
 }
 
 /// Health metrics that can be shared between devices
+// MARK: - Swimming (shared with the watch)
+
+/// Where a swim happens: a pool of a given length, or open water. HealthKit
+/// needs it to count lengths and distance, so the watch asks before a swim
+/// and the iPhone sends it when it starts one there.
+enum SwimPool: String, CaseIterable, Identifiable, Codable {
+    case meters25, meters50, yards25, openWater
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .meters25:  return NSLocalizedString("25 m pool", comment: "Swim pool length")
+        case .meters50:  return NSLocalizedString("50 m pool", comment: "Swim pool length")
+        case .yards25:   return NSLocalizedString("25 yd pool", comment: "Swim pool length")
+        case .openWater: return NSLocalizedString("Open water", comment: "Swim location: lake or sea, no pool")
+        }
+    }
+
+    /// One pool length in meters; nil in open water.
+    var lengthMeters: Double? {
+        switch self {
+        case .meters25:  return 25
+        case .meters50:  return 50
+        case .yards25:   return 25 * 0.9144
+        case .openWater: return nil
+        }
+    }
+
+    /// Distances and pace in yards rather than meters.
+    var usesYards: Bool { self == .yards25 }
+
+    /// Sets up `configuration` for a swim here.
+    func configure(_ configuration: HKWorkoutConfiguration) {
+        configuration.activityType = .swimming
+        switch self {
+        case .openWater:
+            configuration.swimmingLocationType = .openWater
+            configuration.locationType = .outdoor
+            configuration.lapLength = nil
+        case .meters25, .meters50:
+            configuration.swimmingLocationType = .pool
+            configuration.locationType = .indoor
+            configuration.lapLength = HKQuantity(unit: .meter(), doubleValue: lengthMeters ?? 25)
+        case .yards25:
+            configuration.swimmingLocationType = .pool
+            configuration.locationType = .indoor
+            configuration.lapLength = HKQuantity(unit: .yard(), doubleValue: 25)
+        }
+    }
+
+    /// The pool a swim configuration describes, or nil when it isn't a swim
+    /// or says nothing about where.
+    init?(configuration: HKWorkoutConfiguration) {
+        guard configuration.activityType == .swimming else { return nil }
+        switch configuration.swimmingLocationType {
+        case .openWater:
+            self = .openWater
+        case .pool:
+            let meters = configuration.lapLength?.doubleValue(for: .meter()) ?? 25
+            self = Self.pool(lengthMeters: meters)
+        default:
+            return nil
+        }
+    }
+
+    /// The pool closest to a length HealthKit recorded (a workout's lap-length metadata).
+    static func pool(lengthMeters meters: Double) -> SwimPool {
+        if abs(meters - 25 * 0.9144) < 0.5 { return .yards25 }
+        return meters >= 37.5 ? .meters50 : .meters25
+    }
+
+    private static let defaultsKey = "swimPool"
+
+    /// The pool chosen last on this device; a 25 m pool before the first swim.
+    static var lastUsed: SwimPool {
+        get { UserDefaults.standard.string(forKey: defaultsKey).flatMap(SwimPool.init(rawValue:)) ?? .meters25 }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: defaultsKey) }
+    }
+}
+
+/// Swim numbers from a distance and a time, the same on the wrist and in the summary.
+enum SwimMath {
+
+    /// Completed pool lengths; nil in open water.
+    static func lengths(distanceMeters: Double, pool: SwimPool) -> Int? {
+        guard let length = pool.lengthMeters, length > 0 else { return nil }
+        return Int((distanceMeters / length + 0.001).rounded(.down))
+    }
+
+    /// The distance in the pool's unit (yards in a yard pool, else meters).
+    static func displayDistance(meters: Double, pool: SwimPool) -> Double {
+        pool.usesYards ? meters / 0.9144 : meters
+    }
+
+    /// Seconds per 100 m (100 yd in a yard pool); nil before the first 25.
+    static func pacePer100(seconds: TimeInterval, distanceMeters: Double, pool: SwimPool) -> TimeInterval? {
+        let distance = displayDistance(meters: distanceMeters, pool: pool)
+        guard distance >= 25, seconds > 0 else { return nil }
+        return seconds / distance * 100
+    }
+
+    /// "1:52" for 112 seconds.
+    static func formatPace(_ seconds: TimeInterval) -> String {
+        let total = Int(seconds.rounded())
+        return String(format: "%d:%02d", total / 60, total % 60)
+    }
+
+    /// "100 m" per pool unit, for pace labels.
+    static func paceUnit(_ pool: SwimPool) -> String {
+        pool.usesYards ? NSLocalizedString("/100 yd", comment: "Swim pace unit: per 100 yards")
+                       : NSLocalizedString("/100 m", comment: "Swim pace unit: per 100 meters")
+    }
+}
+
 struct HealthMetrics: Codable {
     let heartRate: Double?
     let activeCalories: Double?
@@ -168,19 +293,34 @@ struct HealthMetrics: Codable {
     let distance: Double?
     let steps: Int?
     let timestamp: Date
-    
+    /// The heart-rate zone the watch's session is in (1 = easiest), from
+    /// HealthKit's zones on watchOS 27. Optional, so payloads of builds
+    /// without it still decode.
+    let heartRateZone: Int?
+
     init(heartRate: Double? = nil,
          activeCalories: Double? = nil,
          totalCalories: Double? = nil,
          distance: Double? = nil,
          steps: Int? = nil,
-         timestamp: Date = Date()) {
+         timestamp: Date = Date(),
+         heartRateZone: Int? = nil) {
         self.heartRate = heartRate
         self.activeCalories = activeCalories
         self.totalCalories = totalCalories
         self.distance = distance
         self.steps = steps
         self.timestamp = timestamp
+        self.heartRateZone = heartRateZone
+    }
+
+    /// The 1-based zone `bpm` falls in, given each zone's bounds in bpm, in
+    /// order (the first has no lower bound, the last no upper one; a lower
+    /// bound belongs to its zone). Nil when no zone contains it.
+    static func zoneNumber(bpm: Double, bounds: [(lower: Double?, upper: Double?)]) -> Int? {
+        bounds.firstIndex { zone in
+            (zone.lower.map { bpm >= $0 } ?? true) && (zone.upper.map { bpm < $0 } ?? true)
+        }.map { $0 + 1 }
     }
 }
 
@@ -378,7 +518,6 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     /// restarted the workout: the iPhone showed it again and sent it back,
     /// and the watch began a new session for it.
     private var endedWorkouts: [String: Date] = [:]
-    private var messageQueue: [String: Any] = [:]
     private var pendingReplies: [String: (([String: Any]) -> Void)] = [:]
     
     // MARK: - Initialization
@@ -444,59 +583,14 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     
     /// Send a workout pause message
     func pauseWorkout() {
-        let existing = currentWorkoutState
-        // Carry every field from the prior state — the rebuild used to
-        // drop `currentExerciseName`, `workoutActivityType`, and
-        // `workoutLocationType`, which silently reset every paused
-        // workout's HK activity type back to strength training and
-        // blanked the exercise name on the wrist.
-        let updatedState = WorkoutState(
-            workoutId: existing.workoutId,
-            workoutName: existing.workoutName,
-            isActive: existing.isActive,
-            isPaused: true,
-            startTime: existing.startTime,
-            currentExerciseId: existing.currentExerciseId,
-            currentExerciseName: existing.currentExerciseName,
-            currentExerciseIndex: existing.currentExerciseIndex,
-            totalExercises: existing.totalExercises,
-            elapsedTime: existing.elapsedTime,
-            estimatedCalories: existing.estimatedCalories,
-            exerciseStartTime: existing.exerciseStartTime,
-            exerciseElapsedTime: existing.exerciseElapsedTime,
-            workoutActivityType: existing.workoutActivityType,
-            workoutLocationType: existing.workoutLocationType,
-            isResting: existing.isResting ?? false,
-            restSecondsRemaining: existing.restSecondsRemaining ?? 0
-        )
-
+        let updatedState = currentWorkoutState.updated { $0.isPaused = true }
         sendWorkoutState(updatedState, messageType: .workoutPause)
         currentWorkoutState = updatedState
     }
 
     /// Send a workout resume message
     func resumeWorkout() {
-        let existing = currentWorkoutState
-        let updatedState = WorkoutState(
-            workoutId: existing.workoutId,
-            workoutName: existing.workoutName,
-            isActive: existing.isActive,
-            isPaused: false,
-            startTime: existing.startTime,
-            currentExerciseId: existing.currentExerciseId,
-            currentExerciseName: existing.currentExerciseName,
-            currentExerciseIndex: existing.currentExerciseIndex,
-            totalExercises: existing.totalExercises,
-            elapsedTime: existing.elapsedTime,
-            estimatedCalories: existing.estimatedCalories,
-            exerciseStartTime: existing.exerciseStartTime,
-            exerciseElapsedTime: existing.exerciseElapsedTime,
-            workoutActivityType: existing.workoutActivityType,
-            workoutLocationType: existing.workoutLocationType,
-            isResting: existing.isResting ?? false,
-            restSecondsRemaining: existing.restSecondsRemaining ?? 0
-        )
-
+        let updatedState = currentWorkoutState.updated { $0.isPaused = false }
         sendWorkoutState(updatedState, messageType: .workoutResume)
         currentWorkoutState = updatedState
     }
@@ -544,25 +638,13 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     /// discrete `.workoutEnd` matters because it also rides the
     /// `transferUserInfo` path when the watch is not immediately reachable.
     func endCurrentWorkout(discarded: Bool = false) {
-        let existing = currentWorkoutState
-        let endState = WorkoutState(
-            workoutId: existing.workoutId,
-            workoutName: existing.workoutName,
-            isActive: false,
-            isPaused: false,
-            startTime: existing.startTime,
-            currentExerciseId: existing.currentExerciseId,
-            currentExerciseName: existing.currentExerciseName,
-            currentExerciseIndex: existing.currentExerciseIndex,
-            totalExercises: existing.totalExercises,
-            elapsedTime: existing.elapsedTime,
-            estimatedCalories: existing.estimatedCalories,
-            exerciseStartTime: existing.exerciseStartTime,
-            exerciseElapsedTime: existing.exerciseElapsedTime,
-            workoutActivityType: existing.workoutActivityType,
-            workoutLocationType: existing.workoutLocationType,
-            discarded: discarded
-        )
+        let endState = currentWorkoutState.updated {
+            $0.isActive = false
+            $0.isPaused = false
+            $0.isResting = false
+            $0.restSecondsRemaining = 0
+            $0.discarded = discarded
+        }
 
         sendWorkoutState(endState, messageType: .workoutEnd)
         currentWorkoutState = WorkoutState()
@@ -614,78 +696,6 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         sendMessage(type: .exerciseControl, payload: payload, useContextFallback: false)
     }
 
-    /// Start an exercise and sync timer
-    func startExercise(exerciseId: String, duration: TimeInterval?) {
-        let timerState = TimerState(
-            isRunning: true,
-            startTime: Date(),
-            elapsedTime: 0,
-            totalDuration: duration,
-            exerciseId: exerciseId
-        )
-        
-        let existing = currentWorkoutState
-        let updatedWorkoutState = WorkoutState(
-            workoutId: existing.workoutId,
-            workoutName: existing.workoutName,
-            isActive: existing.isActive,
-            isPaused: existing.isPaused,
-            startTime: existing.startTime,
-            currentExerciseId: exerciseId,
-            currentExerciseName: existing.currentExerciseName,
-            currentExerciseIndex: existing.currentExerciseIndex,
-            totalExercises: existing.totalExercises,
-            elapsedTime: existing.elapsedTime,
-            estimatedCalories: existing.estimatedCalories,
-            exerciseStartTime: Date(),
-            exerciseElapsedTime: 0,
-            workoutActivityType: existing.workoutActivityType,
-            workoutLocationType: existing.workoutLocationType
-        )
-
-        sendTimerState(timerState)
-        sendWorkoutState(updatedWorkoutState, messageType: .exerciseStart)
-
-        currentTimerState = timerState
-        currentWorkoutState = updatedWorkoutState
-    }
-
-    /// Complete an exercise
-    func completeExercise() {
-        let timerState = TimerState(
-            isRunning: false,
-            startTime: nil,
-            elapsedTime: currentTimerState.elapsedTime,
-            totalDuration: currentTimerState.totalDuration,
-            exerciseId: currentTimerState.exerciseId
-        )
-
-        let existing = currentWorkoutState
-        let updatedWorkoutState = WorkoutState(
-            workoutId: existing.workoutId,
-            workoutName: existing.workoutName,
-            isActive: existing.isActive,
-            isPaused: existing.isPaused,
-            startTime: existing.startTime,
-            currentExerciseId: nil,
-            currentExerciseName: nil,
-            currentExerciseIndex: existing.currentExerciseIndex + 1,
-            totalExercises: existing.totalExercises,
-            elapsedTime: existing.elapsedTime,
-            estimatedCalories: existing.estimatedCalories,
-            exerciseStartTime: nil,
-            exerciseElapsedTime: 0,
-            workoutActivityType: existing.workoutActivityType,
-            workoutLocationType: existing.workoutLocationType
-        )
-
-        sendTimerState(timerState)
-        sendWorkoutState(updatedWorkoutState, messageType: .exerciseComplete)
-
-        currentTimerState = timerState
-        currentWorkoutState = updatedWorkoutState
-    }
-    
     /// Update health metrics
     func updateHealthMetrics(_ metrics: HealthMetrics) {
         latestHealthMetrics = metrics
@@ -695,17 +705,6 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     /// Request synchronization from the other device
     func requestSync() {
         sendMessage(type: .requestSync, payload: [:])
-    }
-    
-    /// Send HealthKit authorization status
-    func sendAuthorizationStatus(isAuthorized: Bool, details: [String: Any] = [:]) {
-        var payload: [String: Any] = [
-            "isAuthorized": isAuthorized,
-            "timestamp": Date()
-        ]
-        payload.merge(details) { _, new in new }
-        
-        sendMessage(type: .authorizationStatus, payload: payload)
     }
     
     // MARK: - Private Sending Methods
@@ -846,7 +845,7 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         }
         
         switch messageType {
-        case .workoutStart, .workoutPause, .workoutResume, .workoutEnd, .exerciseStart, .exerciseComplete:
+        case .workoutStart, .workoutPause, .workoutResume, .workoutEnd, .exerciseStart:
             handleWorkoutStateMessage(message, type: messageType)
             
         case .timerSync:
@@ -858,15 +857,9 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         case .requestSync:
             handleSyncRequest()
             
-        case .authorizationStatus:
-            handleAuthorizationStatusMessage(message)
-            
         case .workoutState:
             handleWorkoutStateMessage(message, type: messageType)
             
-        case .heartRateUpdate, .caloriesUpdate:
-            handleHealthMetricUpdate(message, type: messageType)
-
         case .exerciseControl:
             handleExerciseControlMessage(message)
 
@@ -932,25 +925,12 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     /// The phone's state with the watch's session metrics (elapsed time,
     /// calories) applied.
     nonisolated static func merging(watchStatus: WorkoutState, into local: WorkoutState) -> WorkoutState {
-        WorkoutState(
-            workoutId: local.workoutId,
-            workoutName: local.workoutName,
-            isActive: true,
-            isPaused: local.isPaused,
-            startTime: local.startTime ?? watchStatus.startTime,
-            currentExerciseId: local.currentExerciseId,
-            currentExerciseName: local.currentExerciseName,
-            currentExerciseIndex: local.currentExerciseIndex,
-            totalExercises: local.totalExercises,
-            elapsedTime: watchStatus.elapsedTime,
-            estimatedCalories: watchStatus.estimatedCalories ?? local.estimatedCalories,
-            exerciseStartTime: local.exerciseStartTime,
-            exerciseElapsedTime: local.exerciseElapsedTime,
-            workoutActivityType: local.workoutActivityType,
-            workoutLocationType: local.workoutLocationType,
-            isResting: local.isResting ?? false,
-            restSecondsRemaining: local.restSecondsRemaining ?? 0
-        )
+        local.updated {
+            $0.isActive = true
+            $0.startTime = local.startTime ?? watchStatus.startTime
+            $0.elapsedTime = watchStatus.elapsedTime
+            $0.estimatedCalories = watchStatus.estimatedCalories ?? local.estimatedCalories
+        }
     }
     
     private func handleTimerSyncMessage(_ message: [String: Any]) {
@@ -1038,49 +1018,6 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     }
     #endif
     
-    private func handleAuthorizationStatusMessage(_ message: [String: Any]) {
-        // Handle authorization status updates from the other device
-        if let isAuthorized = message["isAuthorized"] as? Bool {
-            // You can add specific handling here if needed
-            appLog("Received authorization status: \(isAuthorized)")
-        }
-    }
-    
-    private func handleHealthMetricUpdate(_ message: [String: Any], type: WatchMessage) {
-        switch type {
-        case .heartRateUpdate:
-            if let heartRate = message["heartRate"] as? Double {
-                var updatedMetrics = latestHealthMetrics
-                updatedMetrics = HealthMetrics(
-                    heartRate: heartRate,
-                    activeCalories: updatedMetrics.activeCalories,
-                    totalCalories: updatedMetrics.totalCalories,
-                    distance: updatedMetrics.distance,
-                    steps: updatedMetrics.steps,
-                    timestamp: Date()
-                )
-                latestHealthMetrics = updatedMetrics
-            }
-            
-        case .caloriesUpdate:
-            if let calories = message["calories"] as? Double {
-                var updatedMetrics = latestHealthMetrics
-                updatedMetrics = HealthMetrics(
-                    heartRate: updatedMetrics.heartRate,
-                    activeCalories: calories,
-                    totalCalories: updatedMetrics.totalCalories,
-                    distance: updatedMetrics.distance,
-                    steps: updatedMetrics.steps,
-                    timestamp: Date()
-                )
-                latestHealthMetrics = updatedMetrics
-            }
-            
-        default:
-            break
-        }
-    }
-    
     // MARK: - Utility Methods
     
     /// Check if Watch app is available and reachable
@@ -1090,25 +1027,6 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         #else
         return WCSession.isSupported() && session.isReachable
         #endif
-    }
-    
-    /// Get detailed connectivity status for debugging
-    func getConnectivityStatus() -> [String: Any] {
-        var status: [String: Any] = [
-            "isSupported": WCSession.isSupported(),
-            "isReachable": session.isReachable,
-            "activationState": session.activationState.rawValue,
-            "hasContentPending": session.hasContentPending
-        ]
-        
-        #if os(iOS)
-        status["isPaired"] = session.isPaired
-        status["isWatchAppInstalled"] = session.isWatchAppInstalled
-        status["isComplicationEnabled"] = session.isComplicationEnabled
-        status["remainingComplicationUserInfoTransfers"] = session.remainingComplicationUserInfoTransfers
-        #endif
-        
-        return status
     }
     
     /// Force sync all current state

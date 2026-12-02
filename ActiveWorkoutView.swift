@@ -95,7 +95,7 @@ struct ActiveWorkoutView: View {
     @State private var timedSetRunning = false
     /// The current exercise's last working set and note from an earlier
     /// session — looked up when the exercise changes, not on every redraw
-    /// (the timer redraws ten times a second).
+    /// (the timer redraws every second).
     @State private var lastTimeSet: WorkoutStats.LoggedSet?
     @State private var lastTimeNote: String?
     /// Circuit workouts: rounds for this session, from the sets stepper.
@@ -114,6 +114,8 @@ struct ActiveWorkoutView: View {
     /// it instead of adding to it, and nothing typed keeps it.
     @State private var valueEntryPlaceholder = ""
     @State private var showPlates = false
+    /// The current exercise's info sheet (how to do it).
+    @State private var infoExercise: ExerciseInfo?
     /// Strength rest between sets (Settings → Rest timer). Advisory: the
     /// next set can be logged before it's over.
     @State private var restStart: Date?
@@ -121,6 +123,8 @@ struct ActiveWorkoutView: View {
     /// Why the weight or reps were raised from last time, e.g. "+2.5 kg:
     /// every rep done last time".
     @State private var progressionHint: String?
+    /// The hint starts lighter than last time (arrow down instead of up).
+    @State private var progressionLowers = false
     /// From Apple Health or Settings, for the volume of bodyweight exercises.
     @State private var sessionBodyWeightKg: Double?
 
@@ -237,6 +241,13 @@ struct ActiveWorkoutView: View {
     /// instead — mirrors the "Set x / y" label above the ring.
     private var currentSetProgress: CGFloat {
         totalSets > 0 ? CGFloat(currentSetIndex) / CGFloat(totalSets) : 0
+    }
+
+    /// The watch's heart rate, with its zone once the watch reports one.
+    private var heartRateText: String {
+        let bpm = "\(Int(workoutObserver.currentHeartRate))"
+        guard let zone = workoutObserver.currentHeartRateZone else { return bpm }
+        return "\(bpm) · Z\(zone)"
     }
 
     /// Thickness of the big timer/progress ring.
@@ -371,6 +382,20 @@ struct ActiveWorkoutView: View {
         return nil
     }
 
+    /// The working sets of the latest sessions with `id`, newest first.
+    private func recentSessions(forExerciseID id: String,
+                                limit: Int = ProgressionAdvisor.stallSessions) -> [[WorkoutStats.LoggedSet]] {
+        var sessions: [[WorkoutStats.LoggedSet]] = []
+        for finished in finishedWorkouts where sessions.count < limit {
+            let snapshot = WorkoutStats.Snapshot(id: finished.id, endDate: finished.endDate,
+                                                 setWeights: finished.setWeights, setReps: finished.setReps,
+                                                 log: finished.loggingDetails)
+            let sets = snapshot.workingSets(id)
+            if !sets.isEmpty { sessions.append(sets) }
+        }
+        return sessions
+    }
+
     /// The "Last time: …" hint string (weight and/or reps), or nil if no history.
     private var lastTimeHint: String? {
         guard let set = lastTimeSet, set.kg > 0 || set.reps > 0 else { return nil }
@@ -412,6 +437,7 @@ struct ActiveWorkoutView: View {
         lastTimeSet = previous?.sets.last
         lastTimeNote = previous?.note
         progressionHint = nil
+        progressionLowers = false
         let plan = plan(for: id)
         if isTimedStrengthSet {
             currentSetSeconds = plannedSeconds(for: id)
@@ -426,9 +452,22 @@ struct ActiveWorkoutView: View {
         }
         currentSetWeightKg = lastTimeSet?.kg ?? plan.targetWeightKg
         currentSetReps = lastTimeSet.map(\.reps).flatMap { $0 > 0 ? $0 : nil } ?? plan.reps
-        // Last time went well: start this one a step up.
+        // Last time went well: start this one a step up — or lighter on a
+        // low-recovery day, or after the reps fell short three times running.
         guard isStraightSets, let previous else { return }
-        switch ProgressionAdvisor.suggestion(lastSets: previous.sets, targetReps: plan.reps, stepKg: weightStepKg) {
+        let advice = ProgressionAdvisor.advice(recentSessions: recentSessions(forExerciseID: id),
+                                               targetReps: plan.reps, stepKg: weightStepKg,
+                                               lowRecovery: TodayRecovery.isLow())
+        switch advice {
+        case .lighten(let kg, let reason)?:
+            let heaviest = previous.sets.map(\.kg).max() ?? kg
+            let step = SettingsManager.shared.weightUnit.format(kilograms: heaviest - kg)
+            progressionHint = reason == .lowRecovery
+                ? String(format: NSLocalizedString("−%@: your recovery is low today", comment: "Active workout: weight lowered from last session because today's recovery score is low, e.g. '−5 kg: your recovery is low today'"), step)
+                : String(format: NSLocalizedString("−%@: reps fell short 3 times, build back up", comment: "Active workout: weight lowered after three sessions that missed their reps at the same weight, e.g. '−5 kg: reps fell short 3 times, build back up'"), step)
+            progressionLowers = true
+            currentSetWeightKg = kg
+            currentSetReps = plan.reps
         case .addWeight(let kg)?:
             // Up from the heaviest set, which the suggestion builds on — the
             // last one can be lighter.
@@ -730,8 +769,8 @@ struct ActiveWorkoutView: View {
     /// next member of its superset, the next unfinished exercise, or the end.
     /// A warm-up or drop set is extra and never advances.
     private func advanceStraightSet(defaultTimeRemaining: Double) {
-        accumulatedTime = 0
-        lastTimerTick = nil
+        ticks.accumulated = 0
+        ticks.last = nil
         guard let id = currentExerciseID else {
             endWorkout()
             return
@@ -798,8 +837,8 @@ struct ActiveWorkoutView: View {
     private func startTimedSet() {
         endRest(finished: false)
         timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
-        accumulatedTime = 0
-        lastTimerTick = nil
+        ticks.accumulated = 0
+        ticks.last = nil
         timedSetRunning = true
         sendCurrentExerciseToWatch(currentExerciseIndex)
         updateLiveActivity()
@@ -897,8 +936,8 @@ struct ActiveWorkoutView: View {
         pauseTimeCounting = 0
         currentSetSeconds = nil
         timeRemaining = CGFloat(workSeconds(at: index, fallback: defaultTimeRemaining))
-        accumulatedTime = 0
-        lastTimerTick = nil
+        ticks.accumulated = 0
+        ticks.last = nil
         nextSetKind = .working
         currentSetRIR = nil
         timedSetRunning = false
@@ -998,16 +1037,6 @@ struct ActiveWorkoutView: View {
         }
     }
 
-    /// Starts the next set from the first exercise immediately (no rest).
-    private func advanceToNextSet(defaultTimeRemaining: Double) {
-        setCount -= 1
-        guard exerciseCount > 0 else { return }
-        currentExerciseIndex = 0
-        timeRemaining = CGFloat(workSeconds(at: 0, fallback: defaultTimeRemaining))
-        pauseTimeCounting = 0
-        sendCurrentExerciseToWatch(0)
-    }
-
     /// GPS route recording for outdoor distance workouts.
     @StateObject private var runLocation = RunLocationManager()
 
@@ -1053,13 +1082,10 @@ struct ActiveWorkoutView: View {
     /// effectively unused for them.
     private var pauseTime: Int { workout.restSeconds }
     
-    let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    let pauseTimer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
-    
     let timerPublisher = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
-    @State private var lastTimerTick: Date? = nil
-    @State private var accumulatedTime: CGFloat = 0.0
-    @State private var shouldProcessLogic: Bool = false
+    /// Bookkeeping of the 0.1 s timer. Not view state: it changes ten times a
+    /// second and nothing shows it, so it mustn't redraw the screen.
+    @State private var ticks = TimerTicks()
         
     /// Fallback work length for one set, derived purely from the workout's own
     /// duration, exercise count and set count.
@@ -1219,8 +1245,7 @@ struct ActiveWorkoutView: View {
                         if hasSessionMetrics {
                             HStack(spacing: 8) {
                                 if workoutObserver.currentHeartRate > 0 {
-                                    Label("\(Int(workoutObserver.currentHeartRate))",
-                                          systemImage: "heart.fill")
+                                    Label(heartRateText, systemImage: "heart.fill")
                                         .foregroundStyle(Theme.danger)
                                 }
                                 if let sessionVolumeText {
@@ -1274,24 +1299,24 @@ struct ActiveWorkoutView: View {
                                 }
                                 .onReceive(timerPublisher, perform: { currentTime in
                                     // Track elapsed time precisely
-                                    if let lastTick = lastTimerTick {
+                                    if let lastTick = ticks.last {
                                         let elapsedTime = currentTime.timeIntervalSince(lastTick)
                                         // Ticks arrive every 0.1 s; a longer gap means iOS
                                         // suspended the app (phone locked).
                                         if elapsedTime > 2 && workoutIsActive {
                                             catchUpMissedSeconds(Int(elapsedTime))
-                                            lastTimerTick = currentTime
+                                            ticks.last = currentTime
                                             return
                                         }
-                                        accumulatedTime += CGFloat(elapsedTime)
+                                        ticks.accumulated += CGFloat(elapsedTime)
                                     
                                         // Process logic approximately once per second
-                                        if accumulatedTime >= 1.0 {
-                                            shouldProcessLogic = true
-                                            accumulatedTime = 0.0
+                                        if ticks.accumulated >= 1.0 {
+                                            ticks.processDue = true
+                                            ticks.accumulated = 0.0
                                         }
                                     }
-                                    lastTimerTick = currentTime
+                                    ticks.last = currentTime
 
                                     // After the catch-up above, which needs to know a
                                     // rest was still running while the phone was locked.
@@ -1300,16 +1325,16 @@ struct ActiveWorkoutView: View {
                                     }
 
                                     // Skip if workout is not active
-                                    guard workoutIsActive && shouldProcessLogic else {
+                                    guard workoutIsActive && ticks.processDue else {
                                         if !workoutIsActive {
                                             // Reset accumulated time when paused
-                                            accumulatedTime = 0.0
-                                            lastTimerTick = nil
+                                            ticks.accumulated = 0.0
+                                            ticks.last = nil
                                         }
-                                        shouldProcessLogic = false
+                                        ticks.processDue = false
                                         return
                                     }
-                                    shouldProcessLogic = false
+                                    ticks.processDue = false
                                 
                                     timerStep(broadcast: true)
                                 })
@@ -1397,7 +1422,6 @@ struct ActiveWorkoutView: View {
                         prefillWeightForCurrentExercise()
 
                         workoutObserver.currentWorkout?.workoutName = workout.displayName
-                        workoutObserver.currentWorkout?.muscleGroup = workout.muscleGroup
 
                         workoutIsActive = true
 
@@ -1418,7 +1442,6 @@ struct ActiveWorkoutView: View {
                     .onChange(of: currentExerciseIndex) {
                         prefillWeightForCurrentExercise()
                         workoutObserver.currentWorkout?.workoutName = workout.displayName
-                        workoutObserver.currentWorkout?.muscleGroup = workout.muscleGroup
 
                         sendCurrentExerciseToWatch(currentExerciseIndex)
                         saveResumeSnapshot()
@@ -1492,8 +1515,8 @@ struct ActiveWorkoutView: View {
                             timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
                             pauseActive = false
                             pauseTimeCounting = 0
-                            accumulatedTime = 0
-                            lastTimerTick = nil
+                            ticks.accumulated = 0
+                            ticks.last = nil
                         }
                         WatchConnectivityManager.shared.lastExerciseControl = nil
                     }
@@ -1646,7 +1669,7 @@ struct ActiveWorkoutView: View {
                                 .accessibilityHint(Text(NSLocalizedString("Shows your last sessions of this exercise", comment: "Active workout: last-time hint a11y")))
                             }
                             if let progressionHint, (currentExerciseID.flatMap { completedSets[$0] } ?? 0) == 0 {
-                                Label(progressionHint, systemImage: "arrow.up.right")
+                                Label(progressionHint, systemImage: progressionLowers ? "arrow.down.right" : "arrow.up.right")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(Theme.accent)
                                     .accessibilityIdentifier("activeWorkout.progression")
@@ -1804,6 +1827,13 @@ struct ActiveWorkoutView: View {
                                 }
                                 .accessibilityLabel(Text(NSLocalizedString("Note", comment: "Active workout: note for the current exercise")))
                             }
+
+                            if let currentExercise {
+                                ExerciseInfoButton { infoExercise = ExerciseInfo(currentExercise) }
+                                    .padding(.vertical, 6)
+                                    .padding(.horizontal, 4)
+                                    .accessibilityIdentifier("activeWorkout.exerciseInfo")
+                            }
                         }
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
@@ -1925,6 +1955,7 @@ struct ActiveWorkoutView: View {
             PlateCalculatorSheet(totalKg: effectiveSetWeightKg)
                 .presentationDetents([.medium])
         }
+        .sheet(item: $infoExercise) { ExerciseInfoSheet(info: $0) }
         .sheet(isPresented: $showNoteEditor) {
             if let id = currentExerciseID {
                 ExerciseNoteSheet(exerciseName: currentExercise?.displayName ?? "",
@@ -2066,8 +2097,8 @@ struct ActiveWorkoutView: View {
                 jumpToExercise(currentExerciseIndex - 1)
             } else {
                 timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
-                accumulatedTime = 0
-                lastTimerTick = nil
+                ticks.accumulated = 0
+                ticks.last = nil
             }
             if workoutObserver.isWorkoutPaused {
                 workoutObserver.resumeWorkout()
@@ -2084,8 +2115,8 @@ struct ActiveWorkoutView: View {
         pauseActive = false
         pauseTimeCounting = 0
         timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
-        accumulatedTime = 0
-        lastTimerTick = nil
+        ticks.accumulated = 0
+        ticks.last = nil
         if workoutObserver.isWorkoutPaused {
             workoutObserver.resumeWorkout()
         }
@@ -2133,19 +2164,12 @@ struct ActiveWorkoutView: View {
         if timeRemaining >= 1 && !pauseActive {
             timeRemaining -= 1
             
-            // Update watch data (Note: these properties don't exist in your WorkoutState)
-            // You'll need to use WorkoutMetadata instead
             let metadata = WorkoutMetadata(
                 workoutName: workout.displayName,
                 exerciseName: currentExercise?.displayName ?? "",
-                exerciseDuration: timeRemaining,
-                muscleGroup: workout.muscleGroup
+                exerciseDuration: timeRemaining
             )
-            // updateWorkoutMetadata already broadcasts
-            // to the watch (throttled inside the
-            // observer). The previous extra
-            // sendWorkoutDataToWatch call was doubling
-            // the WCSession traffic for no reason.
+            // Broadcasts to the watch itself (throttled in the observer).
             if broadcast {
                 workoutObserver.updateWorkoutMetadata(metadata)
             }
@@ -2264,7 +2288,7 @@ struct ActiveWorkoutView: View {
             // ends here; the set starts on the next tick.
             timeRemaining -= CGFloat(min(missed, Int(timeRemaining)))
         }
-        accumulatedTime = 0
+        ticks.accumulated = 0
         updateLiveActivity()
     }
 
@@ -2276,8 +2300,8 @@ struct ActiveWorkoutView: View {
             timeRemaining = 0
             pauseActive = true
             pauseTimeCounting = 0
-            accumulatedTime = 0
-            lastTimerTick = nil
+            ticks.accumulated = 0
+            ticks.last = nil
             if SettingsManager.shared.appleWatchUsage && pauseTime > 0 {
                 workoutObserver.updateRestState(isResting: true, remaining: Double(pauseTime))
             }
@@ -2303,8 +2327,8 @@ struct ActiveWorkoutView: View {
             pauseActive = false
             pauseTimeCounting = 0
             timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
-            accumulatedTime = 0
-            lastTimerTick = nil
+            ticks.accumulated = 0
+            ticks.last = nil
         }
 
         if isStraightSets {
@@ -2684,6 +2708,12 @@ struct ActiveWorkoutView: View {
         WorkoutLiveSession.shared.onSkipExercise = {
             skipExercise(defaultTimeRemaining: defaultTimeRemaining)
         }
+        WorkoutLiveSession.shared.onPause = {
+            if workoutIsActive { togglePlayPause() }
+        }
+        WorkoutLiveSession.shared.onResume = {
+            if !workoutIsActive { togglePlayPause() }
+        }
         WorkoutLiveActivityController.shared.start(
             workoutName: workout.displayName,
             startDate: workoutStartDate ?? .now,
@@ -2704,11 +2734,18 @@ struct ActiveWorkoutView: View {
     }
 
 }
-/*
-#Preview {
-    ActiveWorkoutView(workout: Workout.samples[0])
+/// See `ActiveWorkoutView.ticks`. A class, so its changes don't invalidate
+/// the view the way `@State` values do.
+@MainActor
+private final class TimerTicks {
+    /// When the timer last fired; nil while the workout is paused.
+    var last: Date?
+    /// Seconds since the last step, which runs about once a second.
+    var accumulated: CGFloat = 0
+    /// A step is due on this tick.
+    var processDue = false
 }
-*/
+
 extension Collection {
     subscript(safe index: Index) -> Element? {
         indices.contains(index) ? self[index] : nil

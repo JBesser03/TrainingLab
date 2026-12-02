@@ -19,7 +19,6 @@ struct PlanPreview: View {
     @State private var nextWorkout: Workout = Workout(id: "", infoText: "", isUserGenerated: false, muscleGroup: 100, setLength: 3.0, straightSets: false, difficultyInt: 2, name: "", duration: 0, exercisesSequenceID: [], finishedExercisesSequence: [], plan: [], workoutActivityType: Int(HKWorkoutActivityType.other.rawValue), workoutSessionLocation: HKWorkoutSessionLocationType.unknown.rawValue)
     
     @EnvironmentObject var iOSWorkoutObserver: iOSWorkoutObserver
-    @EnvironmentObject var syncManager: WorkoutSyncManager
     
     @Environment(\.dismiss) var dismiss
     @Environment(\.colorScheme) var colorScheme
@@ -34,22 +33,42 @@ struct PlanPreview: View {
     @State private var setLength: Double = 3.0
     
     @State private var progress: Double = 0.5
-    
-    var weekdays = [NSLocalizedString("Sunday", comment: "Sunday, weekday"), NSLocalizedString("Monday", comment: "Monday, weekday"), NSLocalizedString("Tuesday", comment: "Tuesday, weekday"), NSLocalizedString("Wednesday", comment: "Wednesday, weekday"), NSLocalizedString("Thursday", comment: "Thursday, weekday"), NSLocalizedString("Friday", comment: "Friday, weekday"), NSLocalizedString("Saturday", comment: "Saturday, weekday")]
+    /// The session the list is scrolled to (`scrollTarget`).
+    @State private var scrolledSlot: Int?
     
     /// The plan's workouts that still exist, in order, each with its state.
     /// A workout can be in the plan more than once, so the state is per slot.
-    var workoutsInPlan: [(workout: Workout, state: PlanWorkoutRowState)] {
+    var workoutsInPlan: [(workout: Workout, state: PlanWorkoutRowState, week: Int?)] {
         let done = plan.completedSlots
         let next = plan.firstIncompleteSlot(existingIDs: existingWorkoutIDs)
+        // Weeks only while the plan still has its schedule's sessions — an
+        // edited one has its own rhythm — and by slot, so a deleted workout
+        // doesn't shift them.
+        let hasSchedule = PresetPlanSchedule.lengths[plan.id]?.sessions == plan.workoutsSequenceIDs.count
         return plan.workoutsSequenceIDs.enumerated().compactMap { slot, workoutID in
             guard let workout = workouts.first(where: { $0.id == workoutID }) else { return nil }
             let state: PlanWorkoutRowState = done[slot] ? .completed : slot == next ? .current : .upcoming
-            return (workout, state)
+            return (workout, state, hasSchedule ? PresetPlanSchedule.week(ofSession: slot, planID: plan.id) : nil)
         }
     }
 
     private var existingWorkoutIDs: Set<String> { Set(workouts.map(\.id)) }
+
+    /// The row to scroll to: the next session, once it's past the first two —
+    /// those are on screen below the description anyway, which stays in view.
+    static func scrollTarget(for states: [PlanWorkoutRowState]) -> Int? {
+        guard let next = states.firstIndex(of: .current), next >= 2 else { return nil }
+        return next
+    }
+
+    private func scrollToNextSession(animated: Bool) {
+        guard let target = Self.scrollTarget(for: workoutsInPlan.map(\.state)) else { return }
+        if animated {
+            withAnimation { scrolledSlot = target }
+        } else {
+            scrolledSlot = target
+        }
+    }
     
     private var difficultySymbol: String {
         switch plan.difficultyInt {
@@ -88,8 +107,8 @@ struct PlanPreview: View {
                         .padding(.horizontal)
 
                     HStack {
-                        if formatInterval(plan.interval, intervalType: plan.intervalType) != "" {
-                            Text("Reminder: \(formatInterval(plan.interval, intervalType: plan.intervalType))")
+                        if Plan.reminderDescription(interval: plan.interval, type: plan.reminderType) != "" {
+                            Text("Reminder: \(Plan.reminderDescription(interval: plan.interval, type: plan.reminderType))")
                                 .multilineTextAlignment(.leading)
                             Spacer()
                         }
@@ -121,12 +140,14 @@ struct PlanPreview: View {
                                             position: index + 1,
                                             totalCount: rows.count,
                                             state: row.state,
-                                            isLast: index == rows.count - 1
+                                            isLast: index == rows.count - 1,
+                                            week: row.week
                                         )
                                     }
                                     .buttonStyle(.plain)
                                 }
                             }
+                            .scrollTargetLayout()
                             .padding(.horizontal)
                             .padding(.bottom, 8)
                         } else {
@@ -145,6 +166,14 @@ struct PlanPreview: View {
                     .padding()
                 }
             }
+            // Opens on the next session, and follows it after one is done.
+            .scrollPosition(id: $scrolledSlot, anchor: .center)
+            // After the first layout: set before it, the position is dropped.
+            .task {
+                try? await Task.sleep(for: .milliseconds(150))
+                scrollToNextSession(animated: false)
+            }
+            .onChange(of: plan.finishedWorkoutsSequence.count) { scrollToNextSession(animated: true) }
             // A bar, like a workout's Start: the list scrolls under it.
             .safeAreaBar(edge: .bottom) {
                 if !plan.workoutsSequenceIDs.isEmpty {
@@ -180,14 +209,13 @@ struct PlanPreview: View {
                             
                             if SettingsManager.shared.appleWatchUsage {
                                 appLog("AppleWatchUsage: True")
-                                if syncManager.isWatchReachable {
-                                    syncManager.requestWorkoutSync()
+                                if iOSWorkoutObserver.isWatchConnected {
+                                    iOSWorkoutObserver.requestSync()
                                     
                                     iOSWorkoutObserver.previewWorkoutOnWatch(
                                         workoutName: workout.displayName,
                                         exerciseName: workout.exercises?.first?.displayName ?? NSLocalizedString("Not found", comment: "Plan: first exercise missing"),
-                                        exerciseDuration: Double(workout.duration),
-                                        muscleGroup: workout.muscleGroup)
+                                        exerciseDuration: Double(workout.duration))
                                 } else {
                                     appLog("watch not reachable")
                                 }
@@ -299,8 +327,7 @@ struct PlanPreview: View {
             let workoutMetadata = WorkoutMetadata(
                 workoutName: nextWorkout.displayName,
                 exerciseName: nextWorkout.exercises?.first?.displayName ?? NSLocalizedString("Exercise", comment: "Fallback exercise name sent to the watch"),
-                exerciseDuration: Double(nextWorkout.duration),
-                muscleGroup: nextWorkout.muscleGroup
+                exerciseDuration: Double(nextWorkout.duration)
             )
             
             iOSWorkoutObserver.updateWorkoutMetadata(workoutMetadata)
@@ -346,73 +373,6 @@ struct PlanPreview: View {
     
     
     
-    func getNextWorkout(id: String) -> Workout? {
-        if plan.firstIncompleteWorkoutID(existingIDs: existingWorkoutIDs) != nil {
-            if let workout = workouts.first(where: { $0.id == id }) {
-                return workout
-            }
-        }
-        return nil
-    }
-
-    func orderedDaysStartingFromFirstWeekday(_ days: [String]) -> [String] {
-        let firstDayIndex = Calendar.current.firstWeekday - 1
-        
-        let beforeFirstDay = Array(days.suffix(from: firstDayIndex))
-        let afterFirstDay = Array(days.prefix(upTo: firstDayIndex))
-        
-        let orderedDays = beforeFirstDay + afterFirstDay
-        return orderedDays
-    }
-    
-    func formatInterval(_ interval: [String: Date], intervalType: String) -> String {
-        
-        switch intervalType {
-        case "fixedDates":
-            
-            var consecutiveDays: [String] = []
-            var selectedRanges: [String] = []
-
-            let sortedWeekdays = orderedDaysStartingFromFirstWeekday(weekdays)
-
-            for day in sortedWeekdays {
-                if interval.keys.contains(day) {
-                    consecutiveDays.append(day)
-                } else {
-                    if consecutiveDays.count > 1 {
-                        let range = "\(consecutiveDays.first!)-\(consecutiveDays.last!)"
-                        selectedRanges.append(range)
-                    } else if let singleDay = consecutiveDays.first {
-                        selectedRanges.append(singleDay)
-                    }
-                    consecutiveDays.removeAll()
-                }
-            }
-
-            if consecutiveDays.count > 1 {
-                let range = "\(consecutiveDays.first!)-\(consecutiveDays.last!)"
-                selectedRanges.append(range)
-            } else if let singleDay = consecutiveDays.first {
-                selectedRanges.append(singleDay)
-            }
-
-            return selectedRanges.joined(separator: ", ")
-
-        case "setAfterFinishedWorkout":
-            guard let date = interval["nextDate"] else { return "" }
-            
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = "HH:mm"
-            
-            let string = date.formatted(date: .long, time: .shortened)
-            
-            return NSLocalizedString("Next reminder: ", comment: "next reminder") + string
-            
-        default:
-            return ""
-        }
-    }
-    
     private func presentSummary() {
         guard ActiveWorkoutView.lastEndSaved else { return }
         isSummaryPresendet.toggle()
@@ -422,7 +382,7 @@ struct PlanPreview: View {
     /// pending reminder; after each workout the user picks the next one.
     private func askForNextReminder() {
         guard ActiveWorkoutView.lastEndSaved,
-              plan.intervalType == "setAfterFinishedWorkout" else { return }
+              plan.reminderType == .afterFinishedWorkout else { return }
         showNextReminderSheet = true
     }
 }
@@ -506,15 +466,6 @@ struct EditPlanView: View {
     /// Hidden workouts (For You sessions, retired presets) aren't offered.
     private var selectableWorkouts: [Workout] { workouts.filter { !$0.isHidden } }
     
-    var weekdays = [NSLocalizedString("Sunday", comment: "Sunday, weekday"),
-                    NSLocalizedString("Monday", comment: "Monday, weekday"),
-                    NSLocalizedString("Tuesday", comment: "Tuesday, weekday"),
-                    NSLocalizedString("Wednesday", comment: "Wednesday, weekday"),
-                    NSLocalizedString("Thursday", comment: "Thursday, weekday"),
-                    NSLocalizedString("Friday", comment: "Friday, weekday"),
-                    NSLocalizedString("Saturday", comment: "Saturday, weekday")
-                    ]
-    
     @State private var deletePlanWarningActive = false
     
     @Environment(\.dismiss) var dismiss
@@ -567,7 +518,7 @@ struct EditPlanView: View {
                             if editPlanModel.interval.isEmpty {
                                 Text("Choose your interval")
                             } else {
-                                Text(formatInterval(editPlanModel.interval, intervalType: editPlanModel.intervalType))
+                                Text(Plan.reminderDescription(interval: editPlanModel.interval, type: editPlanModel.intervalType))
                             }
                         }
                     } header: {
@@ -668,66 +619,6 @@ struct EditPlanView: View {
         }
     }
     
-    func orderedDaysStartingFromFirstWeekday(_ days: [String]) -> [String] {
-        let firstDayIndex = Calendar.current.firstWeekday - 1
-        
-        // Split the days array into two parts: before and after the first day of the week
-        let beforeFirstDay = Array(days.suffix(from: firstDayIndex))
-        let afterFirstDay = Array(days.prefix(upTo: firstDayIndex))
-        
-        // Combine the two parts to create the shuffled array
-        let orderedDays = beforeFirstDay + afterFirstDay
-        
-        return orderedDays
-    }
-    
-    func formatInterval(_ interval: [String: Date], intervalType: String) -> String {
-        switch intervalType {
-        case "fixedDates":
-            
-            var consecutiveDays: [String] = []
-            var selectedRanges: [String] = []
-
-            let sortedWeekdays = orderedDaysStartingFromFirstWeekday(weekdays)
-
-            for day in sortedWeekdays {
-                if interval.keys.contains(day) {
-                    consecutiveDays.append(day)
-                } else {
-                    if consecutiveDays.count > 1 {
-                        let range = "\(consecutiveDays.first!)-\(consecutiveDays.last!)"
-                        selectedRanges.append(range)
-                    } else if let singleDay = consecutiveDays.first {
-                        selectedRanges.append(singleDay)
-                    }
-                    consecutiveDays.removeAll()
-                }
-            }
-
-            if consecutiveDays.count > 1 {
-                let range = "\(consecutiveDays.first!)-\(consecutiveDays.last!)"
-                selectedRanges.append(range)
-            } else if let singleDay = consecutiveDays.first {
-                selectedRanges.append(singleDay)
-            }
-
-            return selectedRanges.joined(separator: ", ")
-
-        case "setAfterFinishedWorkout":
-            guard let date = interval["nextDate"] else { return "" }
-            
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = "HH:mm"
-            
-            let string = date.formatted(date: .long, time: .shortened)
-            
-            return NSLocalizedString("Next reminder: ", comment: "next reminder") + string
-            
-        default:
-            return ""
-        }
-    }
-    
     func savePlan() async {
         if editPlanModel.name != "" {
             for plan in plans {
@@ -744,7 +635,7 @@ struct EditPlanView: View {
             plan.muscleGroup = editPlanModel.muscleGroup
             plan.infoText = editPlanModel.infoText
             plan.interval = editPlanModel.interval
-            plan.intervalType = editPlanModel.intervalType
+            plan.intervalType = editPlanModel.intervalType.rawValue
             plan.workoutsSequenceIDs = editPlanModel.workoutsSequenceIDs
             
             switch editPlanModel.difficultyInt {
@@ -898,6 +789,14 @@ struct PlanWorkoutTimelineRow: View {
     let totalCount: Int
     let state: PlanWorkoutRowState
     let isLast: Bool
+    /// The week the session falls in, for a plan that runs for weeks.
+    var week: Int? = nil
+
+    private var caption: String {
+        let workout = "\(NSLocalizedString("Workout", comment: "Workout label")) \(position)"
+        guard let week else { return workout }
+        return String(format: NSLocalizedString("Week %d · %@", comment: "Plan workout name: week, split"), week, workout)
+    }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -937,7 +836,7 @@ struct PlanWorkoutTimelineRow: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("\(NSLocalizedString("Workout", comment: "Workout label")) \(position)")
+                    Text(caption)
                         .font(.caption.weight(.medium))
                         .foregroundStyle(Color.secondary)
                     Spacer()

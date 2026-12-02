@@ -13,9 +13,7 @@ struct AddExerciseDummy {
     var name = ""
     var duration: Double? = nil
     var equipment: [Int] = []
-    var caloriesPerSecond: Double? = nil
     var symbol = "not Found"
-    var difficulty = "medium"
     var difficultyInt = 2
     var muscleGroup = WorkoutCategory.undefined.rawValue
     /// `0` = time-based (workout timer drives it); `> 0` = rep-based.
@@ -161,8 +159,7 @@ struct AddExerciseView: View {
                 leading: Button("Cancel") {
                     showAddExerciseView = false
                 }, trailing: Button("Save") {
-                    ExerciseItemManager.shared.configure(with: modelContext)
-                    ExerciseItemManager.shared.addItem(fromDummy: addExerciseDummy)
+                    ExerciseItemManager.addItem(fromDummy: addExerciseDummy, in: modelContext)
                     showAddExerciseView = false
                 })
 #else
@@ -195,6 +192,7 @@ struct ChangeExerciseView: View {
 
     @State private var equipmentPreview: String = "None"
     @State private var isSymbolSelectionPresented = false
+    @State private var infoExercise: ExerciseInfo?
     /// The editable fields as they were when the screen opened, to tell on
     /// the way out which ones the user changed (`recordCustomizations`).
     @State private var original: [String: AnyHashable] = [:]
@@ -387,6 +385,13 @@ struct ChangeExerciseView: View {
         .pageTint()
         .navigationTitle(exercise.displayName)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ExerciseInfoButton { infoExercise = ExerciseInfo(exercise) }
+                    .accessibilityIdentifier("exercise.info")
+            }
+        }
+        .sheet(item: $infoExercise) { ExerciseInfoSheet(info: $0) }
     }
 
     private func editableFields() -> [String: AnyHashable] {

@@ -10,286 +10,6 @@ import HealthKit
 import SwiftUI
 import SwiftData
 
-enum PlanGoal: Int, CaseIterable {
-    
-    case muscleBuilding = 1
-    case strengthTraining = 2
-    case weightLoss = 3
-    case enduranceAndStamina = 4
-    case flexibilityAndMobility = 5
-    case functionalFitness = 6
-    case sportSpecificTraining = 7
-    case rehabilitationAndInjuryPrevention = 8
-    case mindBodyConnection = 9
-    case overallHealthAndWellness = 10
-    case other = 100
-    
-    var displayName: String {
-        let name: String
-        
-        switch self {
-        case .muscleBuilding:                       name = "Muscle Building"
-        case .strengthTraining:                     name = "Strength Training"
-        case .weightLoss:                           name = "Weight Loss"
-        case .enduranceAndStamina:                  name = "Endurance and Stamina"
-        case .flexibilityAndMobility:               name = "Flexibility and Mobility"
-        case .functionalFitness:                    name = "Functional Fitness"
-        case .sportSpecificTraining:                name = "Sport-Specific Training"
-        case .rehabilitationAndInjuryPrevention:    name = "Rehabilitation and Injury Prevention"
-        case .mindBodyConnection:                   name = "Mind-Body Connection"
-        case .overallHealthAndWellness:             name = "Overall Health and Wellness"
-        case .other:                                name = "Other"
-        }
-        
-        return NSLocalizedString(name, comment: "\(self), goal")
-    }
-    
-    static func getGoalName(from rawValue: Int) -> String {
-        return PlanGoal(rawValue: rawValue)?.displayName ?? PlanGoal.other.displayName
-    }
-}
-
-enum WorkoutCategory: Int, CaseIterable {
-    case fullbody = 1
-    case upperbody = 2
-    case arms = 3
-    case back = 4
-    case legs = 5
-    case core = 6
-    case chest = 7
-    case shoulders = 8
-    case cardio = 9
-    case hiit = 10
-    case yoga = 11
-    case mobilityFlexibility = 12
-    case undefined = 100
-
-    /// Cardio/HIIT intervals, yoga poses and mobility work: no weights, and
-    /// their timed exercises run for the workout's own pose or interval length.
-    static let nonWeighted: Set<Int> = [
-        cardio.rawValue, hiit.rawValue, yoga.rawValue, mobilityFlexibility.rawValue
-    ]
-
-    /// Whether a workout of `muscleGroup` holds its timed exercises — a plank,
-    /// a hang — for a length set per exercise (`ExercisePlan.seconds`).
-    static func holdsTimedExercises(_ muscleGroup: Int) -> Bool {
-        !nonWeighted.contains(muscleGroup)
-    }
-    
-    var displayName: String {
-        let name: String
-        
-        switch self {
-        case .fullbody:             name = "Full body"
-        case .upperbody:            name = "Upper body"
-        case .cardio:               name = "Cardio"
-        case .arms:                 name = "Arms"
-        case .back:                 name = "Back"
-        case .legs:                 name = "Legs"
-        case .core:                 name = "Core"
-        case .chest:                name = "Chest"
-        case .shoulders:            name = "Shoulders"
-        case .mobilityFlexibility:  name = "Mobility/Flexibility"
-        case .undefined:            name = "Undefined"
-        case .hiit:                 name = "HIIT"
-        case .yoga:                 name = "Yoga"
-        }
-        
-        return NSLocalizedString(name, comment: "\(self), muscleGroup")
-    }
-    
-    var symbolName: String {
-        switch self {
-        case .fullbody:             return "figure.strengthtraining.functional"
-        case .upperbody:            return "figure.arms.open"
-        case .arms:                 return "dumbbell.fill"
-        case .back:                 return "figure.rower"
-        case .legs:                 return "figure.step.training"
-        case .core:                 return "figure.core.training"
-        case .chest:                return "figure.strengthtraining.traditional"
-        case .shoulders:            return "figure.cooldown"
-        case .cardio:               return "figure.mixed.cardio"
-        case .hiit:                 return "figure.highintensity.intervaltraining"
-        case .yoga:                 return "figure.yoga"
-        case .mobilityFlexibility:  return "figure.flexibility"
-        case .undefined:            return "questionmark"
-        }
-    }
-
-    /// The category's shade of the accent (`Theme.tone`), the same wherever
-    /// it shows, so lists of workouts aren't one color repeated.
-    var tone: Int {
-        switch self {
-        case .fullbody, .undefined:         return 0
-        case .upperbody, .core, .mobilityFlexibility: return 1
-        case .arms, .chest, .hiit:          return 2
-        case .back, .shoulders, .yoga:      return 3
-        case .legs, .cardio:                return 4
-        }
-    }
-
-    static func tone(from rawValue: Int) -> Int {
-        WorkoutCategory(rawValue: rawValue)?.tone ?? 0
-    }
-    
-    static func getCategoryName(from rawValue: Int) -> String {
-        return WorkoutCategory(rawValue: rawValue)?.displayName ?? WorkoutCategory.undefined.displayName
-    }
-    
-    static func getSymbolName(from rawValue: Int) -> String {
-        return WorkoutCategory(rawValue: rawValue)?.symbolName ?? WorkoutCategory.undefined.symbolName
-    }
-}
-
-enum Equipment: Int, CaseIterable {
-    case exerciseMat = 1
-    case dumbbells = 2
-    case kettlebells = 3
-    case resistanceBands = 4
-    case battleRopes = 5
-    case barbells = 6
-    case weightBench = 7
-    case jumpRope = 8
-    case pullUpBar = 9
-    case medicineBall = 10
-    case yogaBlocks = 11
-    case yogaStrap = 12
-    case stabilityBall = 13
-    case foamRoller = 14
-    case boxStepPlatform = 15
-    case glovesWristWraps = 16
-    case boxingGlovesPunchingBag = 17
-    case ezBar = 18
-    case cableMaschine = 19
-    case legPressMaschine = 20
-    case rowingMaschine = 21
-    case stationaryBike = 22
-    case treadmill = 23
-    case stairClimber = 24
-    case elliptical = 25
-    case sled = 26
-    case smithMaschine = 27
-    case skiErg = 28
-    case other = 100
-    
-    var displayName: String {
-        let name: String
-        
-        switch self {
-        case .exerciseMat:               name = "Exercise Mat"
-        case .dumbbells:                 name = "Dumbbells"
-        case .kettlebells:               name = "Kettlebells"
-        case .resistanceBands:           name = "Resistance Bands"
-        case .battleRopes:               name = "Battle Ropes"
-        case .barbells:                  name = "Barbells"
-        case .weightBench:               name = "Weight Bench"
-        case .jumpRope:                  name = "Jump Rope"
-        case .pullUpBar:                 name = "Pull-up Bar"
-        case .medicineBall:              name = "Medicine Ball"
-        case .yogaBlocks:                name = "Yoga Blocks"
-        case .yogaStrap:                 name = "Yoga Strap"
-        case .stabilityBall:             name = "Stability Ball"
-        case .foamRoller:                name = "Foam Roller"
-        case .boxStepPlatform:           name = "Box/Step Platform"
-        case .glovesWristWraps:          name = "Gloves/Wrist Wraps"
-        case .boxingGlovesPunchingBag:   name = "Boxing Gloves/Punching Bag"
-        case .ezBar:                     name = "Ez Bar"
-        case .cableMaschine:             name = "Cable Maschine"
-        case .legPressMaschine:          name = "Leg Press Maschine"
-        case .rowingMaschine:            name = "Rowing Maschine"
-        case .stationaryBike:            name = "Stationary Bike"
-        case .treadmill:                 name = "Treadmill"
-        case .stairClimber:              name = "Stair Climber"
-        case .elliptical:                name = "Elliptical"
-        case .sled:                      name = "Sled"
-        case .smithMaschine:             name = "Smith Maschine"
-        case .skiErg:                    name = "Ski Erg"
-        case .other:                     name = "Other"
-        }
-        
-        return NSLocalizedString(name, comment: "\(self), equipment")
-    }
-    
-    var symbolName: String {
-        switch self {
-        case .dumbbells:
-            return "dumbbells"
-        case .kettlebells:
-            return "kettlebells"
-        case .resistanceBands:
-            return "resistanceBands"
-        case .battleRopes:
-            return "battleRopes"
-        case .exerciseMat:
-            return "exerciseMat"
-        case .barbells:
-            return "barbells"
-        case .weightBench:
-            return "weightBench"
-        case .jumpRope:
-            return "jumpRope"
-        case .pullUpBar:
-            return "pullUpBar"
-        case .medicineBall:
-            return "medicineBall"
-        case .yogaBlocks:
-            return "yogaBlocks"
-        case .yogaStrap:
-            return "yogaStrap"
-        case .stabilityBall:
-            return "stabilityBall"
-        case .foamRoller:
-            return "foamRoller"
-        case .boxStepPlatform:
-            return "yogaBlocks"
-        case .glovesWristWraps:
-            return "glovesAndWristWraps"
-        case .boxingGlovesPunchingBag:
-            return "boxingGlovesAndPunchingBag"
-        case .ezBar:
-            return "ezBar"
-        case .cableMaschine:
-            return "cableMaschine"
-        case .legPressMaschine:
-            return "legPressMaschine"
-        case .rowingMaschine:
-            return "rowingMaschine"
-        case .stationaryBike:
-            return "stationaryBike"
-        case .treadmill:
-            return "stationaryBike"
-        case .stairClimber:
-            return "stationaryBike"
-        case .elliptical:
-            return "stationaryBike"
-        case .sled:
-            return "battleRopes"
-        case .smithMaschine:
-            return "barbells"
-        case .skiErg:
-            return "rowingMaschine"
-        case .other:
-            return "questionmark"
-        }
-    }
-    
-    static func getEquipment(from rawValue: Int) -> Equipment? {
-        return Equipment(rawValue: rawValue)
-    }
-
-    static func getEquipmentName(from rawValue: Int) -> String {
-        return Equipment(rawValue: rawValue)?.displayName ?? Equipment.other.displayName
-    }
-    
-    static func getEquipmentNames(from rawValues: [Int]) -> [String] {
-        return rawValues.map { Equipment(rawValue: $0)?.displayName ?? Equipment.other.displayName }
-    }
-    
-    static var allDisplayNames: [String] {
-        return Equipment.allCases.map { $0.displayName }
-    }
-}
-
 /// One-shot guard so `.onAppear` re-firing on every tab switch doesn't
 /// re-run the seeding/dedup pipeline.
 @MainActor private var firstLaunchDidRun = false
@@ -328,11 +48,7 @@ func firstLaunch(modelContext: ModelContext) {
         // then seed the preloaded library.
         removePreloadedContent(modelContext: modelContext)
         seedDefaultContent(modelContext: modelContext)
-
-        // MARK: Setting up SettingsManager
-        UserDefaults.init().setValue(Int(5), forKey: "pauseTime")
-        UserDefaults.init().setValue(false, forKey: "notifications")
-        UserDefaults.init().setValue(false, forKey: "accessHealthKitSucceeded")
+        // Settings need nothing here: `SettingsManager` registers its defaults.
 
         appLog("this is a first launch")
 
@@ -369,6 +85,11 @@ func firstLaunch(modelContext: ModelContext) {
     // algorithmically-picked sessions v2 shipped weren't worth training
     // (version-gated, idempotent). Runs last so it reconciles the final state.
     syncPresetCatalogV3(modelContext: modelContext)
+
+    // The preset plans run for weeks now (`PresetPlanSchedule`) instead of
+    // two to four sessions; existing installs get the new sequences and
+    // descriptions (version-gated, idempotent).
+    syncPresetCatalogV4(modelContext: modelContext)
 
     deleteFinishedSessionWorkouts(modelContext: modelContext)
 }
@@ -573,8 +294,14 @@ func seedTemplateCatalog(modelContext: ModelContext, existingExercises: [Exercis
         makeOrUpdateWorkout(id: workoutID(tier), blueprint: CatalogWorkoutBuilder.yogaPlan(tier: tier))
     }
 
+    /// `cycle` is the plan's distinct workouts, in order: repeated for its
+    /// weeks (`PresetPlanSchedule.repeating`), or climbed level by level
+    /// when `ladder` is set.
     func makePlan(id: String, name: String, infoText: String, goal: PlanGoal, muscleGroup: Int,
-                  difficultyInt: Int, workoutIDs: [String]) {
+                  difficultyInt: Int, cycle: [String], ladder: Bool = false) {
+        let workoutIDs = ladder
+            ? PresetPlanSchedule.ladder(cycle, planID: id)
+            : PresetPlanSchedule.repeating(cycle, planID: id)
         let workouts = workoutIDs.compactMap { workoutByID[$0] }
         // A plan whose workouts didn't all resolve would silently ship short.
         guard workouts.count == workoutIDs.count else { return }
@@ -590,7 +317,15 @@ func seedTemplateCatalog(modelContext: ModelContext, existingExercises: [Exercis
                 plan.difficulty = difficultyLabel(for: difficultyInt)
                 didChange = true
             }
-            if plan.workoutsSequenceIDs != workoutIDs { plan.workoutsSequenceIDs = workoutIDs; didChange = true }
+            // A sequence the user edited in the plan editor stays theirs —
+            // with the workouts they added. Only the one the app shipped (the
+            // bare cycle, before plans ran for weeks) or an empty one moves on.
+            let current = plan.workoutsSequenceIDs
+            guard current == workoutIDs || current == cycle || current.isEmpty else {
+                if plan.isHidden { plan.isHidden = false; didChange = true }
+                return
+            }
+            if current != workoutIDs { plan.workoutsSequenceIDs = workoutIDs; didChange = true }
             // Mirror membership onto the `Workout.plan` side, which SwiftData
             // reflects back into `Plan.workouts`.
             let desired = Set(workoutIDs)
@@ -611,7 +346,9 @@ func seedTemplateCatalog(modelContext: ModelContext, existingExercises: [Exercis
                         isUserGenerated: false, workoutsSequenceIDs: workouts.map(\.id),
                         finishedWorkoutsSequence: [], workoutsInPlan: workouts)
         plan.difficulty = difficultyLabel(for: difficultyInt)
-        for workout in workouts { workout.plan?.append(plan) }
+        // A workout comes up many times in a plan, but is linked to it once.
+        var linked = Set<String>()
+        for workout in workouts where linked.insert(workout.id).inserted { workout.plan?.append(plan) }
         modelContext.insert(plan)
         planByID[id] = plan
         didChange = true
@@ -619,76 +356,77 @@ func seedTemplateCatalog(modelContext: ModelContext, existingExercises: [Exercis
 
     // MARK: Plans
     //
-    // Ordered roughly the way somebody progresses through them. Each one is a
-    // full training cycle you repeat, not a ladder you climb once: a two-workout
-    // plan means "alternate these two sessions", which is how full-body and
-    // upper/lower training actually run.
+    // Ordered roughly the way somebody progresses through them. Each one runs
+    // for a set number of weeks (`PresetPlanSchedule`): its sessions repeat —
+    // A, B, A, B for full body — so progress counts the weeks of training and
+    // "Plan complete" means the whole block is done, not the first two days.
+    // The progression plans climb their three levels instead.
 
     // Full body beats a split for a true beginner: every muscle group gets
     // trained two or three times a week, and missing a session doesn't cost you
     // a whole body part. A/B alternate so the movements vary.
     makePlan(id: "seed-plan-full-body-starter", name: "Full Body Starter",
-             infoText: "The best place to start. Two alternating full-body sessions built on the basic movement patterns — squat, hinge, press, pull. Run them two or three times a week with a rest day in between.",
+             infoText: "The best place to start. Two alternating full-body sessions built on the basic movement patterns — squat, hinge, press, pull. Eight weeks, three sessions a week with a rest day in between.",
              goal: .muscleBuilding, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 1,
-             workoutIDs: [workoutID(.fullBodyA, .beginner), workoutID(.fullBodyB, .beginner)])
+             cycle: [workoutID(.fullBodyA, .beginner), workoutID(.fullBodyB, .beginner)])
 
     makePlan(id: "seed-plan-full-body-strength", name: "Full Body Strength",
-             infoText: "Two alternating full-body sessions centred on the barbell lifts. Three sessions a week, adding a little weight whenever you finish all your sets.",
+             infoText: "Two alternating full-body sessions centred on the barbell lifts. Eight weeks, three sessions a week, adding a little weight whenever you finish all your sets.",
              goal: .strengthTraining, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 2,
-             workoutIDs: [workoutID(.fullBodyA, .intermediate), workoutID(.fullBodyB, .intermediate)])
+             cycle: [workoutID(.fullBodyA, .intermediate), workoutID(.fullBodyB, .intermediate)])
 
     // Upper/lower reuses the Legs day rather than shipping a near-identical
     // "Lower Body" workout beside it.
     makePlan(id: "seed-plan-upper-lower", name: "Upper / Lower Split",
-             infoText: "The classic four-day split: one upper-body session, one lower-body session, each run twice a week. More volume per muscle group than full body, without the schedule a six-day split demands.",
+             infoText: "The classic four-day split: one upper-body session and one lower-body session, each twice a week for eight weeks. More volume per muscle group than full body, without the schedule a six-day split demands.",
              goal: .muscleBuilding, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 2,
-             workoutIDs: [workoutID(.upper, .intermediate), workoutID(.leg, .intermediate)])
+             cycle: [workoutID(.upper, .intermediate), workoutID(.leg, .intermediate)])
 
     makePlan(id: "seed-plan-upper-lower-advanced", name: "Upper / Lower Strength",
-             infoText: "A heavier upper/lower split for experienced lifters, anchored by the squat, bench, deadlift and overhead press. Four sessions a week.",
+             infoText: "A heavier upper/lower split for experienced lifters, anchored by the squat, bench, deadlift and overhead press. Eight weeks, four sessions a week.",
              goal: .strengthTraining, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 3,
-             workoutIDs: [workoutID(.upper, .advanced), workoutID(.leg, .advanced)])
+             cycle: [workoutID(.upper, .advanced), workoutID(.leg, .advanced)])
 
     makePlan(id: "seed-plan-ppl-beginner", name: "Push Pull Legs — Beginner",
-             infoText: "Push, pull and legs across three sessions, using machines and dumbbells to keep the technique simple. Run the cycle once or twice a week.",
+             infoText: "Push, pull and legs across three sessions, using machines and dumbbells to keep the technique simple. Eight weeks, the whole cycle once a week.",
              goal: .muscleBuilding, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 1,
-             workoutIDs: [workoutID(.push, .beginner), workoutID(.pull, .beginner), workoutID(.leg, .beginner)])
+             cycle: [workoutID(.push, .beginner), workoutID(.pull, .beginner), workoutID(.leg, .beginner)])
 
     makePlan(id: "seed-plan-ppl-intermediate", name: "Push Pull Legs — Intermediate",
-             infoText: "The standard push/pull/legs cycle on barbells and dumbbells. Run it twice a week — six sessions — once you can recover from that.",
+             infoText: "The standard push/pull/legs cycle on barbells and dumbbells, twice a week — six sessions — for six weeks. Start it once you can recover from that much training.",
              goal: .muscleBuilding, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 2,
-             workoutIDs: [workoutID(.push, .intermediate), workoutID(.pull, .intermediate), workoutID(.leg, .intermediate)])
+             cycle: [workoutID(.push, .intermediate), workoutID(.pull, .intermediate), workoutID(.leg, .intermediate)])
 
     makePlan(id: "seed-plan-ppl-advanced", name: "Push Pull Legs — Advanced",
-             infoText: "High-volume push/pull/legs for experienced lifters, with the deadlift, squat, bench and overhead press anchoring the week.",
+             infoText: "High-volume push/pull/legs for experienced lifters, with the deadlift, squat, bench and overhead press anchoring the week. Six weeks, six sessions a week.",
              goal: .muscleBuilding, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 3,
-             workoutIDs: [workoutID(.push, .advanced), workoutID(.pull, .advanced), workoutID(.leg, .advanced)])
+             cycle: [workoutID(.push, .advanced), workoutID(.pull, .advanced), workoutID(.leg, .advanced)])
 
     makePlan(id: "seed-plan-bodyweight-progression", name: "Bodyweight Progression",
-             infoText: "Three no-equipment full-body circuits. Start at the level you can finish with good form and move up when it stops being hard.",
+             infoText: "No-equipment full-body circuits that get harder as you go: two weeks at each of three levels, three sessions a week.",
              goal: .functionalFitness, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 2,
-             workoutIDs: [workoutID(.bodyweightCircuit, .beginner), workoutID(.bodyweightCircuit, .intermediate), workoutID(.bodyweightCircuit, .advanced)])
+             cycle: [workoutID(.bodyweightCircuit, .beginner), workoutID(.bodyweightCircuit, .intermediate), workoutID(.bodyweightCircuit, .advanced)], ladder: true)
 
     makePlan(id: "seed-plan-cardio-progression", name: "Cardio Progression",
-             infoText: "Three no-equipment cardio and HIIT sessions, from steady intervals to all-out work. Move up a level when the last one stops leaving you out of breath.",
+             infoText: "No-equipment cardio and HIIT that builds from steady intervals to all-out work: two weeks at each of three levels, three sessions a week.",
              goal: .enduranceAndStamina, muscleGroup: WorkoutCategory.cardio.rawValue, difficultyInt: 2,
-             workoutIDs: [workoutID(.cardioHIIT, .beginner), workoutID(.cardioHIIT, .intermediate), workoutID(.cardioHIIT, .advanced)])
+             cycle: [workoutID(.cardioHIIT, .beginner), workoutID(.cardioHIIT, .intermediate), workoutID(.cardioHIIT, .advanced)], ladder: true)
 
     makePlan(id: "seed-plan-core-progression", name: "Core Progression",
-             infoText: "Three no-equipment core sessions, from bracing drills to loaded rollouts. Add one to the end of any workout, or run it on its own.",
+             infoText: "No-equipment core training, from bracing drills to rollouts: two weeks at each of three levels, three sessions a week. Add one to the end of any workout, or run it on its own.",
              goal: .functionalFitness, muscleGroup: WorkoutCategory.core.rawValue, difficultyInt: 2,
-             workoutIDs: [workoutID(.core, .beginner), workoutID(.core, .intermediate), workoutID(.core, .advanced)])
+             cycle: [workoutID(.core, .beginner), workoutID(.core, .intermediate), workoutID(.core, .advanced)], ladder: true)
 
     makePlan(id: "seed-plan-no-equipment-starter", name: "No-Equipment Starter",
-             infoText: "A complete week with nothing but a floor: a full-body circuit, a core session, a cardio session and a yoga flow to finish.",
+             infoText: "Four weeks with nothing but a floor: each week a full-body circuit, a core session, a cardio session and a yoga flow to finish.",
              goal: .overallHealthAndWellness, muscleGroup: WorkoutCategory.fullbody.rawValue, difficultyInt: 1,
-             workoutIDs: [workoutID(.bodyweightCircuit, .beginner), workoutID(.core, .beginner),
+             cycle: [workoutID(.bodyweightCircuit, .beginner), workoutID(.core, .beginner),
                           workoutID(.cardioHIIT, .beginner), workoutID(.short)])
 
     makePlan(id: "seed-plan-recovery-flexibility", name: "Recovery & Flexibility",
-             infoText: "Two yoga flows and a mobility routine for rest days — for hips, hamstrings and the upper back, the places sitting and lifting both tighten up.",
+             infoText: "Two yoga flows and a mobility routine for rest days — for hips, hamstrings and the upper back, the places sitting and lifting both tighten up. Four weeks, three sessions a week.",
              goal: .flexibilityAndMobility, muscleGroup: WorkoutCategory.mobilityFlexibility.rawValue, difficultyInt: 1,
-             workoutIDs: [workoutID(.short), workoutID(.full), workoutID(.mobility)])
+             cycle: [workoutID(.short), workoutID(.full), workoutID(.mobility)])
 
     if didChange {
         do {
@@ -947,7 +685,9 @@ private func migrateSeedExerciseRepCounts(modelContext: ModelContext) {
 /// changes; a no-op (aside from the fetch) once everything is in sync.
 private func syncSeedExerciseCatalog(modelContext: ModelContext) {
     let versionKey = "seedCatalogVersion"
-    let currentVersion = 8
+    // 10: Sumo/Trap Bar Deadlift and Good Morning to Legs, Dead Hang to Arms,
+    // Battle Ropes to HIIT.
+    let currentVersion = 10
     guard UserDefaults.standard.integer(forKey: versionKey) < currentVersion else { return }
 
     let existing = (try? modelContext.fetch(FetchDescriptor<Exercise>())) ?? []
@@ -1254,6 +994,23 @@ private func syncPresetCatalogV3(modelContext: ModelContext) {
     UserDefaults.standard.set(currentVersion, forKey: versionKey)
 }
 
+/// Gives existing installs the preset plans that run for weeks
+/// (`PresetPlanSchedule`): Full Body Starter was "complete" after its two
+/// workouts, though it's meant to be repeated for weeks. `seedTemplateCatalog`
+/// rewrites each preset's sequence and description; progress already made
+/// stays on the first sessions. Never deletes. Version-gated and idempotent.
+private func syncPresetCatalogV4(modelContext: ModelContext) {
+    let versionKey = "presetCatalogVersion"
+    let currentVersion = 4
+    guard UserDefaults.standard.integer(forKey: versionKey) < currentVersion else { return }
+
+    let existingExercises = (try? modelContext.fetch(FetchDescriptor<Exercise>())) ?? []
+    seedTemplateCatalog(modelContext: modelContext, existingExercises: existingExercises)
+
+    appLog("Synced preset catalog to v\(currentVersion) (plans run for weeks)")
+    UserDefaults.standard.set(currentVersion, forKey: versionKey)
+}
+
 // MARK: - Deduplication
 //
 // Seed content is created on every device with fresh UUIDs, so once CloudKit
@@ -1447,5 +1204,53 @@ func deduplicatePlans(modelContext: ModelContext) {
 
     if didChange {
         try? modelContext.save()
+    }
+}
+
+// MARK: - Preset plan schedules
+
+/// How long each preset plan runs: sessions a week and weeks. Its workouts
+/// fill that many sessions — repeated in turn, or as a ladder of levels —
+/// so a plan's progress counts its weeks of training.
+enum PresetPlanSchedule {
+
+    struct Length: Equatable {
+        let sessionsPerWeek: Int
+        let weeks: Int
+        var sessions: Int { sessionsPerWeek * weeks }
+    }
+
+    static let lengths: [String: Length] = [
+        "seed-plan-full-body-starter": Length(sessionsPerWeek: 3, weeks: 8),
+        "seed-plan-full-body-strength": Length(sessionsPerWeek: 3, weeks: 8),
+        "seed-plan-upper-lower": Length(sessionsPerWeek: 4, weeks: 8),
+        "seed-plan-upper-lower-advanced": Length(sessionsPerWeek: 4, weeks: 8),
+        "seed-plan-ppl-beginner": Length(sessionsPerWeek: 3, weeks: 8),
+        "seed-plan-ppl-intermediate": Length(sessionsPerWeek: 6, weeks: 6),
+        "seed-plan-ppl-advanced": Length(sessionsPerWeek: 6, weeks: 6),
+        "seed-plan-bodyweight-progression": Length(sessionsPerWeek: 3, weeks: 6),
+        "seed-plan-cardio-progression": Length(sessionsPerWeek: 3, weeks: 6),
+        "seed-plan-core-progression": Length(sessionsPerWeek: 3, weeks: 6),
+        "seed-plan-no-equipment-starter": Length(sessionsPerWeek: 4, weeks: 4),
+        "seed-plan-recovery-flexibility": Length(sessionsPerWeek: 3, weeks: 4),
+    ]
+
+    /// `cycle` in turn — A, B, A, B, … — for the plan's sessions.
+    static func repeating(_ cycle: [String], planID: String) -> [String] {
+        guard let length = lengths[planID], !cycle.isEmpty else { return cycle }
+        return (0..<length.sessions).map { cycle[$0 % cycle.count] }
+    }
+
+    /// Each level for an equal share of the weeks, easiest first.
+    static func ladder(_ levels: [String], planID: String) -> [String] {
+        guard let length = lengths[planID], !levels.isEmpty else { return levels }
+        let perLevel = length.sessions / levels.count
+        return levels.flatMap { Array(repeating: $0, count: perLevel) }
+    }
+
+    /// The week (from 1) a session of the plan falls in; nil for plans
+    /// without a schedule (the user's own, whose workouts name their week).
+    static func week(ofSession index: Int, planID: String) -> Int? {
+        lengths[planID].map { index / $0.sessionsPerWeek + 1 }
     }
 }

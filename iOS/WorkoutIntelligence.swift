@@ -68,7 +68,10 @@ enum RecoveryBand: String {
 /// first, measured the same way as the value they're compared against and
 /// never including it.
 struct RecoveryInputs {
-    var hrvSDNN: Double?              // ms, last night (last 24h if nothing overnight)
+    var hrv: Double?                  // ms, last night (last 24h if nothing overnight)
+    /// The measure `hrv` and the HRV history are in. Each has its own normal
+    /// range, so they're never mixed.
+    var hrvMetric: HRVMetric = .sdnn
     var hrvBaseline: Double?          // ms, fallback when `hrvHistory` is too short
     var hrvHistory: [Double] = []     // ms, one value per earlier night (or day)
     var restingHR: Double?            // bpm, most recent day
@@ -80,8 +83,14 @@ struct RecoveryInputs {
     var chronicLoad: Double?          // mean weekly load over the 3 weeks before; nil until there's enough history
 
     var hasHealthData: Bool {
-        hrvSDNN != nil || restingHR != nil || sleepHoursLastNight != nil
+        hrv != nil || restingHR != nil || sleepHoursLastNight != nil
     }
+}
+
+/// How heart-rate variability was measured. Apple Watch records SDNN, and
+/// since watchOS 27 also RMSSD, the measure readiness research is based on.
+enum HRVMetric {
+    case sdnn, rmssd
 }
 
 /// An input the recovery model can draw on. Weighted by how much it tells us
@@ -130,6 +139,31 @@ struct RecoveryEstimate {
     var isLowConfidence: Bool { confidence < Self.lowConfidenceThreshold }
 }
 
+/// Today's recovery as For You last estimated it, for screens that don't load
+/// it themselves — the active workout's starting weights. In memory only.
+@MainActor
+enum TodayRecovery {
+    private static var latest: (estimate: RecoveryEstimate, at: Date)?
+
+    static func record(_ estimate: RecoveryEstimate, at date: Date = .now) {
+        latest = (estimate, date)
+    }
+
+    /// True when today's recovery is low and the estimate is confident —
+    /// built on heart-rate variability, resting heart rate or sleep, not on
+    /// training load alone, since it lowers every lift's weight. False
+    /// without an estimate from today.
+    static func isLow(now: Date = .now, calendar: Calendar = .current) -> Bool {
+        guard let latest, calendar.isDate(latest.at, inSameDayAs: now),
+              !latest.estimate.isLowConfidence else { return false }
+        return latest.estimate.band == .rest
+    }
+
+    #if DEBUG
+    static func reset() { latest = nil }
+    #endif
+}
+
 /// Deterministic recovery model. Starts from a neutral baseline and nudges the
 /// score with each available signal; missing signals simply don't contribute.
 ///
@@ -156,13 +190,15 @@ enum RecoveryEstimator {
         var signals: Set<RecoverySignal> = []
 
         // Heart-rate variability — above your normal range means well recovered.
-        if let hrv = inputs.hrvSDNN, let result = hrvImpact(hrv: hrv, inputs: inputs) {
+        if let hrv = inputs.hrv, let result = hrvImpact(hrv: hrv, inputs: inputs) {
             let (impact, baseline) = result
             score += impact
             signals.insert(.hrv)
             factors.append(RecoveryFactor(
                 label: NSLocalizedString("Heart rate variability", comment: "Recovery factor"),
-                detail: String(format: NSLocalizedString("%.0f ms vs %.0f ms baseline", comment: "HRV factor detail"), hrv, baseline),
+                detail: withBaselineProgress(
+                    String(format: NSLocalizedString("%.0f ms vs %.0f ms baseline", comment: "HRV factor detail"), hrv, baseline),
+                    days: inputs.hrvHistory.filter { $0 > 0 }.count),
                 impact: impact,
                 systemImage: "waveform.path.ecg"))
         }
@@ -174,7 +210,9 @@ enum RecoveryEstimator {
             signals.insert(.restingHeartRate)
             factors.append(RecoveryFactor(
                 label: NSLocalizedString("Resting heart rate", comment: "Recovery factor"),
-                detail: String(format: NSLocalizedString("%.0f bpm vs %.0f bpm baseline", comment: "RHR factor detail"), rhr, baseline),
+                detail: withBaselineProgress(
+                    String(format: NSLocalizedString("%.0f bpm vs %.0f bpm baseline", comment: "RHR factor detail"), rhr, baseline),
+                    days: inputs.restingHRHistory.filter { $0 > 0 }.count),
                 impact: impact,
                 systemImage: "heart.fill"))
         }
@@ -240,6 +278,17 @@ enum RecoveryEstimator {
         let band: RecoveryBand = clamped < 45 ? .rest : (clamped < 70 ? .moderate : .ready)
         return RecoveryEstimate(score: clamped, band: band, factors: factors,
                                 hasHealthData: inputs.hasHealthData, signals: signals)
+    }
+
+    /// `detail`, and while the personal baseline is still shorter than
+    /// `minBaselineDays`, how far along it is: until then the score compares
+    /// with a plain average, which says less.
+    static func withBaselineProgress(_ detail: String, days: Int) -> String {
+        guard days < minBaselineDays else { return detail }
+        let progress = String(format: NSLocalizedString("learning your normal, %1$d of %2$d days",
+                                                         comment: "Recovery factor: personal baseline still being built, e.g. 'learning your normal, 4 of 7 days'"),
+                              days, minBaselineDays)
+        return detail + " · " + progress
     }
 
     /// Score impact of tonight's HRV and the baseline it was compared with.
@@ -311,19 +360,6 @@ struct RecoveryMetricsProvider {
     static let baselineDays = 30
     static let sleepHistoryNights = 14
 
-    /// Requests read access to the recovery signals. Only prompts the first
-    /// time (HealthKit won't re-prompt once a decision is made); afterwards the
-    /// user has to change it in Settings.
-    func requestRecoveryAuthorization() async {
-        let types: Set<HKObjectType> = [
-            HKObjectType.quantityType(forIdentifier: .heartRateVariabilitySDNN),
-            HKObjectType.quantityType(forIdentifier: .restingHeartRate),
-            HKObjectType.categoryType(forIdentifier: .sleepAnalysis),
-            HKObjectType.workoutType()
-        ].compactMap { $0 }.reduce(into: Set<HKObjectType>()) { $0.insert($1) }
-        try? await healthStore.requestAuthorization(toShare: [], read: types)
-    }
-
     /// Main actor: `history` are main-context SwiftData models. Explicit, so it
     /// doesn't depend on build settings — without Approachable Concurrency a
     /// nonisolated async function runs on a background thread and read them
@@ -357,34 +393,23 @@ struct RecoveryMetricsProvider {
         let earliestBlock = pastDayBlocks.map(\.start).min() ?? last24h.start
         let earliestDay = pastDays.map(\.start).min() ?? day(-1)
 
-        async let hrvSamples   = quantitySamples(.heartRateVariabilitySDNN, unit: hrvUnit,
-                                                 from: min(earliestNight, earliestBlock), to: now)
+        let hrvStart = min(earliestNight, earliestBlock)
+        async let hrvSamples   = quantitySamples(.heartRateVariabilitySDNN, unit: hrvUnit, from: hrvStart, to: now)
+        async let rmssdSamples = rmssdSamples(from: hrvStart, to: now)
         async let rhrSamples   = quantitySamples(.restingHeartRate, unit: bpmUnit, from: earliestDay, to: now)
         async let sleepSamples = asleepIntervals(from: earliestNight, to: night.end)
-        async let external     = externalWorkouts(from: now.addingTimeInterval(-Double(TrainingLoad.historyDays) * 86_400), to: now)
+        let loadStart = now.addingTimeInterval(-Double(TrainingLoad.historyDays) * 86_400)
+        async let external     = externalWorkouts(from: loadStart, to: now)
+        async let zoneSessions = HeartRateZoneReader.sessions(from: loadStart, to: now, healthStore: healthStore)
 
         let asleep = await sleepSamples
 
-        // HRV: readings taken while asleep are the meaningful readiness
-        // signal, and they're compared with earlier readings taken the same
-        // way — nighttime HRV runs higher than daytime HRV, so mixing the two
-        // biases the score. Fallbacks, in order: the night window when there's
-        // no sleep data, then trailing 24h blocks for users who don't wear the
-        // watch to bed.
-        let hrv = await hrvSamples
-        let hrvDuringSleep = Self.samples(hrv, during: asleep)
-        let hrvRecent: Double?
-        let hrvHistory: [Double]
-        if let asleepValue = Self.windowAverages(hrvDuringSleep, windows: [night])[0] {
-            hrvRecent = asleepValue
-            hrvHistory = Self.windowAverages(hrvDuringSleep, windows: pastNights).compactMap { $0 }
-        } else if let overnight = Self.windowAverages(hrv, windows: [night])[0] {
-            hrvRecent = overnight
-            hrvHistory = Self.windowAverages(hrv, windows: pastNights).compactMap { $0 }
-        } else {
-            hrvRecent = Self.windowAverages(hrv, windows: [last24h])[0]
-            hrvHistory = Self.windowAverages(hrv, windows: pastDayBlocks).compactMap { $0 }
-        }
+        let windows = HRVWindows(night: night, pastNights: pastNights,
+                                 last24h: last24h, pastDayBlocks: pastDayBlocks)
+        let (hrvReading, hrvMetric) = Self.preferredHRV(
+            rmssd: Self.hrvReading(await rmssdSamples, asleep: asleep, windows: windows),
+            sdnn: Self.hrvReading(await hrvSamples, asleep: asleep, windows: windows))
+        let hrvHistory = hrvReading.history
 
         // Resting HR: Apple Watch writes about one value per day.
         let rhr = await rhrSamples
@@ -394,11 +419,13 @@ struct RecoveryMetricsProvider {
         let lastNightSleep = Self.nightlySleepHours(asleep, windows: [night])[0]
         let sleepHistory = Self.nightlySleepHours(asleep, windows: Array(pastNights.prefix(Self.sleepHistoryNights)))
 
-        let sessions = TrainingLoad.sessions(history: history, external: await external)
+        let sessions = TrainingLoad.sessions(history: history, external: await external,
+                                             zoneSessions: await zoneSessions)
         let load = TrainingLoad.load(sessions: sessions, now: now)
 
         return RecoveryInputs(
-            hrvSDNN: hrvRecent,
+            hrv: hrvReading.recent,
+            hrvMetric: hrvMetric,
             hrvBaseline: hrvHistory.count >= 3
                 ? Foundation.exp(hrvHistory.map { Foundation.log($0) }.reduce(0, +) / Double(hrvHistory.count))
                 : nil,
@@ -414,6 +441,55 @@ struct RecoveryMetricsProvider {
     }
 
     // MARK: Pure helpers (unit-tested)
+
+    /// One HRV measure: last night's value and one per earlier night (or
+    /// day), newest first.
+    struct HRVReading: Equatable {
+        var recent: Double?
+        var history: [Double] = []
+    }
+
+    /// The windows HRV is averaged over; see `hrvReading`.
+    struct HRVWindows {
+        var night: DateInterval
+        var pastNights: [DateInterval]
+        var last24h: DateInterval
+        var pastDayBlocks: [DateInterval]
+    }
+
+    /// Readings taken while asleep are the meaningful readiness signal, and
+    /// they're compared with earlier readings taken the same way — nighttime
+    /// HRV runs higher than daytime HRV, so mixing the two biases the score.
+    /// Fallbacks, in order: the night window when there's no sleep data, then
+    /// trailing 24h blocks for users who don't wear the watch to bed.
+    static func hrvReading(_ samples: [(date: Date, value: Double)],
+                           asleep: [(start: Date, end: Date)],
+                           windows: HRVWindows) -> HRVReading {
+        let duringSleep = Self.samples(samples, during: asleep)
+        if let asleepValue = windowAverages(duringSleep, windows: [windows.night])[0] {
+            return HRVReading(recent: asleepValue,
+                              history: windowAverages(duringSleep, windows: windows.pastNights).compactMap { $0 })
+        }
+        if let overnight = windowAverages(samples, windows: [windows.night])[0] {
+            return HRVReading(recent: overnight,
+                              history: windowAverages(samples, windows: windows.pastNights).compactMap { $0 })
+        }
+        return HRVReading(recent: windowAverages(samples, windows: [windows.last24h])[0],
+                          history: windowAverages(samples, windows: windows.pastDayBlocks).compactMap { $0 })
+    }
+
+    /// RMSSD once it has a full personal baseline, SDNN until then, so the
+    /// score doesn't jump the day a watch starts recording RMSSD. RMSSD alone
+    /// only when there's no SDNN reading at all.
+    static func preferredHRV(rmssd: HRVReading, sdnn: HRVReading) -> (reading: HRVReading, metric: HRVMetric) {
+        if rmssd.recent != nil, rmssd.history.count >= RecoveryEstimator.minBaselineDays {
+            return (rmssd, .rmssd)
+        }
+        if sdnn.recent == nil, rmssd.recent != nil {
+            return (rmssd, .rmssd)
+        }
+        return (sdnn, .sdnn)
+    }
 
     /// Total asleep hours from a set of (possibly overlapping) intervals,
     /// counting overlapping time only once. Factored out for unit testing —
@@ -484,6 +560,12 @@ struct RecoveryMetricsProvider {
 
     private var hrvUnit: HKUnit { HKUnit.secondUnit(with: .milli) }
     private var bpmUnit: HKUnit { HKUnit.count().unitDivided(by: .minute()) }
+
+    /// RMSSD samples, recorded since watchOS 27; none before iOS 27.
+    private func rmssdSamples(from start: Date, to end: Date) async -> [(date: Date, value: Double)] {
+        guard #available(iOS 27, *) else { return [] }
+        return await quantitySamples(.heartRateVariabilityRMSSD, unit: hrvUnit, from: start, to: end)
+    }
 
     /// Every sample of a quantity type between `start` and `end`.
     private func quantitySamples(_ identifier: HKQuantityTypeIdentifier, unit: HKUnit,
@@ -625,17 +707,26 @@ enum TrainingLoad {
     /// over an empty baseline.
     static let minChronicWeeks = 1.5
 
-    static func sessions(history: [FinishedWorkout], external: [ExternalWorkout]) -> [LoadSession] {
+    /// Each session's effort is the user's own rating when there is one,
+    /// then the one its heart-rate zones show (`zoneSessions`, iOS 27), then
+    /// a typical value for the activity.
+    static func sessions(history: [FinishedWorkout], external: [ExternalWorkout],
+                         zoneSessions: [ZoneSession] = []) -> [LoadSession] {
+        func zoneEffort(_ start: Date, _ end: Date) -> Double? {
+            zoneSessions.first { overlapsMostly($0.start, $0.end, start, end) }?.zones.effort
+        }
         let own = history.map { finished in
             LoadSession(start: finished.startDate, end: finished.endDate,
                         effort: finished.perceivedEffort.map(Double.init)
+                            ?? zoneEffort(finished.startDate, finished.endDate)
                             ?? defaultEffort(activityType: finished.workoutType, muscleGroup: finished.muscleGroup))
         }
         // An external workout that mostly overlaps one of ours is the same
         // session recorded twice (e.g. also tracked by the Workout app).
         let others = external
             .filter { ext in !own.contains { overlapsMostly($0.start, $0.end, ext.start, ext.end) } }
-            .map { LoadSession(start: $0.start, end: $0.end, effort: defaultEffort(activityType: $0.activityType)) }
+            .map { LoadSession(start: $0.start, end: $0.end,
+                               effort: zoneEffort($0.start, $0.end) ?? defaultEffort(activityType: $0.activityType)) }
         return own + others
     }
 
@@ -853,32 +944,223 @@ struct PersonalizedWorkoutPlan {
     var recommendedSplit: GymSplit? = nil
     /// Every split the user's equipment can build, for the type picker.
     var availableSplits: [GymSplit] = []
+    /// The change the user asked for, when the plan follows one.
+    var change: TodayChange? = nil
+    /// The change names an area no type of day trains first (core, arms,
+    /// cardio): the plan follows the rest of it, and the card points to
+    /// "Describe a workout".
+    var changeAreaUnmatched = false
+
+    /// How hard the session is (from recovery, or as asked) — what "easier"
+    /// or "harder" start from. Not read off the sets: a short session has
+    /// fewer of them at any intensity.
+    var intensity: NLIntensity = .moderate
+    /// Recommended as a full-body day because the user trains about this
+    /// many times a week (`PersonalizedWorkoutGenerator.fullBodyMaxSessions`).
+    var fullBodyForSessionsPerWeek: Int? = nil
 
     var isUserChosenSplit: Bool { recommendedSplit.map { $0 != split } ?? false }
 }
 
+/// A change the user typed on today's suggestion ("only 30 minutes", "no
+/// legs", "dumbbells only"), parsed like "Describe a workout".
+struct TodayChange: Equatable {
+    let text: String
+    let request: ParsedWorkoutRequest
+    /// Exercises it takes out by name ("not bench press"): only those go,
+    /// nothing takes their place (`ExerciseRemoval`).
+    var removedExercises: Set<String> = []
+
+    /// The muscle groups it asks to train; nil when it names none — "full
+    /// body" included, which every type of day already covers.
+    var wantedGroups: Set<Int>? {
+        request.targetMuscles.isEmpty && request.focus == .fullBody ? nil : Set(request.targetGroups)
+    }
+}
+
+/// "not bench press", "no squats", "ohne Kreuzheben", "skip the curls": the
+/// exercises of today's workout a change names after a "no" or "remove".
+/// Only those go — "no squats" doesn't rule out leg work the way "no legs"
+/// does — and the rest of the text is left for the other parts of a change.
+@MainActor
+enum ExerciseRemoval {
+
+    struct Result {
+        var removed: [GymExerciseDefinition] = []
+        /// The text without the removals, for the length/intensity/area parser.
+        var rest: String
+        /// The rest still says something ("30 min" in "no squats, 30 min").
+        var restSaysSomething: Bool {
+            KeywordText(rest).words.contains { !connectors.contains($0) && !fillers.contains($0) && !courtesy.contains($0) }
+        }
+    }
+
+    /// Words that start a removal, besides `KeywordWorkoutParser.negations`.
+    nonisolated static let verbs: Set<String> = ["remove", "drop", "delete", "cut", "entferne", "entfernen", "streiche", "streichen"]
+    /// Words between the "no" and the name: "skip the exercise …", "ohne die …".
+    nonisolated static let fillers: Set<String> = ["the", "a", "an", "any", "my", "exercise", "exercises",
+                                       "übung", "übungen", "uebung", "uebungen", "die", "der", "das", "den", "dem", "mein", "meine"]
+    /// "no squats and lunges": a list goes on after these.
+    nonisolated static let connectors: Set<String> = ["and", "or", "nor", "und", "oder"]
+    /// Words inside a name that aren't part of what's matched ("Clean and Press").
+    nonisolated static let joiners: Set<String> = ["and", "with", "und", "mit"]
+    private nonisolated static let courtesy: Set<String> = ["please", "bitte", "also", "auch", "but", "aber", "today", "heute"]
+    /// The longest name looked for after a "no".
+    static let maxNameWords = 5
+
+    static func parse(_ text: String, exercises: [GymExerciseDefinition]) -> Result {
+        let names = PhotoWorkoutReader.choices(for: exercises)
+            .map { (words: PhotoWorkoutReader.words($0.key), exercise: $0.value) }
+
+        // Words with where they are, and their clause: "," ";" "·" "." end one,
+        // and no name runs across it.
+        var tokens: [(word: String, range: Range<String.Index>, clause: Int)] = []
+        var clause = 0
+        var start: String.Index?
+        for index in text.indices {
+            let character = text[index]
+            if character.isLetter || character.isNumber || character == "-" || character == "'" {
+                if start == nil { start = index }
+                continue
+            }
+            if let first = start {
+                tokens.append((text[first..<index].lowercased(), first..<index, clause))
+                start = nil
+            }
+            if ",;·.!?\n".contains(character) { clause += 1 }
+        }
+        if let first = start {
+            tokens.append((text[first...].lowercased(), first..<text.endIndex, clause))
+        }
+
+        func startsRemoval(_ word: String) -> Bool {
+            KeywordWorkoutParser.negations.contains(word) || verbs.contains(word)
+        }
+
+        /// The longest run of words after `trigger` that names exercises on
+        /// the card: where it ends, and which exercises.
+        func match(after trigger: Int) -> (end: Int, exercises: [GymExerciseDefinition])? {
+            let sameClause = { (index: Int) in tokens[index].clause == tokens[trigger].clause }
+            var first = trigger + 1
+            while first < tokens.count, sameClause(first), fillers.contains(tokens[first].word) { first += 1 }
+            var limit = first
+            while limit < tokens.count, limit - first < maxNameWords, sameClause(limit),
+                  !startsRemoval(tokens[limit].word) {
+                limit += 1
+            }
+            for end in stride(from: limit, to: first, by: -1) {
+                guard let words = nameWords(tokens[first..<end].map(\.word)) else { continue }
+                // Every word in the name; a full name ("bench press") only
+                // that exercise, not "Close-Grip Bench Press" too.
+                let fits = names.filter { name in words.allSatisfy { word in name.words.contains { same(word, $0) } } }
+                let full = fits.filter { Set($0.words).count == words.count }
+                var matched: [GymExerciseDefinition] = []
+                for name in full.isEmpty ? fits : full where !matched.contains(where: { $0.id == name.exercise.id }) {
+                    matched.append(name.exercise)
+                }
+                if !matched.isEmpty { return (end, matched) }
+            }
+            return nil
+        }
+
+        var result = Result(rest: text)
+        var cuts: [Range<String.Index>] = []
+        var index = 0
+        var listGoesOn = false
+        while index < tokens.count {
+            let word = tokens[index].word
+            let starts = startsRemoval(word) || (listGoesOn && connectors.contains(word))
+            listGoesOn = false
+            guard starts, let found = match(after: index) else {
+                index += 1
+                continue
+            }
+            for exercise in found.exercises where !result.removed.contains(where: { $0.id == exercise.id }) {
+                result.removed.append(exercise)
+            }
+            cuts.append(tokens[index].range.lowerBound..<tokens[found.end - 1].range.upperBound)
+            index = found.end
+            listGoesOn = true
+        }
+        for cut in cuts.reversed() {
+            result.rest.removeSubrange(cut)
+        }
+        return result
+    }
+
+    /// The words a run must find in an exercise's name, or nil when the run
+    /// isn't just a name: it holds a number ("curls 3x10"), ends in "and", or
+    /// names only an area or equipment ("no legs", "no barbell" — the other
+    /// parts of a change handle those).
+    static func nameWords(_ run: [String]) -> Set<String>? {
+        var words = Set<String>()
+        for (offset, token) in run.enumerated() {
+            if token.contains(where: \.isNumber) { return nil }
+            let tokenWords = PhotoWorkoutReader.words(token)
+            if tokenWords.isEmpty {
+                guard joiners.contains(token), offset > 0, offset < run.count - 1 else { return nil }
+                continue
+            }
+            words.formUnion(tokenWords)
+        }
+        let onlyAreaOrEquipment = run.allSatisfy { token in
+            joiners.contains(token)
+                || !MuscleAreaWord.groups(for: token).isEmpty
+                || EquipmentWord.table.contains { $0.tokens.contains { KeywordText.word(token, matches: $0) } }
+        }
+        return words.isEmpty || onlyAreaOrEquipment ? nil : words
+    }
+
+    /// Two words count as one when equal, or when one is the other with up to
+    /// two more letters ("kniebeugen" / "kniebeuge").
+    static func same(_ lhs: String, _ rhs: String) -> Bool {
+        if lhs == rhs { return true }
+        guard min(lhs.count, rhs.count) >= 4, abs(lhs.count - rhs.count) <= 2 else { return false }
+        return lhs.hasPrefix(rhs) || rhs.hasPrefix(lhs)
+    }
+}
+
 /// Builds a session tailored to the user's recovery and training history:
-/// picks the type whose main muscles waited longest, scales volume and
-/// intensity to readiness, and only uses exercises the user's gym equipment
-/// supports.
+/// a full-body day for up to three sessions a week, else the type whose main
+/// muscles waited longest; volume and intensity scaled to readiness, and only
+/// exercises the user's gym equipment supports.
 struct PersonalizedWorkoutGenerator {
 
     let availableEquipment: Set<Int>
     let history: [FinishedWorkout]
+    /// Gym sessions a week (`sessionsPerWeek(goalTarget:history:now:)`). At
+    /// up to `fullBodyMaxSessions` the recommendation is a full-body day; nil
+    /// leaves it to the push/pull/legs rotation alone.
+    var sessionsPerWeek: Int? = nil
+
+    /// Up to this many sessions a week, a full-body day beats a push/pull/legs
+    /// rotation: that reaches each area only every 7–10 days, a full-body day
+    /// every session (a 6-week simulation, 2026-11-30).
+    static let fullBodyMaxSessions = 3
 
     /// - Parameter variation: bumped by "Regenerate" so the same day can yield
     ///   a different (equally suitable) exercise selection. `0` = the day's default.
     /// - Parameter split: a type the user chose instead of the recommended
     ///   one. Ignored when the equipment can't build it.
+    /// - Parameter change: what the user asked to change today. Its length,
+    ///   intensity, equipment and exclusions win over recovery and settings,
+    ///   and a named area picks the type of day that trains it first.
     func generate(recovery: RecoveryEstimate, now: Date = Date(), variation: Int = 0,
-                  split chosenSplit: GymSplit? = nil) -> PersonalizedWorkoutPlan? {
+                  split chosenSplit: GymSplit? = nil, change: TodayChange? = nil) -> PersonalizedWorkoutPlan? {
 
-        // 1. Scale the session to readiness.
+        // 1. Scale the session to readiness — or to the intensity asked for.
         let readiness = recovery.readiness
-        let targetCount: Int
-        let setLength: Double
+        var targetCount: Int
+        var setLength: Double
         let maxDifficulty: Int
-        switch recovery.band {
+        let band: RecoveryBand
+        switch change?.request.intensity {
+        case .hard?: band = .ready
+        case .moderate?: band = .moderate
+        case .easy?: band = .rest
+        case nil: band = recovery.band
+        }
+        switch band {
         case .ready:
             targetCount = 6; setLength = 4; maxDifficulty = 3
         case .moderate:
@@ -886,6 +1168,19 @@ struct PersonalizedWorkoutGenerator {
         case .rest:
             targetCount = 3; setLength = 2; maxDifficulty = 1
         }
+        // A stated length sets the number of exercises, at this user's pace
+        // per set; below three exercises, the sets go down instead.
+        let minutesPerSet = Self.minutesPerSet(history: history)
+        let statedMinutes = change?.request.durationMinutes
+        if let statedMinutes {
+            let exercises = Double(statedMinutes) / (setLength * minutesPerSet)
+            targetCount = min(max(Int(exercises.rounded()), 3), 8)
+            if exercises < 3 {
+                setLength = max((Double(statedMinutes) / (3 * minutesPerSet)).rounded(), 2)
+            }
+        }
+        let equipment = change?.request.allowedEquipment(available: availableEquipment) ?? availableEquipment
+        let excluded = change?.request.excluded ?? []
 
         // 2. Build every split the equipment supports, preferring exercises at
         //    or below the readiness-appropriate difficulty, spread across the
@@ -894,27 +1189,49 @@ struct PersonalizedWorkoutGenerator {
         //    movement pattern repeats — and the picker must not offer a split
         //    that then can't be built.
         let lastTrained = Self.lastTrainedByBucket(history: history)
+        let preference = Self.exercisePreference(history: history)
         let candidates = GymSplit.allCases.compactMap { split -> (split: GymSplit, picked: [GymExerciseDefinition], freshness: SplitFreshness)? in
+            // "No legs" rules out leg day, and leg work on any other day.
+            guard !excluded.contains(split.primaryMuscleGroup) else { return nil }
             // Bucket-filtered: a pull day must not be offered tricep pushdowns
             // just because they're filed under "Arms" like bicep curls are.
             let pool = GymExerciseCatalog.exercises(for: split,
-                                                    availableEquipment: availableEquipment)
+                                                    availableEquipment: equipment)
+                .filter { !excluded.contains($0.muscleGroup) }
             let picked = selectExercises(from: pool,
                                          split: split,
                                          count: targetCount,
                                          maxDifficulty: maxDifficulty,
                                          now: now,
-                                         variation: variation)
+                                         variation: variation,
+                                         preference: preference)
             guard picked.count >= 3 else { return nil }
             return (split, picked, Self.freshness(for: split, lastTrained: lastTrained, now: now))
         }
 
-        // 3. Take the split that waited longest, unless the user chose another one.
-        guard let recommended = candidates.max(by: { $0.freshness < $1.freshness }) else { return nil }
-        let (split, picked, freshness) = candidates.first { $0.split == chosenSplit } ?? recommended
+        // 3. Take a full-body day at up to three sessions a week, else the
+        //    split that waited longest — unless the user chose another one or
+        //    asked for an area: then the most rested day that trains it first.
+        let fullBody = candidates.first { $0.split == .fullBody }
+        let rotation = candidates.filter { $0.split != .fullBody }
+        let prefersFullBody = sessionsPerWeek.map { $0 <= Self.fullBodyMaxSessions } ?? false
+        guard let recommended = (prefersFullBody ? fullBody : nil)
+                ?? rotation.max(by: { $0.freshness < $1.freshness })
+                ?? fullBody else { return nil }
+        let wanted = change?.wantedGroups
+        let requested = wanted.flatMap { groups in
+            candidates.filter { groups.contains($0.split.primaryMuscleGroup) }
+                .max(by: { $0.freshness < $1.freshness })
+        }
+        let (split, selected, freshness) = candidates.first { $0.split == chosenSplit } ?? requested ?? recommended
         let isChosen = split != recommended.split
+        // Exercises taken out by name just go; the rest stays as it was.
+        let removed = change?.removedExercises ?? []
+        let kept = selected.filter { !removed.contains($0.id) }
+        let picked = kept.isEmpty ? selected : kept
 
-        let duration = max(picked.count * 6, 18)
+        let duration = statedMinutes
+            ?? Self.roundedMinutes(Double(picked.count) * setLength * minutesPerSet)
         let sessionDifficulty = Int((Double(picked.map(\.difficultyInt).reduce(0, +)) / Double(picked.count)).rounded())
 
         // 4. Predict how hard it will feel for this user today, factoring in the
@@ -925,14 +1242,25 @@ struct PersonalizedWorkoutGenerator {
             exerciseDifficulties: picked.map(\.difficultyInt),
             exerciseCount: picked.count,
             setLength: setLength,
-            durationMinutes: duration,
+            // The duration term was tuned on 6 minutes an exercise; a slower
+            // pace (longer rests) shows a longer session, not a harder one.
+            durationMinutes: max(picked.count * 6, 18),
             recovery: readiness,
             history: history,
             progression: progression,
             calibration: WorkoutDifficultyPredictor.calibrationOffset(history: history))
 
-        let rationale = buildRationale(split: split, recovery: recovery, count: picked.count,
-                                       isChosen: isChosen)
+        let fullBodyForSessions = split == .fullBody && recommended.split == .fullBody && prefersFullBody
+            ? sessionsPerWeek : nil
+        let rationale: String
+        if change != nil {
+            rationale = String(format: NSLocalizedString("Changed as you asked: a %d-exercise %@ session.", comment: "For You rationale after the user typed a change to today's workout, e.g. 'Changed as you asked: a 5-exercise Push session.'"), picked.count, split.displayName)
+        } else if let sessions = fullBodyForSessions, recovery.signals.isEmpty {
+            rationale = String(format: NSLocalizedString("At about %d sessions a week, a full-body day trains every area each time.", comment: "For You rationale: full-body day recommended because the user trains up to three times a week, e.g. 'At about 2 sessions a week, …'"), sessions)
+        } else {
+            rationale = buildRationale(split: split, recovery: recovery, count: picked.count, isChosen: isChosen)
+        }
+        let intensity: NLIntensity = band == .ready ? .hard : (band == .moderate ? .moderate : .easy)
 
         return PersonalizedWorkoutPlan(
             split: split,
@@ -945,7 +1273,66 @@ struct PersonalizedWorkoutGenerator {
             rationale: rationale,
             hoursSinceTrained: freshness.primaryHours < .greatestFiniteMagnitude ? freshness.primaryHours : nil,
             recommendedSplit: recommended.split,
-            availableSplits: candidates.map(\.split))
+            availableSplits: candidates.map(\.split),
+            change: change,
+            changeAreaUnmatched: wanted != nil && requested == nil,
+            intensity: intensity,
+            fullBodyForSessionsPerWeek: fullBodyForSessions)
+    }
+
+    // MARK: Pace and frequency
+
+    /// Minutes a working set takes when there's no history to learn from:
+    /// a set of about a minute and a rest of about 1½.
+    static let defaultMinutesPerSet = 2.5
+
+    /// Minutes one working set takes this user, rest and set-up included:
+    /// the median of length ÷ sets over their last 10 sessions with at least
+    /// 3 logged sets, within 1.5…5. `defaultMinutesPerSet` with fewer than 3
+    /// such sessions. The old flat "6 minutes an exercise" put 4 sets at 1½
+    /// minutes each — rest included.
+    static func minutesPerSet(history: [FinishedWorkout]) -> Double {
+        // Strength sessions only: a circuit's timed exercises log no sets,
+        // which would make its few logged ones look very slow.
+        let paces = history.filter { strengthTypes.contains(UInt($0.workoutType)) }
+            .sorted { $0.endDate > $1.endDate }.lazy
+            .compactMap { finished -> Double? in
+                let sets = max(finished.setReps.values.reduce(0) { $0 + $1.count },
+                               finished.setWeights.values.reduce(0) { $0 + $1.count })
+                let minutes = finished.endDate.timeIntervalSince(finished.startDate) / 60
+                guard sets >= 3, minutes >= 5 else { return nil }
+                return minutes / Double(sets)
+            }
+            .prefix(10)
+        let sorted = Array(paces).sorted()
+        guard sorted.count >= 3 else { return defaultMinutesPerSet }
+        let median = sorted.count.isMultiple(of: 2)
+            ? (sorted[sorted.count / 2 - 1] + sorted[sorted.count / 2]) / 2
+            : sorted[sorted.count / 2]
+        return min(max(median, 1.5), 5)
+    }
+
+    /// The workout types that count as gym sessions.
+    static let strengthTypes: Set<UInt> = [HKWorkoutActivityType.traditionalStrengthTraining.rawValue,
+                                           HKWorkoutActivityType.functionalStrengthTraining.rawValue]
+
+    /// A length as shown: to 5 minutes, at least 10.
+    static func roundedMinutes(_ minutes: Double) -> Int {
+        max(Int((minutes / 5).rounded()) * 5, 10)
+    }
+
+    /// Gym sessions a week: the Gym goal's target when there is one, else the
+    /// average of the app's strength sessions over the last 4 weeks (or as
+    /// many weeks as there is history, at least 2). Without that much history,
+    /// 2 — a newcomer's likely pace, and the safe side: a full-body day.
+    static func sessionsPerWeek(goalTarget: Int?, history: [FinishedWorkout], now: Date = .now) -> Int {
+        if let goalTarget, goalTarget > 0 { return goalTarget }
+        let gym = history.filter { strengthTypes.contains(UInt($0.workoutType)) && $0.endDate <= now }
+        guard let first = gym.map(\.startDate).min() else { return 2 }
+        let days = min(now.timeIntervalSince(first) / 86_400, 28)
+        guard days >= 14 else { return 2 }
+        let recent = gym.filter { now.timeIntervalSince($0.endDate) <= days * 86_400 }.count
+        return max(Int((Double(recent) / (days / 7)).rounded()), 1)
     }
 
     // MARK: Selection
@@ -959,13 +1346,66 @@ struct PersonalizedWorkoutGenerator {
                                  count: Int,
                                  maxDifficulty: Int,
                                  now: Date,
-                                 variation: Int) -> [GymExerciseDefinition] {
+                                 variation: Int,
+                                 preference: [String: Double]) -> [GymExerciseDefinition] {
         let daySeed = Int(now.timeIntervalSince1970 / 86_400)
+        // The day's plan takes the user's best-liked lift for each slot;
+        // Regenerate rotates among the top few, so it still varies.
         return GymExerciseCatalog.select(from: pool,
                                          targetGroups: split.targetedMuscleGroups,
                                          count: count,
                                          maxDifficulty: maxDifficulty,
-                                         rotationSeed: daySeed &+ variation)
+                                         rotationSeed: daySeed &+ variation,
+                                         preference: preference,
+                                         minimumChoices: variation == 0 ? 1 : 3,
+                                         anchors: split.anchorBuckets)
+    }
+
+    // MARK: Exercise preference
+
+    /// How many recent workouts the preference looks at.
+    static let preferenceWindow = 20
+
+    /// A score per catalog exercise from the recent history: how often the
+    /// user did it (capped at 3, so a favourite doesn't crowd out everything
+    /// else; main lifts only), and −1 for one they keep leaving out — skipped
+    /// at least twice, and at least as often as done. Unknown exercises score 0.
+    ///
+    /// Repeating the lifts someone does is the point: progression (the next
+    /// session's weight) only works on an exercise that comes back.
+    static func exercisePreference(history: [FinishedWorkout]) -> [String: Double] {
+        var done: [String: Int] = [:]
+        var skipped: [String: Int] = [:]
+        for finished in history.sorted(by: { $0.endDate > $1.endDate }).prefix(preferenceWindow) {
+            let planned = finished.exercisesSequenceID.isEmpty
+                ? (finished.exercises ?? []).map(\.id) : finished.exercisesSequenceID
+            let logged = Set(finished.setReps.filter { !$0.value.isEmpty }.keys)
+                .union(finished.setWeights.filter { !$0.value.isEmpty }.keys)
+            // Exercises after the last one logged weren't reached — the
+            // workout ended early — which says nothing about liking them.
+            let lastLogged = planned.lastIndex(where: logged.contains)
+            var seen = Set<String>()
+            for (index, id) in planned.enumerated() where seen.insert(id).inserted {
+                // Nothing logged (a watch-only session): no sign of a skip.
+                // Timed exercises aren't logged by reps, so they count as done.
+                if logged.isEmpty || logged.contains(id) || GymExerciseCatalog.byID[id]?.repCount == 0 {
+                    done[id, default: 0] += 1
+                } else if let lastLogged, index < lastLogged {
+                    skipped[id, default: 0] += 1
+                }
+            }
+        }
+        var scores: [String: Double] = [:]
+        for id in Set(done.keys).union(skipped.keys) {
+            let d = done[id] ?? 0, s = skipped[id] ?? 0
+            let score = s >= 2 && s >= d ? -1 : Double(min(d, 3))
+            // Favourites are for the main lifts, whose weights progress from
+            // session to session; the smaller exercises keep rotating — or a
+            // favourite would freeze them — and only a skipped one is passed over.
+            let isAccessory = GymExerciseCatalog.byID[id].map { $0.role > .secondary } ?? false
+            scores[id] = isAccessory ? min(score, 0) : score
+        }
+        return scores
     }
 
     // MARK: Split freshness
@@ -1013,7 +1453,11 @@ struct PersonalizedWorkoutGenerator {
             weighted += min(hours(bucket), fullRecoveryHours) * weight
             totalWeight += weight
         }
-        let primary = split.trainingBuckets.first.map(hours) ?? 0
+        // A full-body day's muscles were last trained when any of its main
+        // areas was.
+        let primary = split.anchorBuckets.isEmpty
+            ? split.trainingBuckets.first.map(hours) ?? 0
+            : split.anchorBuckets.map(hours).min() ?? 0
         return SplitFreshness(score: totalWeight > 0 ? weighted / totalWeight : 0,
                               primaryHours: primary)
     }
@@ -1160,7 +1604,7 @@ enum DebugHealthData {
     /// two weeks of history so the personal-baseline paths are exercised.
     static func mockInputs(history: [FinishedWorkout], now: Date) -> RecoveryInputs {
         RecoveryInputs(
-            hrvSDNN: 68,
+            hrv: 68,
             hrvHistory: [55, 52, 58, 54, 57, 53, 56, 51, 59, 55, 54, 57, 52, 56],
             restingHR: 52,
             restingHRHistory: [57, 58, 56, 59, 58, 57, 60, 58, 57, 59, 58, 56, 57, 58],

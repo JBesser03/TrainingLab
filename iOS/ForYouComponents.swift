@@ -152,8 +152,19 @@ struct GeneratedWorkoutCard: View {
     let didSave: Bool
     /// Shows the type picker when set; called with the type the user tapped.
     var onSelectSplit: ((GymSplit) -> Void)? = nil
+    /// Shows the "change today's workout" field when set; called with the text.
+    var onChange: ((String) -> Void)? = nil
+    var onClearChange: (() -> Void)? = nil
+    /// Opens "Describe a workout" with a change the types can't follow.
+    var onDescribe: ((String) -> Void)? = nil
+    /// The field gained focus: a moment to load the model.
+    var onChangeFocus: (() -> Void)? = nil
+    var isApplyingChange = false
+    var changeNotice: String? = nil
     let onStart: () -> Void
     let onSave: () -> Void
+
+    @State private var infoExercise: ExerciseInfo?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.l) {
@@ -187,12 +198,17 @@ struct GeneratedWorkoutCard: View {
                     HStack {
                         Text(NSLocalizedString(ex.name, comment: "Gym exercise name"))
                             .font(.subheadline)
+                            .accessibilityIdentifier("forYou.exercise")
                         Spacer()
                         Text(ex.repCount > 0
                              ? String(format: NSLocalizedString("%d reps", comment: "reps"), ex.repCount)
                              : NSLocalizedString("timed", comment: "timed exercise"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
+                        ExerciseInfoButton { infoExercise = ExerciseInfo(ex) }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityIdentifier("forYou.exerciseInfo")
                     }
                     .padding(.vertical, Spacing.s)
                     if index < plan.exercises.count - 1 {
@@ -202,6 +218,13 @@ struct GeneratedWorkoutCard: View {
             }
             .padding(.horizontal, 14)
             .cardBackground(.inset)
+
+            if let onChange {
+                TodayChangeRow(change: plan.change, areaUnmatched: plan.changeAreaUnmatched,
+                               isApplying: isApplyingChange, notice: changeNotice,
+                               onApply: onChange, onClear: onClearChange,
+                               onDescribe: onDescribe, onFocus: onChangeFocus)
+            }
 
             Button(action: onSave) {
                 Label(didSave
@@ -217,6 +240,7 @@ struct GeneratedWorkoutCard: View {
             .disabled(didSave)
         }
         .card(padding: 18)
+        .sheet(item: $infoExercise) { ExerciseInfoSheet(info: $0) }
     }
 
     /// How long, how many exercises and how hard, at a glance — shortened as
@@ -276,40 +300,47 @@ struct GeneratedWorkoutCard: View {
     }
 
     private func splitChips(onSelect: @escaping (GymSplit) -> Void) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(plan.availableSplits) { split in
-                    let isSelected = split == plan.split
-                    let isRecommended = split == plan.recommendedSplit
-                    Button {
-                        onSelect(split)
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: split.symbolName)
-                            Text(split.shortName)
-                            if isRecommended {
-                                Image(systemName: "sparkles")
-                                    .font(.caption2)
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(plan.availableSplits) { split in
+                        let isSelected = split == plan.split
+                        let isRecommended = split == plan.recommendedSplit
+                        Button {
+                            onSelect(split)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: split.symbolName)
+                                Text(split.shortName)
+                                if isRecommended {
+                                    Image(systemName: "sparkles")
+                                        .font(.caption2)
+                                }
                             }
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
+                            .controlBackground(isSelected ? .accent : .inset)
                         }
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
-                        .controlBackground(isSelected ? .accent : .inset)
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(isRecommended
+                                            ? Text(String(format: NSLocalizedString("%@, recommended", comment: "Accessibility: workout type chip for the recommended type"), split.displayName))
+                                            : Text(split.displayName))
+                        .accessibilityAddTraits(isSelected ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(isRecommended
-                                        ? Text(String(format: NSLocalizedString("%@, recommended", comment: "Accessibility: workout type chip for the recommended type"), split.displayName))
-                                        : Text(split.displayName))
-                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
+            // Scroll across the card's full width so chips clip at its edge
+            // instead of at the padding or spilling past the card.
+            .contentMargins(.horizontal, 18, for: .scrollContent)
+            .padding(.horizontal, -18)
+            // The selected type in view, wherever it sits in the row.
+            .onAppear { proxy.scrollTo(plan.split.id) }
+            .onChange(of: plan.split) { _, split in
+                withAnimation { proxy.scrollTo(split.id) }
+            }
         }
-        // Scroll across the card's full width so chips clip at its edge
-        // instead of at the padding or spilling past the card.
-        .contentMargins(.horizontal, 18, for: .scrollContent)
-        .padding(.horizontal, -18)
     }
 
     private func difficultyPips(_ rating: Double) -> some View {
@@ -320,6 +351,103 @@ struct GeneratedWorkoutCard: View {
                     .frame(width: 4, height: 12)
             }
         }
+    }
+}
+
+// MARK: - Change today's workout
+
+/// A line of text that changes today's suggestion ("30 min, no legs",
+/// "dumbbells only"), and the change in effect, which can be undone.
+struct TodayChangeRow: View {
+    let change: TodayChange?
+    let areaUnmatched: Bool
+    let isApplying: Bool
+    var notice: String?
+    let onApply: (String) -> Void
+    var onClear: (() -> Void)?
+    var onDescribe: ((String) -> Void)?
+    var onFocus: (() -> Void)?
+
+    @State private var text = ""
+    @FocusState private var isFocused: Bool
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            if let change {
+                HStack(spacing: Spacing.s) {
+                    Label("“\(change.text)”", systemImage: "slider.horizontal.3")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .lineLimit(2)
+                    Spacer()
+                    if let onClear {
+                        Button(action: onClear) {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text(NSLocalizedString("Undo change", comment: "For You: removes the change the user typed for today's workout")))
+                        .accessibilityIdentifier("forYou.clearChange")
+                    }
+                }
+                if areaUnmatched {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(NSLocalizedString("Today's workout is a push, pull or leg day. For other areas, describe a workout.", comment: "For You: the typed change names an area (core, arms, cardio) none of the day types trains first"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if let onDescribe {
+                            Button(NSLocalizedString("Describe a workout", comment: "")) { onDescribe(change.text) }
+                                .font(.footnote.weight(.semibold))
+                                .accessibilityIdentifier("forYou.describeChange")
+                        }
+                    }
+                }
+            }
+            HStack(spacing: Spacing.s) {
+                TextField(NSLocalizedString("Change it, e.g. “30 min, no legs”", comment: "For You: placeholder of the field that changes today's workout"),
+                          text: $text)
+                    .font(.subheadline)
+                    .focused($isFocused)
+                    .submitLabel(.done)
+                    .onSubmit(apply)
+                    .accessibilityIdentifier("forYou.changeField")
+                if isApplying {
+                    ProgressView()
+                } else {
+                    Button(action: apply) {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(trimmed.isEmpty ? Color.secondary : Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(trimmed.isEmpty)
+                    .accessibilityLabel(Text(NSLocalizedString("Change workout", comment: "For You: applies the typed change to today's workout")))
+                    .accessibilityIdentifier("forYou.applyChange")
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .cardBackground(.inset)
+            .onChange(of: isFocused) { _, focused in
+                if focused { onFocus?() }
+            }
+            if let notice {
+                Text(notice)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("forYou.changeNotice")
+            }
+        }
+    }
+
+    private func apply() {
+        let change = trimmed
+        guard !change.isEmpty, !isApplying else { return }
+        isFocused = false
+        text = ""
+        onApply(change)
     }
 }
 

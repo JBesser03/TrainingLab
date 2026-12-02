@@ -21,21 +21,18 @@ struct FinishedWorkoutView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.modelContext) private var modelContext
 
-    var appleWatchUsage = SettingsManager.shared.appleWatchUsage
-    var healthKitUsage = SettingsManager.shared.accessHealthKitSucceeded
+    @ObservedObject private var settings = SettingsManager.shared
 
     @State private var title = ""
     @State private var showEditSheet = false
     @State private var showDeleteConfirm = false
     @State private var didCelebratePR = false
+    @State private var healthDetails = SummaryHealthDetails()
     @Query private var plans: [Plan]
     @State private var planCreditUndone = false
     /// The session changed its workout; offered to keep for next time.
     @State private var routineOffer: RoutineUpdateOffer.Pending?
     @State private var routineSavedName: String?
-
-    var dateFormatter = DateFormatter()
-    var numberFormatter = NumberFormatter()
 
     var workout: FinishedWorkout {
         // `recentWorkouts` is already sorted by endDate descending in the DB,
@@ -69,7 +66,7 @@ struct FinishedWorkoutView: View {
 
     private var volumeText: String? {
         guard sessionVolumeKg > 0 else { return nil }
-        return SettingsManager.shared.weightUnit.format(kilograms: sessionVolumeKg)
+        return settings.weightUnit.format(kilograms: sessionVolumeKg)
     }
 
     /// Exercise ids that set a new max-weight personal record this session,
@@ -77,6 +74,12 @@ struct FinishedWorkoutView: View {
     private var prExerciseIDs: Set<String> {
         guard let current = WorkoutStats.snapshots(from: [workout]).first else { return [] }
         return WorkoutStats.personalRecordExerciseIDs(current: current, history: WorkoutStats.snapshots(from: recentWorkouts))
+    }
+
+    /// What `WorkoutRecapCard` may write about.
+    private var recapFacts: String {
+        WorkoutRecap.facts(for: workout, exercises: orderedExercises, history: recentWorkouts,
+                           prExerciseIDs: prExerciseIDs, unit: settings.weightUnit)
     }
 
     /// The result at a glance: what was done, a few large numbers, and a
@@ -462,11 +465,39 @@ struct FinishedWorkoutView: View {
         self.specificWorkout = specificWorkout
     }
     
+    /// What Apple Health adds to the summary: a swim's numbers and the time
+    /// in each heart-rate zone. A swim shows its stored distance at once.
+    private func loadHealthDetails() async {
+        let current = workout
+        healthDetails = SummaryHealthDetails(workoutID: current.id)
+        guard current !== FinishedWorkout.notFoundFinishedWorkout else { return }
+        if current.workoutType == Int(HKWorkoutActivityType.swimming.rawValue) {
+            if let stored = SwimSummaryCard.storedDetails(of: current) {
+                healthDetails.swim = stored
+                healthDetails.swimLoaded = true
+            }
+            let found = await SwimSummaryCard.healthDetails(of: current, context: modelContext)
+            // The summary moved on to another workout meanwhile.
+            guard !Task.isCancelled else { return }
+            if let found, found.distanceMeters > 0 || healthDetails.swim == nil {
+                healthDetails.swim = found
+            }
+            healthDetails.swimLoaded = true
+        }
+        let zones = await HeartRateZoneReader.times(start: current.startDate, end: current.endDate)
+        guard !Task.isCancelled else { return }
+        healthDetails.zones = zones
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView(.vertical) {
                 VStack(spacing: Spacing.l) {
                     resultCard
+
+                    if workout !== FinishedWorkout.notFoundFinishedWorkout, AppleIntelligence.isAvailableForUserLanguage {
+                        WorkoutRecapCard(workoutID: workout.id, facts: recapFacts)
+                    }
 
                     planCreditBanner
 
@@ -474,11 +505,22 @@ struct FinishedWorkoutView: View {
 
                     effortCard
 
-                    if appleWatchUsage {
+                    if settings.appleWatchUsage {
                         activityRingsCard
                     }
 
-                    if workout.additionalData.hasContent {
+                    if healthDetails.workoutID == workout.id, healthDetails.swimLoaded {
+                        SwimSummaryCard(details: healthDetails.swim)
+                    }
+
+                    if healthDetails.workoutID == workout.id,
+                       let zones = healthDetails.zones, zones.totalSeconds > 0 {
+                        HeartRateZonesCard(times: zones)
+                    }
+
+                    // A swim's distance is on its swim card.
+                    if workout.additionalData.hasContent,
+                       workout.workoutType != Int(HKWorkoutActivityType.swimming.rawValue) {
                         HStack {
                             Image(systemName: "ruler")
                                 .foregroundStyle(.secondary)
@@ -527,6 +569,7 @@ struct FinishedWorkoutView: View {
                     }
                 }
             }
+            .task(id: workout.id) { await loadHealthDetails() }
             .task {
                 if let lastWorkout = recentWorkouts.first {
                     title = lastWorkout.name
@@ -696,7 +739,8 @@ struct ExerciseSummaryList: View {
     /// Exercise ids that set a new personal record this session.
     var prExerciseIDs: Set<String> = []
 
-    private var weightUnit: WeightUnit { SettingsManager.shared.weightUnit }
+    @ObservedObject private var settings = SettingsManager.shared
+    private var weightUnit: WeightUnit { settings.weightUnit }
 
     /// Combined per-set "weight × reps" text for an exercise, with warm-up and
     /// drop sets marked, or nil if nothing was logged for it.
@@ -877,4 +921,12 @@ extension HKWorkoutSessionLocationType {
             return NSLocalizedString("Unknown", comment: "HKWorkoutSessionLocationType: unknown")
         }
     }
+}
+
+/// What Apple Health adds to one workout's summary (`loadHealthDetails`).
+private struct SummaryHealthDetails {
+    var workoutID: String?
+    var swim: SwimDetails?
+    var swimLoaded = false
+    var zones: HeartRateZoneTimes?
 }

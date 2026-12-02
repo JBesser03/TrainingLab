@@ -12,13 +12,10 @@ import Combine
 
 struct AddWorkoutDummy {
     var workoutName = ""
-    var id = UUID().uuidString
-    var workoutDifficulty = "medium"
     var workoutDifficultyInt = 2
     var workoutDuration = 10
     var infoText = ""
     var isUserGenerated = true
-    var isNew = true
     var muscleGroup: Int = WorkoutCategory.fullbody.rawValue
     var setLength = 3.0
     var exercises: [Exercise]? = nil
@@ -150,8 +147,7 @@ struct AddWorkoutsView: View {
         addWorkoutDummy.exercisePlans = plans
         addWorkoutDummy.setLength = Double(ExercisePlan.commonSetCount(Array(plans.values)))
         addWorkoutDummy.workoutDuration = duration
-        WorkoutItemManager.shared.configure(with: modelContext)
-        WorkoutItemManager.shared.addWorkout(fromDummy: addWorkoutDummy)
+        WorkoutItemManager.addWorkout(fromDummy: addWorkoutDummy, in: modelContext)
         showAddWorkoutView = false
     }
 }
@@ -241,8 +237,7 @@ struct ChangeWorkoutView: View {
             .confirmationDialog("Delete Workout", isPresented: $showDeleteConfirmation, actions: {
                 Button("Delete Workout") {
                     didDelete = true
-                    WorkoutItemManager.shared.configure(with: modelContext)
-                    WorkoutItemManager.shared.delete(workout: workout)
+                    WorkoutItemManager.delete(workout: workout, in: modelContext)
                     appLog("Workout has been deleted")
 
                     dismiss()

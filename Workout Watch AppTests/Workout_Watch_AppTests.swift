@@ -6,8 +6,7 @@
 //  testing convention. Covers the WatchConnectivity message-classification
 //  logic, all three sync payload types (WorkoutState / HealthMetrics /
 //  TimerState), the lightweight watch-side value types, and the public
-//  state of `WatchWorkoutManager` and `WorkoutSyncManager` before any
-//  HealthKit interaction.
+//  state of `WatchWorkoutManager` before any HealthKit interaction.
 //
 
 import Testing
@@ -25,7 +24,7 @@ struct WatchMessageDeliveryTests {
     @Test func discreteEventsRequireGuaranteedDelivery() {
         let discrete: [WatchMessage] = [
             .workoutStart, .workoutPause, .workoutResume, .workoutEnd,
-            .exerciseStart, .exerciseComplete,
+            .exerciseStart,
             // Without it, the iPhone's pause wouldn't reach a session it took over.
             .workoutJoin
         ]
@@ -43,9 +42,7 @@ struct WatchMessageDeliveryTests {
     /// `.workoutState` push was queued every tick).
     @Test func continuousEventsDoNotRequireGuaranteedDelivery() {
         let continuous: [WatchMessage] = [
-            .workoutState, .timerSync, .healthKitUpdate,
-            .heartRateUpdate, .caloriesUpdate, .requestSync,
-            .authorizationStatus,
+            .workoutState, .timerSync, .healthKitUpdate, .requestSync,
             // Only meaningful while both devices are live; a queued copy
             // arriving later would replay a stale skip.
             .exerciseControl,
@@ -70,7 +67,7 @@ struct WatchMessageDeliveryTests {
         // to think about whether it needs guaranteed delivery and to add
         // it to the corresponding delivery-classification test above.
         let allRaw = WatchMessage.allCases.map(\.rawValue)
-        #expect(allRaw.count == 16, "Wire-message count drifted — update tests")
+        #expect(allRaw.count == 12, "Wire-message count drifted — update tests")
         // Sanity: all raw values are non-empty (would break message dispatch).
         for raw in allRaw {
             #expect(!raw.isEmpty)
@@ -281,18 +278,5 @@ struct WatchWorkoutManagerTests {
         #expect(manager.lastError == nil)
         #expect(manager.currentMetrics.heartRate == nil)
         #expect(manager.currentMetrics.activeEnergyBurned == nil)
-    }
-}
-
-// MARK: - WorkoutSyncManager singleton
-
-@Suite("WorkoutSyncManager singleton")
-@MainActor
-struct WorkoutSyncManagerTests {
-
-    @Test func sharedReturnsSameInstance() {
-        let a = WorkoutSyncManager.shared
-        let b = WorkoutSyncManager.shared
-        #expect(a === b)
     }
 }

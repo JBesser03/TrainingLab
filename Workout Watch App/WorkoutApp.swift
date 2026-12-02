@@ -18,12 +18,11 @@ struct Workout_Watch_App: App {
     /// Plain references, not `@StateObject`: on watchOS 10 (Series 4,
     /// arm64_32) a `@StateObject` built with Xcode 27 crashes the first
     /// SwiftUI graph update (SIGABRT in `swift_generic_initWithCopy`), so
-    /// the app never launched there. Each manager still exists once (two
-    /// shared singletons, one static instance) and the body only hands them
+    /// the app never launched there. Each manager still exists once (one
+    /// shared singleton, one static instance) and the body only hands them
     /// to the views, reading none of their state, so nothing is lost.
     private let watchWorkoutManager = WatchWorkoutManager.shared
     private static let healthKitManager = HealthKitManager()
-    private let syncManager = WorkoutSyncManager.shared
 
     /// Built exactly once. Previously the body called `createCloudModelContainer()`
     /// on every re-render, which created multiple `ModelContainer` instances
@@ -35,18 +34,11 @@ struct Workout_Watch_App: App {
     /// ModelContext.reset".
     static let sharedContainer: ModelContainer = Self.makeCloudModelContainer()
 
-    init() {
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
-        _ = WorkoutSyncManager.shared
-    }
-    
     @SceneBuilder var body: some Scene {
         WindowGroup {
             ContentView()
                 .environmentObject(watchWorkoutManager)
                 .environmentObject(Self.healthKitManager)
-                .environmentObject(syncManager)
                 .modelContainer(Self.sharedContainer)
                 .task {
                     await requestHealthKitAuthorization()
@@ -128,8 +120,6 @@ struct Workout_Watch_App: App {
 class WatchAppDelegate: NSObject, WKApplicationDelegate {
 
     func applicationDidFinishLaunching() {
-        _ = WorkoutSyncManager.shared
-
         // Kick off HealthKit authorization as early as possible. The scene's
         // `.task` doesn't fire until the SwiftUI view appears, which is too
         // late when iOS launched us via `startWatchApp(toHandle:)` — the
@@ -164,8 +154,18 @@ class WatchAppDelegate: NSObject, WKApplicationDelegate {
 
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { @MainActor in
+            // The iPhone's swim sheet hands a swim over with its pool set and
+            // no workout screen of its own: the watch runs it like one it
+            // started, and reports it so the iPhone saves it to the history.
+            let isSwimHandOff = workoutConfiguration.activityType == .swimming
+                && workoutConfiguration.swimmingLocationType != .unknown
             let mirroredName = WatchConnectivityManager.shared.currentWorkoutState.workoutName
             do {
+                if isSwimHandOff {
+                    if let pool = SwimPool(configuration: workoutConfiguration) { SwimPool.lastUsed = pool }
+                    try await WatchWorkoutManager.shared.startHandedOverSwim(configuration: workoutConfiguration)
+                    return
+                }
                 try await WatchWorkoutManager.shared.startWorkout(
                     configuration: workoutConfiguration,
                     workoutName: mirroredName.isEmpty ? "Workout" : mirroredName,
@@ -209,10 +209,9 @@ class WatchAppDelegate: NSObject, WKApplicationDelegate {
     }
     
     private func handleBackgroundRefresh(_ task: WKApplicationRefreshBackgroundTask) {
-        Task {
-            await WorkoutSyncManager.shared.syncInBackground()
-            task.setTaskCompletedWithSnapshot(false)
-        }
+        // Nothing to do: CloudKit replicates SwiftData and
+        // `WatchConnectivityManager` syncs the workout state.
+        task.setTaskCompletedWithSnapshot(false)
     }
     
     private func handleSnapshotRefresh(_ task: WKSnapshotRefreshBackgroundTask) {

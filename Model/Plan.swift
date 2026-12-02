@@ -222,3 +222,125 @@ extension Plan {
         }
     }
 }
+
+// MARK: - Reminders
+
+/// How a plan reminds the user to train. Stored in `Plan.intervalType` as the
+/// raw value, so these strings must not change.
+enum PlanReminderType: String {
+    case none = ""
+    /// Every week on the days keyed in `Plan.interval`, at their times.
+    case fixedDates = "fixedDates"
+    /// Once, at `Plan.interval["nextDate"]`, which is set again after each
+    /// workout of the plan.
+    case afterFinishedWorkout = "setAfterFinishedWorkout"
+}
+
+
+/// The weekdays of a plan's fixed-day reminders (`PlanReminderType.fixedDates`).
+///
+/// `Plan.interval` keys each day by its English name ("Monday") in any app
+/// language, and only the UI translates it. Older builds stored the name in
+/// the language the app ran in ("Montag"), which a device in another language,
+/// or the same one after a language change, no longer matched. Readers go
+/// through `normalized(_:)` / `number(for:)`, which take both.
+enum PlanWeekday {
+    /// The storage keys, Sunday first: index + 1 is the `Calendar` weekday.
+    static let keys = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+    /// The keys in the order of the user's week (`Calendar.firstWeekday`).
+    static var keysInWeekOrder: [String] {
+        let first = Calendar.current.firstWeekday - 1
+        guard keys.indices.contains(first) else { return keys }
+        return Array(keys[first...] + keys[..<first])
+    }
+
+    /// `Calendar` weekday number (1 = Sunday) for a stored day: its key, or
+    /// the translated name an older build stored.
+    static func number(for name: String) -> Int? {
+        var candidates = [Calendar.current.weekdaySymbols, keys]
+        for identifier in ["en", "de"] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.locale = Locale(identifier: identifier)
+            candidates.append(calendar.weekdaySymbols)
+        }
+        candidates.append(keys.map { NSLocalizedString($0, comment: "") })
+        for symbols in candidates {
+            if let index = symbols.firstIndex(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
+                return index + 1
+            }
+        }
+        return nil
+    }
+
+    /// The storage key for a stored day, or nil for a key that isn't a
+    /// weekday ("nextDate").
+    static func key(for name: String) -> String? {
+        number(for: name).map { keys[$0 - 1] }
+    }
+
+    /// `interval` with every day under its storage key; other keys
+    /// ("nextDate") stay. A day stored under both names keeps the time under
+    /// its key.
+    static func normalized(_ interval: [String: Date]) -> [String: Date] {
+        var result: [String: Date] = [:]
+        for (name, date) in interval {
+            let key = key(for: name) ?? name
+            if result[key] == nil || name == key {
+                result[key] = date
+            }
+        }
+        return result
+    }
+
+    /// The day's name in the app's language.
+    static func displayName(for key: String) -> String {
+        switch key {
+        case "Sunday": return NSLocalizedString("Sunday", comment: "Sunday, weekday")
+        case "Monday": return NSLocalizedString("Monday", comment: "Monday, weekday")
+        case "Tuesday": return NSLocalizedString("Tuesday", comment: "Tuesday, weekday")
+        case "Wednesday": return NSLocalizedString("Wednesday", comment: "Wednesday, weekday")
+        case "Thursday": return NSLocalizedString("Thursday", comment: "Thursday, weekday")
+        case "Friday": return NSLocalizedString("Friday", comment: "Friday, weekday")
+        case "Saturday": return NSLocalizedString("Saturday", comment: "Saturday, weekday")
+        default: return key
+        }
+    }
+}
+
+extension Plan {
+    var reminderType: PlanReminderType { PlanReminderType(rawValue: intervalType) ?? .none }
+
+    /// The reminder line for a plan's `interval`: its days as ranges in week
+    /// order ("Monday-Wednesday, Friday"), or when the next reminder is due.
+    /// Empty without reminders.
+    static func reminderDescription(interval: [String: Date], type: PlanReminderType) -> String {
+        switch type {
+        case .fixedDates:
+            let days = PlanWeekday.normalized(interval)
+            var ranges: [String] = []
+            var run: [String] = []
+            func closeRun() {
+                if let first = run.first, let last = run.last {
+                    ranges.append(run.count > 1 ? "\(first)-\(last)" : first)
+                }
+                run.removeAll()
+            }
+            for key in PlanWeekday.keysInWeekOrder {
+                if days[key] != nil {
+                    run.append(PlanWeekday.displayName(for: key))
+                } else {
+                    closeRun()
+                }
+            }
+            closeRun()
+            return ranges.joined(separator: ", ")
+        case .afterFinishedWorkout:
+            guard let date = interval["nextDate"] else { return "" }
+            return NSLocalizedString("Next reminder: ", comment: "next reminder")
+                + date.formatted(date: .long, time: .shortened)
+        case .none:
+            return ""
+        }
+    }
+}

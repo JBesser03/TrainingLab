@@ -22,15 +22,6 @@ struct AddPlans: View {
     
     @Environment(\.dismiss) var dismiss
     
-    var weekdays = [NSLocalizedString("Sunday", comment: "Sunday, weekday"),
-                    NSLocalizedString("Monday", comment: "Monday, weekday"),
-                    NSLocalizedString("Tuesday", comment: "Tuesday, weekday"),
-                    NSLocalizedString("Wednesday", comment: "Wednesday, weekday"),
-                    NSLocalizedString("Thursday", comment: "Thursday, weekday"),
-                    NSLocalizedString("Friday", comment: "Friday, weekday"),
-                    NSLocalizedString("Saturday", comment: "Saturday, weekday")
-    ]
-    
     var goals: [String] = [
         NSLocalizedString("Muscle Building", comment: "Goal"),
         NSLocalizedString("Strength Training", comment: "Goal"),
@@ -92,7 +83,7 @@ struct AddPlans: View {
                             if addPlanModel.interval.isEmpty {
                                 Text("Choose your interval")
                             } else {
-                                Text(formatInterval(addPlanModel.interval, intervalType: addPlanModel.intervalType))
+                                Text(Plan.reminderDescription(interval: addPlanModel.interval, type: addPlanModel.intervalType))
                             }
                         }
                     } header: {
@@ -176,67 +167,6 @@ struct AddPlans: View {
         }
     }
     
-    func orderedDaysStartingFromFirstWeekday(_ days: [String]) -> [String] {
-        let firstDayIndex = Calendar.current.firstWeekday - 1
-        
-        // Split the days array into two parts: before and after the first day of the week
-        let beforeFirstDay = Array(days.suffix(from: firstDayIndex))
-        let afterFirstDay = Array(days.prefix(upTo: firstDayIndex))
-        
-        // Combine the two parts to create the shuffled array
-        let orderedDays = beforeFirstDay + afterFirstDay
-        
-        return orderedDays
-    }
-    
-    func formatInterval(_ interval: [String: Date], intervalType: String) -> String {
-        
-        switch intervalType {
-        case "fixedDates":
-            
-            var consecutiveDays: [String] = []
-            var selectedRanges: [String] = []
-
-            let sortedWeekdays = orderedDaysStartingFromFirstWeekday(weekdays)
-
-            for day in sortedWeekdays {
-                if interval.keys.contains(day) {
-                    consecutiveDays.append(day)
-                } else {
-                    if consecutiveDays.count > 1 {
-                        let range = "\(consecutiveDays.first!)-\(consecutiveDays.last!)"
-                        selectedRanges.append(range)
-                    } else if let singleDay = consecutiveDays.first {
-                        selectedRanges.append(singleDay)
-                    }
-                    consecutiveDays.removeAll()
-                }
-            }
-
-            if consecutiveDays.count > 1 {
-                let range = "\(consecutiveDays.first!)-\(consecutiveDays.last!)"
-                selectedRanges.append(range)
-            } else if let singleDay = consecutiveDays.first {
-                selectedRanges.append(singleDay)
-            }
-
-            return selectedRanges.joined(separator: ", ")
-
-        case "setAfterFinishedWorkout":
-            guard let date = interval["nextDate"] else { return "" }
-            
-            let dateFormatter = DateFormatter()
-            dateFormatter.dateFormat = "HH:mm"
-            
-            let string = date.formatted(date: .long, time: .shortened)
-            
-            return NSLocalizedString("Next reminder: ", comment: "next reminder") + string
-            
-        default:
-            return ""
-        }
-    }
-    
     func savePlan() async {
         if addPlanModel.name != "" { // Name not empty
             for plan in plans {
@@ -246,7 +176,7 @@ struct AddPlans: View {
                 }
             }
             
-            let newPlan = Plan(goal: addPlanModel.goal, infoText: addPlanModel.infoText, muscleGroup: addPlanModel.muscleGroup, name: addPlanModel.name, difficultyInt: addPlanModel.difficultyInt, interval: addPlanModel.interval, intervalType: addPlanModel.intervalType, isUserGenerated: true, finishedWorkoutsSequence: [])
+            let newPlan = Plan(goal: addPlanModel.goal, infoText: addPlanModel.infoText, muscleGroup: addPlanModel.muscleGroup, name: addPlanModel.name, difficultyInt: addPlanModel.difficultyInt, interval: addPlanModel.interval, intervalType: addPlanModel.intervalType.rawValue, isUserGenerated: true, finishedWorkoutsSequence: [])
             
             newPlan.workoutsSequenceIDs = addPlanModel.workoutsSequenceIDs
             // Each workout once in the relationship; the sequence keeps repeats.
@@ -450,31 +380,28 @@ struct WorkoutSelectionTileEditPlan: View {
 
 struct ChooseIntervalView: View {
     
-    var days = [NSLocalizedString("Sunday", comment: "Sunday, weekday"), NSLocalizedString("Monday", comment: "Monday, weekday"), NSLocalizedString("Tuesday", comment: "Tuesday, weekday"), NSLocalizedString("Wednesday", comment: "Wednesday, weekday"), NSLocalizedString("Thursday", comment: "Thursday, weekday"), NSLocalizedString("Friday", comment: "Friday, weekday"), NSLocalizedString("Saturday", comment: "Saturday, weekday")]
     
     @Binding var selectedInterval: [String: Date]
-    @Binding var selectedIntervalType: String
+    @Binding var selectedIntervalType: PlanReminderType
     
     @State private var selectedRollingInterval = "Select Interval"
     @State private var selectedDate: Date = Date()
     
     let plan: Plan?
     
-    var notificationsEnabled = SettingsManager.shared.notifications
-    
     var body: some View {
         StyledForm(onPlanPage: true) {
             Section("Fixed days") {
                 Button {
                     withAnimation {
-                        selectedIntervalType = "fixedDates"
+                        selectedIntervalType = .fixedDates
                         selectedRollingInterval = "Select Interval"
                         selectedInterval.removeValue(forKey: "nextDate")
                     }
                 } label: {
                     VStack {
                         HStack {
-                            Image(systemName: selectedIntervalType == "fixedDates" ? "checkmark.circle" : "circle")
+                            Image(systemName: selectedIntervalType == .fixedDates ? "checkmark.circle" : "circle")
                             Spacer()
                             Text("Select fixed dates and times to get reminded")
                                 .foregroundColor(.primary)
@@ -482,14 +409,14 @@ struct ChooseIntervalView: View {
                         .padding(5)
                         
                         HStack(spacing: 10) {
-                            ForEach(orderedDaysStartingFromFirstWeekday(days), id: \.self) { day in
+                            ForEach(PlanWeekday.keysInWeekOrder, id: \.self) { day in
                                 Button {
                                     if selectedInterval[day] != nil {
                                         selectedInterval.removeValue(forKey: day)
                                     } else {
                                         selectedInterval[day] = Date()
                                         withAnimation {
-                                            selectedIntervalType = "fixedDates"
+                                            selectedIntervalType = .fixedDates
                                             selectedRollingInterval = "Select Interval"
                                         }
                                     }
@@ -498,10 +425,10 @@ struct ChooseIntervalView: View {
                                         if selectedInterval[day] != nil {
                                             Circle()
                                                 .fill(.blue.opacity(0.7))
-                                            Text(day.prefix(2))
+                                            Text(PlanWeekday.displayName(for: day).prefix(2))
                                                 .foregroundColor(.primary)
                                         } else {
-                                            Text(day.prefix(2))
+                                            Text(PlanWeekday.displayName(for: day).prefix(2))
                                                 .foregroundColor(.primary)
                                         }
                                     }
@@ -511,16 +438,16 @@ struct ChooseIntervalView: View {
                                 .buttonStyle(.borderless)
                             }
                         }
-                        .disabled(selectedIntervalType == "setAfterFinishedWorkout")
+                        .disabled(selectedIntervalType == .afterFinishedWorkout)
                         
-                        if selectedIntervalType == "fixedDates" && !selectedInterval.isEmpty {
+                        if selectedIntervalType == .fixedDates && !selectedInterval.isEmpty {
                             
                             Divider()
                             
                             List {
-                                ForEach(Array(selectedInterval.keys), id: \.self) { day in
+                                ForEach(PlanWeekday.keysInWeekOrder.filter { selectedInterval[$0] != nil }, id: \.self) { day in
                                     HStack {
-                                        Text("\(day)")
+                                        Text(PlanWeekday.displayName(for: day))
                                         
                                         DatePicker("", selection: Binding<Date>(
                                             get: {
@@ -543,19 +470,19 @@ struct ChooseIntervalView: View {
             Section("New reminder after workout") {
                 Button {
                     withAnimation {
-                        selectedIntervalType = "setAfterFinishedWorkout"
+                        selectedIntervalType = .afterFinishedWorkout
                     }
                 } label: {
                     VStack {
                         HStack {
-                            Image(systemName: selectedIntervalType == "setAfterFinishedWorkout" ? "checkmark.circle" : "circle")
+                            Image(systemName: selectedIntervalType == .afterFinishedWorkout ? "checkmark.circle" : "circle")
                             Spacer()
                             Text("Set reminder after you finished a workout")
                                 .foregroundColor(.primary)
                         }
                         .padding(5)
                         
-                        if selectedIntervalType == "setAfterFinishedWorkout" {
+                        if selectedIntervalType == .afterFinishedWorkout {
                             DatePicker("Select next reminder", selection: $selectedDate)
                                 .foregroundColor(.primary)
                         }
@@ -565,7 +492,7 @@ struct ChooseIntervalView: View {
             Section {
                 Button {
                     withAnimation {
-                        selectedIntervalType = ""
+                        selectedIntervalType = .none
                         selectedRollingInterval = "Select Interval"
                         selectedInterval = [:]
                     }
@@ -576,7 +503,12 @@ struct ChooseIntervalView: View {
             }
         }
         .onAppear(perform: {
-            if !notificationsEnabled {
+            // Plans from older builds key their days by the translated name.
+            let normalized = PlanWeekday.normalized(selectedInterval)
+            if normalized != selectedInterval {
+                selectedInterval = normalized
+            }
+            if !SettingsManager.shared.notifications {
                 UNUserNotificationCenter.current().requestAuthorization(options: [.sound, .badge, .alert]) { granted, error in
                     if granted {
                         appLog("Permission granted")
@@ -592,7 +524,7 @@ struct ChooseIntervalView: View {
             }
         })
         .onDisappear(perform: {
-            if selectedIntervalType == "setAfterFinishedWorkout" {
+            if selectedIntervalType == .afterFinishedWorkout {
                 selectedInterval["nextDate"] = selectedDate
             }
             appLog(selectedInterval)
@@ -601,20 +533,6 @@ struct ChooseIntervalView: View {
         .navigationTitle("Choose Interval")
     }
     
-    func orderedDaysStartingFromFirstWeekday(_ days: [String]) -> [String] {
-        // Get the first weekday index, subtracting 1 as Calendar.weekdaySymbols is zero-based
-        let firstWeekdayIndex = Calendar.current.firstWeekday - 1
-        
-        // Ensure the first weekday index is within the bounds of the weekday symbols array
-        guard firstWeekdayIndex >= 0 && firstWeekdayIndex < days.count else {
-            return days // Return the original array if the first weekday index is invalid
-        }
-        
-        // Split the days array into two parts: those after the first day of the week and those before it
-        let orderedDays = Array(days.suffix(from: firstWeekdayIndex)) + Array(days.prefix(upTo: firstWeekdayIndex))
-        
-        return orderedDays
-    }
 }
 
 #Preview {

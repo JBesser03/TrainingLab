@@ -2,13 +2,13 @@
 //  WorkoutParserEvaluation.swift
 //  TrainingLab (iOS)
 //
-//  A fixed set of "Describe a workout" requests with the result each should
-//  produce, used two ways:
-//   • Unit tests run the keyword parser against every case on each build.
-//   • The DEBUG-only evaluation screen (For You → Debug) runs the on-device
-//     model against the same cases. The model can't run in unit tests or on
-//     the Simulator, so this is how to measure a prompt or schema change on a
-//     real device: run it before and after, and compare the scores.
+//  Fixed sets of "Describe a workout" requests with what each should produce:
+//   • `WorkoutParserEvalCase`: whole requests (areas, length, intensity,
+//     equipment). Unit tests run the keyword parser against every case on
+//     each build; `ModelEvaluationTests` runs the app's parser, on-device
+//     model included (opt-in, Evaluations framework).
+//   • `WorkoutAreaEvalCase`: unusual and vague wording, scored on the
+//     training areas only — where the model has to help.
 //
 //  Cases compare what the request *does* — which muscle groups get trained,
 //  for how long, how hard, with what equipment — not how the parser got
@@ -17,7 +17,7 @@
 //
 
 #if DEBUG
-import SwiftUI
+import Foundation
 
 struct WorkoutParserEvalCase: Identifiable {
     let prompt: String
@@ -112,95 +112,88 @@ struct WorkoutParserEvalCase: Identifiable {
     ]
 }
 
-// MARK: - Evaluation screen
+// MARK: - Training areas
 
-/// Runs every case through the on-device model and the keyword parser and
-/// shows the score for each, with the mismatches per case.
-struct WorkoutParserEvaluationView: View {
+/// A request scored on its training areas only. `required` must all be
+/// trained and nothing outside `required` ∪ `allowed`; with `wholeBody`, the
+/// request names no area and must stay a whole-body session (4+ groups).
+struct WorkoutAreaEvalCase {
+    let prompt: String
+    var required: Set<WorkoutCategory> = []
+    var allowed: Set<WorkoutCategory> = []
+    var wholeBody = false
 
-    private struct Result: Identifiable {
-        let evalCase: WorkoutParserEvalCase
-        let modelMismatches: [String]?   // nil = model unavailable or failed
-        let keywordMismatches: [String]
-        var id: String { evalCase.id }
+    /// The trained groups, without the "full body" / "upper body" tags.
+    static func groups(of request: ParsedWorkoutRequest) -> Set<Int> {
+        Set(request.targetGroups).subtracting([WorkoutCategory.fullbody.rawValue, WorkoutCategory.upperbody.rawValue])
     }
 
-    @State private var parser = WorkoutRequestParser()
-    @State private var results: [Result] = []
-    @State private var isRunning = false
-    @State private var elapsed: Duration?
-
-    var body: some View {
-        List {
-            Section {
-                Button {
-                    Task { await run() }
-                } label: {
-                    Label(isRunning ? "Running…" : "Run \(WorkoutParserEvalCase.all.count) cases", systemImage: "play.fill")
-                }
-                .disabled(isRunning)
-                if !parser.isModelAvailable {
-                    Text("Apple Intelligence is unavailable here — only the keyword parser is scored. Run on a supported device.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-            }
-
-            if !results.isEmpty {
-                Section("Score (fully correct cases)") {
-                    LabeledContent("Apple Intelligence", value: score(\.modelMismatches))
-                    LabeledContent("Keyword parser", value: score { $0.keywordMismatches })
-                    if let elapsed {
-                        LabeledContent("Model time", value: elapsed.formatted(.units(allowed: [.seconds, .milliseconds])))
-                    }
-                }
-                Section("Cases") {
-                    ForEach(results) { result in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(result.evalCase.prompt).font(.subheadline.weight(.semibold))
-                            row("AI", result.modelMismatches)
-                            row("Keywords", result.keywordMismatches)
-                        }
-                    }
-                }
-            }
-        }
-        .navigationTitle("Parser evaluation")
-        .task { parser.prewarm() }
+    func isMet(by request: ParsedWorkoutRequest) -> Bool {
+        let groups = Self.groups(of: request)
+        if wholeBody { return groups.count >= 4 }
+        let required = Set(required.map(\.rawValue))
+        let allowed = required.union(allowed.map(\.rawValue))
+        return required.isSubset(of: groups) && groups.isSubset(of: allowed)
     }
 
-    private func row(_ label: String, _ mismatches: [String]?) -> some View {
-        let text: String
-        switch mismatches {
-        case nil: text = "—"
-        case let list? where list.isEmpty: text = "✓"
-        case let list?: text = "✗ " + list.joined(separator: "; ")
-        }
-        return Text("\(label): \(text)")
-            .font(.caption.monospaced())
-            .foregroundStyle(mismatches?.isEmpty == false ? .red : .secondary)
+    private static func area(_ prompt: String, _ required: Set<WorkoutCategory>,
+                             allowed: Set<WorkoutCategory> = []) -> WorkoutAreaEvalCase {
+        WorkoutAreaEvalCase(prompt: prompt, required: required, allowed: allowed)
+    }
+    private static func vague(_ prompt: String) -> WorkoutAreaEvalCase {
+        WorkoutAreaEvalCase(prompt: prompt, wholeBody: true)
     }
 
-    private func score(_ mismatches: (Result) -> [String]?) -> String {
-        let scored = results.compactMap(mismatches)
-        guard !scored.isEmpty else { return "—" }
-        return "\(scored.filter(\.isEmpty).count)/\(scored.count)"
-    }
+    /// Wording the parser's prompt was tuned against (2026-11-29).
+    static let tuned: [WorkoutAreaEvalCase] = [
+        area("something for my booty", [.legs]),
+        area("six pack workout", [.core]),
+        area("work on my posture", [.back], allowed: [.core, .shoulders]),
+        area("Waden und Schienbein", [.legs]),
+        area("Training für einen starken Griff", [.arms], allowed: [.back]),
+        area("get rid of my love handles", [.core], allowed: [.cardio, .hiit]),
+        area("get better at pull-ups", [.back], allowed: [.arms, .shoulders]),
+        area("make my delts pop", [.shoulders]),
+        area("bigger lats", [.back]),
+        area("pump up my pecs", [.chest], allowed: [.arms, .shoulders]),
+        area("sleeve-busting guns", [.arms]),
+        area("Nacken und Trapez", [.shoulders], allowed: [.back]),
+        area("prep for ski season", [.legs], allowed: [.core, .cardio, .hiit]),
+        area("Bauch weg", [.core], allowed: [.cardio, .hiit]),
+        area("Hintern straffen", [.legs]),
+        area("obliques and lower back", [.core], allowed: [.back]),
+        vague("easy recovery session"),
+        vague("at home with dumbbells only"),
+        vague("gym session"),
+        vague("surprise me"),
+        vague("I only have 20 minutes"),
+        vague("Training für heute"),
+        vague("something quick before work"),
+        vague("nothing too crazy today"),
+    ]
 
-    private func run() async {
-        isRunning = true
-        defer { isRunning = false }
-        results = []
-        let clock = ContinuousClock()
-        var modelTime = Duration.zero
-        for evalCase in WorkoutParserEvalCase.all {
-            let start = clock.now
-            let modelParse = await parser.parseWithModel(evalCase.prompt)
-            modelTime += clock.now - start
-            results.append(Result(evalCase: evalCase,
-                                  modelMismatches: modelParse.map(evalCase.mismatches(in:)),
-                                  keywordMismatches: evalCase.mismatches(in: KeywordWorkoutParser.parse(evalCase.prompt))))
-        }
-        elapsed = parser.isModelAvailable ? modelTime : nil
-    }
+    /// Written before any result of the prompt it checks, and never tuned
+    /// against: the fair score. Add fresh wording here for each new prompt
+    /// change rather than fixing these.
+    static let fresh: [WorkoutAreaEvalCase] = [
+        area("I want a bigger butt", [.legs]),
+        area("abs of steel", [.core]),
+        area("toned arms for summer", [.arms], allowed: [.shoulders]),
+        area("Oberarme straffen", [.arms], allowed: [.shoulders]),
+        area("hammies", [.legs]),
+        area("V-taper", [.back], allowed: [.shoulders, .arms, .chest]),
+        area("Sixpack bekommen", [.core]),
+        area("stronger hips for running", [.legs], allowed: [.core]),
+        area("Speckröllchen weg", [.core], allowed: [.cardio, .hiit]),
+        area("tree-trunk thighs", [.legs]),
+        area("Popo-Training", [.legs]),
+        area("rotator cuff work", [.shoulders]),
+        vague("just a regular session"),
+        vague("kurzes Training"),
+        vague("something light, I slept badly"),
+        vague("45 minutes, whatever"),
+        vague("hotel gym workout"),
+        vague("Was Schnelles für zwischendurch"),
+    ]
 }
 #endif

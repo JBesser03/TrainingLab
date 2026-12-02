@@ -27,12 +27,6 @@ struct WorkoutsView: View {
         .sorted(by: Workout.newestFirst)
     }
     
-    var defaultWorkouts: [Workout] {
-        workouts.filter { workout in
-            workout.isUserGenerated == false
-        }
-    }
-    
     var workoutsForSearchBar: [Workout] {
         return workouts
     }

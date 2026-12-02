@@ -22,6 +22,54 @@ enum ProgressionAdvisor {
         case addWeight(toKg: Double)
         /// The same for an exercise done without weight: one more rep.
         case addRep(to: Int)
+        /// Start lighter than last time (`deloadFactor`), for `reason`.
+        case lighten(toKg: Double, reason: LightenReason)
+    }
+
+    enum LightenReason: Equatable {
+        /// Today's measured recovery is low.
+        case lowRecovery
+        /// The reps fell short at the same weight `stallSessions` times running.
+        case stalled
+    }
+
+    /// Sessions in a row that fell short at one weight before it comes down.
+    static let stallSessions = 3
+    /// How much lighter a lightened session starts: the usual 10 % reset.
+    static let deloadFactor = 0.9
+
+    /// The full advice for the next session: lighter on a low-recovery day or
+    /// after a stall, otherwise `suggestion(lastSets:targetReps:stepKg:)`.
+    ///
+    /// - Parameters:
+    ///   - recentSessions: the working sets of the latest sessions with the
+    ///     exercise, newest first.
+    ///   - lowRecovery: today's measured recovery is low (`TodayRecovery`).
+    static func advice(recentSessions: [[WorkoutStats.LoggedSet]], targetReps: Int, stepKg: Double,
+                       lowRecovery: Bool) -> Suggestion? {
+        guard let last = recentSessions.first, !last.isEmpty else { return nil }
+        let heaviest = last.map(\.kg).max() ?? 0
+        if lowRecovery {
+            return lighter(than: heaviest, stepKg: stepKg).map { .lighten(toKg: $0, reason: .lowRecovery) }
+        }
+        if targetReps > 0, heaviest > 0, recentSessions.count >= stallSessions {
+            let stalled = recentSessions.prefix(stallSessions).allSatisfy { sets in
+                abs((sets.map(\.kg).max() ?? 0) - heaviest) < 0.01 && sets.contains { $0.reps < targetReps }
+            }
+            if stalled, let kg = lighter(than: heaviest, stepKg: stepKg) {
+                return .lighten(toKg: kg, reason: .stalled)
+            }
+        }
+        return suggestion(lastSets: last, targetReps: targetReps, stepKg: stepKg)
+    }
+
+    /// `deloadFactor` of `kg`, down to a whole step and at least one step
+    /// lighter; nil when there's no lighter step (or no weight).
+    static func lighter(than kg: Double, stepKg: Double) -> Double? {
+        guard kg > 0, stepKg > 0 else { return nil }
+        let steps = (kg * deloadFactor / stepKg + 1e-6).rounded(.down)
+        let lighter = min(steps * stepKg, kg - stepKg)
+        return lighter >= stepKg - 1e-6 ? lighter : nil
     }
 
     /// - Parameters:

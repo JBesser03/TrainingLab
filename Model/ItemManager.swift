@@ -1,6 +1,6 @@
 //
-//  ÜbungsItemManager.swift
-//  Workout in CoreData
+//  ItemManager.swift
+//  Workout App
 //
 //  Created by Justus Besser on 05.10.21.
 //
@@ -9,23 +9,13 @@ import Foundation
 import SwiftUI
 import SwiftData
 
-//MARK: - Exercise hinzufügen
+// MARK: - Exercises
+
+/// Saves and deletes the user's own exercises.
 @MainActor
-class ExerciseItemManager {
-        
-    static let shared = ExerciseItemManager()
-    private var modelContext: ModelContext?
-    private init() {}
-    
-    func configure(with modelContext: ModelContext) {
-        self.modelContext = modelContext
-    }
-    
-    func addItem(fromDummy dummy: AddExerciseDummy) {
-        guard let modelContext = modelContext else {
-            appLog("Failed to access ModelContext in ExerciseItemManager")
-            return
-        }
+enum ExerciseItemManager {
+
+    static func addItem(fromDummy dummy: AddExerciseDummy, in modelContext: ModelContext) {
         let exercise = Exercise(
             id: dummy.id,
             difficultyInt: dummy.difficultyInt,
@@ -46,11 +36,7 @@ class ExerciseItemManager {
         }
     }
     
-    func delete(exercise: Exercise) {
-        guard let modelContext = modelContext else {
-            appLog("modelContext is not set up in ExerciseItemManager")
-            return
-        }
+    static func delete(exercise: Exercise, in modelContext: ModelContext) {
         // Workouts reference exercises by id too; a stale id shows up as
         // "Exercise not found" in the active workout.
         let workouts = (try? modelContext.fetch(FetchDescriptor<Workout>())) ?? []
@@ -66,24 +52,13 @@ class ExerciseItemManager {
     }
 }
 
-//MARK: - Workout hinzufügen
+// MARK: - Workouts
+
+/// Saves and deletes the user's own workouts.
 @MainActor
-class WorkoutItemManager {
-        
-    static let shared = WorkoutItemManager()
-    private var modelContext: ModelContext?
-    private init() {}
-    
-    func configure(with modelContext: ModelContext) {
-        self.modelContext = modelContext
-    }
-    
-    func addWorkout(fromDummy dummy: AddWorkoutDummy) {
-        guard let modelContext = modelContext else {
-            appLog("modelContext is not set up in WorkoutItemManager")
-            return
-        }
-        
+enum WorkoutItemManager {
+
+    static func addWorkout(fromDummy dummy: AddWorkoutDummy, in modelContext: ModelContext) {
         let workout = Workout(
             id: UUID().uuidString,
             infoText: dummy.infoText,
@@ -116,11 +91,7 @@ class WorkoutItemManager {
         }
     }
     
-    func delete(workout: Workout) {
-        guard let modelContext = modelContext else {
-            appLog("modelContext not set up in delete in WorkoutItemManager")
-            return
-        }
+    static func delete(workout: Workout, in modelContext: ModelContext) {
         // Plans reference workouts by id; a stale id leaves the plan stuck on
         // a workout that can't be started.
         let plans = (try? modelContext.fetch(FetchDescriptor<Plan>())) ?? []
@@ -132,76 +103,6 @@ class WorkoutItemManager {
             try modelContext.save()
         } catch {
             appLog("Error deleting workout: \(error)")
-        }
-    }
-}
-
-// MARK: - Add Plan
-@MainActor
-class PlanItemManager {
-        
-    static let shared = PlanItemManager()
-    private var modelContext: ModelContext?
-    private init() {}
-    
-    func configure(modelContext: ModelContext) {
-        self.modelContext = modelContext
-    }
-    
-    func addPlan(withName name: String,
-                 difficultyInt: Int,
-                 difficulty: String,
-                 goal: Int,
-                 muscleGroup: Int,
-                 infoText: String,
-                 workoutsInPlan: [Workout],
-                 isUserGenerated: Bool,
-                 interval: [String: Date],
-                 intervalType: String,
-                 notificationIDs: [String],
-                 testStrings: [String]) {
-        
-        guard let modelContext = modelContext else {
-            appLog("modelContext not set up in PlanItemManager")
-            return
-        }
-        
-        let plan = Plan(
-            goal: goal,
-            infoText: infoText,
-            muscleGroup: muscleGroup,
-            name: name,
-            difficultyInt: difficultyInt,
-            interval: interval,
-            intervalType: intervalType,
-            notificationIDs: notificationIDs,
-            isUserGenerated: isUserGenerated,
-            finishedWorkoutsSequence: []
-        )
-        
-        plan.workouts = workoutsInPlan
-        
-        modelContext.insert(plan)
-        
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving plan: \(error)")
-        }
-    }
-    
-    func delete(plan: Plan) {
-        guard let modelContext = modelContext else {
-            appLog("modelContext not set up in delete in PlanItemManager")
-            return
-        }
-        NotificationManager.shared.cancelReminders(for: plan)
-        modelContext.delete(plan)
-        
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving after deleting plan: \(error)")
         }
     }
 }

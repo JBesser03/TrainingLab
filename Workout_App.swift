@@ -16,7 +16,6 @@ struct Workout_App: App {
     @StateObject private var healthKitManager: HealthKitManager
     @StateObject private var workoutObserver: iOSWorkoutObserver
     @StateObject private var activityManager: ActivityManager
-    @StateObject private var syncManager: WorkoutSyncManager
     @State private var showTemporaryStoreAlert = false
 
     /// Set when neither the CloudKit nor the local store could be opened and
@@ -74,12 +73,6 @@ struct Workout_App: App {
     }()
     
     init() {
-        // Register transformers BEFORE any SwiftData operations
-        StringArrayValueTransformer.register()
-        IntArrayValueTransformer.register()
-        
-        appLog("✅ Value transformers registered")
-
         // Seeding, migrations and duplicate cleanup run here, before any view
         // exists: they delete records, and a view that already fetched one of
         // them crashes SwiftData on its next read. (This used to run from
@@ -97,17 +90,19 @@ struct Workout_App: App {
         _healthKitManager = StateObject(wrappedValue: hkManager)
         _workoutObserver = StateObject(wrappedValue: observer)
         _activityManager = StateObject(wrappedValue: ActivityManager())
-        _syncManager = StateObject(wrappedValue: WorkoutSyncManager(healthKitManager: hkManager))
         
-        // Configure managers with the shared container's main context.
+        // Give the observer the shared container's main context.
         // Synchronously (App.init runs on the main actor): from a Task, a watch
         // workout ending right at launch could reach the observer before it
         // had a context, and was then dropped instead of saved.
-        ExerciseItemManager.shared.configure(with: Self.sharedContainer.mainContext)
-        WorkoutItemManager.shared.configure(with: Self.sharedContainer.mainContext)
-        PlanItemManager.shared.configure(modelContext: Self.sharedContainer.mainContext)
         observer.configure(modelContext: Self.sharedContainer.mainContext)
-        appLog("✅ Item managers configured")
+        // Pull the watch's current state once at launch.
+        Task { @MainActor in
+            let connectivity = WatchConnectivityManager.shared
+            if connectivity.checkWatchAvailability() {
+                connectivity.requestSync()
+            }
+        }
 
         // Workouts other apps save to HealthKit count toward weekly goals; this
         // keeps the widget and reminders current when one arrives in the
@@ -122,7 +117,6 @@ struct Workout_App: App {
                 .environmentObject(healthKitManager)
                 .environmentObject(workoutObserver)
                 .environmentObject(activityManager)
-                .environmentObject(syncManager)
                 .alert(
                     NSLocalizedString("Your data couldn't be loaded", comment: "Alert title: persistent store failed to open"),
                     isPresented: $showTemporaryStoreAlert

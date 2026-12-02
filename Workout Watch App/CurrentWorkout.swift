@@ -386,6 +386,7 @@ struct WatchMetricsView: View {
     @EnvironmentObject var watchWorkoutManager: WatchWorkoutManager
     @State private var displayTime: String = "00:00"
     @State private var heartRate: Double = 0.0
+    @State private var heartRateZone: Int?
     @State private var calories: Double = 0.0
     @State private var distance: Double = 0.0
     
@@ -408,6 +409,9 @@ struct WatchMetricsView: View {
                     }
                 }
                 
+                if let pool = watchWorkoutManager.swimPool {
+                    swimGrid(pool)
+                } else {
                 // Metrics Grid
                 LazyVGrid(columns: [
                     GridItem(.flexible()),
@@ -416,7 +420,7 @@ struct WatchMetricsView: View {
                     // Heart Rate
                     MetricCard(
                         value: heartRate > 0 ? "\(Int(heartRate))" : "—",
-                        unit: "BPM",
+                        unit: heartRateZone.map { "BPM · Z\($0)" } ?? "BPM",
                         icon: "heart.fill",
                         color: .red
                     )
@@ -450,6 +454,7 @@ struct WatchMetricsView: View {
                         }
                     }
                 }
+                }
                 
                 Spacer(minLength: 20)
             }
@@ -467,6 +472,39 @@ struct WatchMetricsView: View {
         }
     }
     
+    /// A swim's numbers: distance, lengths (calories in open water), pace per
+    /// 100 and heart rate — what a swimmer checks between lengths.
+    private func swimGrid(_ pool: SwimPool) -> some View {
+        let shown = SwimMath.displayDistance(meters: distance, pool: pool)
+        let elapsed = watchWorkoutManager.currentWorkout?.elapsedTime ?? 0
+        let pace = SwimMath.pacePer100(seconds: elapsed, distanceMeters: distance, pool: pool)
+        return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
+            MetricCard(value: distance > 0 ? "\(Int(shown))" : "0",
+                       unit: pool.usesYards ? "YD" : "M",
+                       icon: "figure.pool.swim",
+                       color: .cyan)
+            if let lengths = SwimMath.lengths(distanceMeters: distance, pool: pool) {
+                MetricCard(value: "\(lengths)",
+                           unit: NSLocalizedString("LENGTHS", comment: "Watch swim metric: pool lengths swum"),
+                           icon: "arrow.left.arrow.right",
+                           color: .teal)
+            } else {
+                MetricCard(value: calories > 0 ? "\(Int(calories))" : "—",
+                           unit: "CAL",
+                           icon: "flame.fill",
+                           color: .orange)
+            }
+            MetricCard(value: pace.map(SwimMath.formatPace) ?? "—",
+                       unit: SwimMath.paceUnit(pool).uppercased(),
+                       icon: "speedometer",
+                       color: .purple)
+            MetricCard(value: heartRate > 0 ? "\(Int(heartRate))" : "—",
+                       unit: heartRateZone.map { "BPM · Z\($0)" } ?? "BPM",
+                       icon: "heart.fill",
+                       color: .red)
+        }
+    }
+
     private func updateDisplayTime() {
         if let workout = watchWorkoutManager.currentWorkout {
             displayTime = formatTime(workout.elapsedTime)
@@ -478,6 +516,7 @@ struct WatchMetricsView: View {
     private func updateMetrics() {
         let metrics = watchWorkoutManager.currentMetrics
         heartRate = metrics.heartRate ?? 0.0
+        heartRateZone = metrics.heartRateZone
         calories = metrics.activeEnergyBurned ?? 0.0
         distance = metrics.distance ?? 0.0
     }

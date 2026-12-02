@@ -10,11 +10,20 @@ import Combine
 import HealthKit
 import SwiftData
 
+// MARK: - Workout metadata
+
+/// What the watch shows of the workout on the iPhone: see
+/// `iOSWorkoutObserver.updateWorkoutMetadata`.
+struct WorkoutMetadata {
+    let workoutName: String
+    let exerciseName: String
+    let exerciseDuration: Double
+}
+
 // MARK: - Mutable Workout Info for iOS UI
 
 class iOSWorkoutInfo {
     var workoutName: String = ""
-    var muscleGroup: Int = 0
     var isActive: Bool = false
 }
 
@@ -36,6 +45,9 @@ class iOSWorkoutObserver: ObservableObject {
     @Published var isWatchAppInstalled: Bool = false
     /// Latest heart rate streamed from the watch (0 when unknown).
     @Published var currentHeartRate: Double = 0
+    /// The watch's heart-rate zone for `currentHeartRate` (1 = easiest), when
+    /// it reports one (watchOS 27).
+    @Published var currentHeartRateZone: Int?
     /// Live elapsed time the watch reports (seconds). Updates roughly every
     /// 3 seconds while the watch's HK session is active. Lets the iOS UI
     /// show a visible "still running" signal even when the local iOS-side
@@ -183,6 +195,7 @@ class iOSWorkoutObserver: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] metrics in
                 self?.currentHeartRate = metrics.heartRate ?? 0
+                self?.currentHeartRateZone = metrics.heartRateZone
             }
             .store(in: &cancellables)
     }
@@ -208,27 +221,18 @@ class iOSWorkoutObserver: ObservableObject {
         let exerciseName = metadata.exerciseName.isEmpty
             ? existing.currentExerciseName
             : metadata.exerciseName
-        let state = WorkoutState(
-            workoutId: workoutId,
-            workoutName: metadata.workoutName,
-            isActive: isWorkoutActive,
-            isPaused: isWorkoutPaused,
-            startTime: existing.startTime,
-            currentExerciseId: existing.currentExerciseId,
-            currentExerciseName: exerciseName,
-            currentExerciseIndex: existing.currentExerciseIndex,
-            totalExercises: total,
-            elapsedTime: existing.elapsedTime,
-            estimatedCalories: existing.estimatedCalories,
-            exerciseStartTime: existing.exerciseStartTime,
-            exerciseElapsedTime: metadata.exerciseDuration,
-            // Per-second rebuild — preserve the activity / location type
-            // captured at workout-start so the watch keeps the right HK
-            // session config. Without this the throttled forceSyncAllState
-            // every 5s would silently revert the watch to strength training.
-            workoutActivityType: existing.workoutActivityType,
-            workoutLocationType: existing.workoutLocationType
-        )
+        let state = existing.updated {
+            $0.workoutId = workoutId
+            $0.workoutName = metadata.workoutName
+            $0.isActive = isWorkoutActive
+            $0.isPaused = isWorkoutPaused
+            $0.currentExerciseName = exerciseName
+            $0.totalExercises = total
+            $0.exerciseElapsedTime = metadata.exerciseDuration
+            // A work tick, so no rest is running.
+            $0.isResting = false
+            $0.restSecondsRemaining = 0
+        }
         connectivityManager.currentWorkoutState = state
         // Throttle the cross-device broadcast — iOS UI reads from the local
         // `currentWorkoutState` (which we just updated), so the watch doesn't
@@ -247,12 +251,11 @@ class iOSWorkoutObserver: ObservableObject {
         lastMetadataBroadcastAt = nil
     }
 
-    func updateWorkoutDetails(workoutName: String, exerciseName: String, exerciseDuration: Double, muscleGroup: Int) {
+    func updateWorkoutDetails(workoutName: String, exerciseName: String, exerciseDuration: Double) {
         let metadata = WorkoutMetadata(
             workoutName: workoutName,
             exerciseName: exerciseName,
-            exerciseDuration: exerciseDuration,
-            muscleGroup: muscleGroup
+            exerciseDuration: exerciseDuration
         )
         updateWorkoutMetadata(metadata)
     }
@@ -335,25 +338,12 @@ class iOSWorkoutObserver: ObservableObject {
     func updateRestState(isResting: Bool, remaining: TimeInterval) {
         guard isWorkoutActive else { return }   // see updateCurrentExercise
         let existing = connectivityManager.currentWorkoutState
-        let state = WorkoutState(
-            workoutId: existing.workoutId,
-            workoutName: existing.workoutName,
-            isActive: isWorkoutActive,
-            isPaused: isWorkoutPaused,
-            startTime: existing.startTime,
-            currentExerciseId: existing.currentExerciseId,
-            currentExerciseName: existing.currentExerciseName,
-            currentExerciseIndex: existing.currentExerciseIndex,
-            totalExercises: existing.totalExercises,
-            elapsedTime: existing.elapsedTime,
-            estimatedCalories: existing.estimatedCalories,
-            exerciseStartTime: existing.exerciseStartTime,
-            exerciseElapsedTime: existing.exerciseElapsedTime,
-            workoutActivityType: existing.workoutActivityType,
-            workoutLocationType: existing.workoutLocationType,
-            isResting: isResting,
-            restSecondsRemaining: remaining
-        )
+        let state = existing.updated {
+            $0.isActive = isWorkoutActive
+            $0.isPaused = isWorkoutPaused
+            $0.isResting = isResting
+            $0.restSecondsRemaining = remaining
+        }
         connectivityManager.currentWorkoutState = state
         resetMetadataBroadcastThrottle()
         connectivityManager.forceSyncAllState()
@@ -363,17 +353,13 @@ class iOSWorkoutObserver: ObservableObject {
     /// session's id here, also after the iPhone app was relaunched).
     var currentWorkoutStateID: String { connectivityManager.currentWorkoutState.workoutId }
 
-    func sendWorkoutDataToWatch() async {
-        connectivityManager.forceSyncAllState()
-    }
-
     /// Shows the workout the user is browsing on the watch. Skipped while a
     /// workout runs on either device: the browsed workout would otherwise
     /// replace the running one's name on the wrist.
-    func previewWorkoutOnWatch(workoutName: String, exerciseName: String, exerciseDuration: Double, muscleGroup: Int) {
+    func previewWorkoutOnWatch(workoutName: String, exerciseName: String, exerciseDuration: Double) {
         guard !isWorkoutActive, watchElapsedTime == 0 else { return }
         updateWorkoutDetails(workoutName: workoutName, exerciseName: exerciseName,
-                             exerciseDuration: exerciseDuration, muscleGroup: muscleGroup)
+                             exerciseDuration: exerciseDuration)
         connectivityManager.forceSyncAllState()
     }
 
@@ -411,7 +397,6 @@ class iOSWorkoutObserver: ObservableObject {
         activeWorkout = workout
         let info = iOSWorkoutInfo()
         info.workoutName = workout.displayName
-        info.muscleGroup = workout.muscleGroup
         info.isActive = true
         currentWorkout = info
         isWorkoutActive = true
@@ -527,7 +512,6 @@ class iOSWorkoutObserver: ObservableObject {
         activeWorkout = workout
         watchStartedWorkoutID = nil
         currentWorkout?.workoutName = workout.displayName
-        currentWorkout?.muscleGroup = workout.muscleGroup
         connectivityManager.phoneOwnsWorkout = true
         connectivityManager.joinWorkout()
         return ResumeSnapshot(

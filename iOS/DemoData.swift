@@ -201,7 +201,7 @@ enum DemoData {
             context.insert(entry)
         }
 
-        // Push Pull Legs in progress: two of its three workouts done this cycle.
+        // Push Pull Legs in progress: its first two sessions done.
         let plans = (try? context.fetch(FetchDescriptor<Plan>())) ?? []
         if let ppl = plans.first(where: { $0.id == "seed-plan-ppl-intermediate" }) {
             ppl.isSaved = true

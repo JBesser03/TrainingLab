@@ -214,17 +214,25 @@ enum GymExerciseCatalog {
         .make("seed-exercise-dumbbell-pullover", "Dumbbell Pullover", .chest, [.dumbbells, .weightBench],
               difficulty: 2, kcal: 4, symbol: "pulloverSymbol", reps: 12,
               bucket: .push, pattern: .pullover, role: .isolation),
+        .make("seed-exercise-incline-push-up", "Incline Push-Up", .chest, [],
+              difficulty: 1, kcal: 4, symbol: "pushupsSymbol", reps: 12,
+              bucket: .push, pattern: .horizontalPress, role: .accessory),
+        .make("seed-exercise-dumbbell-floor-press", "Dumbbell Floor Press", .chest, [.dumbbells],
+              difficulty: 1, kcal: 4, symbol: "benchPressSymbol", reps: 10,
+              bucket: .push, pattern: .horizontalPress, role: .secondary),
 
         // MARK: Back
         .make("seed-exercise-deadlifts", "Deadlifts", .back, [.barbells],
               difficulty: 3, kcal: 6, symbol: "deadliftsSymbol", reps: 5,
               bucket: .pull, pattern: .hinge, role: .primary),
-        .make("seed-exercise-sumo-deadlift", "Sumo Deadlift", .back, [.barbells],
+        // Sumo and trap-bar pulls are leg-dominant (glutes, adductors and
+        // quads do most of the work), so they're leg-day lifts.
+        .make("seed-exercise-sumo-deadlift", "Sumo Deadlift", .legs, [.barbells],
               difficulty: 3, kcal: 6, symbol: "deadliftsSymbol", reps: 5,
-              bucket: .pull, pattern: .hinge, role: .primary),
-        .make("seed-exercise-trap-bar-deadlift", "Trap Bar Deadlift", .back, [.barbells],
+              bucket: .legs, pattern: .hinge, role: .primary),
+        .make("seed-exercise-trap-bar-deadlift", "Trap Bar Deadlift", .legs, [.barbells],
               difficulty: 2, kcal: 6, symbol: "deadliftsSymbol", reps: 6,
-              bucket: .pull, pattern: .hinge, role: .primary),
+              bucket: .legs, pattern: .hinge, role: .primary),
         .make("seed-exercise-rack-pull", "Rack Pull", .back, [.barbells],
               difficulty: 2, kcal: 5, symbol: "deadliftsSymbol", reps: 6,
               bucket: .pull, pattern: .hinge, role: .secondary),
@@ -275,7 +283,8 @@ enum GymExerciseCatalog {
         .make("seed-exercise-hyperextension", "Back Extension", .back, [.weightBench],
               difficulty: 1, kcal: 3, symbol: "supermanSymbol", reps: 12,
               bucket: .pull, pattern: .hinge, role: .accessory),
-        .make("seed-exercise-good-morning", "Good Morning", .back, [.barbells],
+        // Hamstrings first: filed under Back with a legs bucket, no day could pick it.
+        .make("seed-exercise-good-morning", "Good Morning", .legs, [.barbells],
               difficulty: 3, kcal: 5, symbol: "deadliftsSymbol", reps: 10,
               bucket: .legs, pattern: .hinge, role: .accessory),
         .make("seed-exercise-superman", "Superman", .back, [],
@@ -286,6 +295,16 @@ enum GymExerciseCatalog {
         .make("seed-exercise-rope-climb", "Rope Climb", .back, [],
               difficulty: 3, kcal: 7, symbol: "ropeClimb", reps: 0,
               bucket: .pull, pattern: .verticalPull, role: .conditioning),
+        // A grip exercise (forearms), done on pull days.
+        .make("seed-exercise-dead-hang", "Dead Hang", .arms, [.pullUpBar],
+              difficulty: 1, kcal: 3, symbol: "pullUpSymbol", reps: 0,
+              bucket: .pull, pattern: .forearm, role: .accessory),
+        .make("seed-exercise-negative-pull-up", "Negative Pull-Up", .back, [.pullUpBar],
+              difficulty: 2, kcal: 5, symbol: "pullUpSymbol", reps: 5,
+              bucket: .pull, pattern: .verticalPull, role: .accessory),
+        .make("seed-exercise-resistance-band-row", "Resistance Band Row", .back, [.resistanceBands],
+              difficulty: 1, kcal: 3, symbol: "figure.rower", reps: 12,
+              bucket: .pull, pattern: .horizontalPull, role: .secondary),
 
         // MARK: Shoulders
         .make("seed-exercise-overhead-press", "Overhead Press", .shoulders, [.barbells],
@@ -338,6 +357,12 @@ enum GymExerciseCatalog {
         .make("seed-exercise-shrugs", "Shrugs", .shoulders, [.dumbbells],
               difficulty: 1, kcal: 3, symbol: "figure.strengthtraining.traditional", reps: 15,
               bucket: .pull, pattern: .shrug, role: .isolation),
+        .make("seed-exercise-band-pull-apart", "Band Pull-Apart", .shoulders, [.resistanceBands],
+              difficulty: 1, kcal: 3, symbol: "facePullSymbol", reps: 15,
+              bucket: .pull, pattern: .rearDelt, role: .isolation),
+        .make("seed-exercise-band-external-rotation", "Band External Rotation", .shoulders, [.resistanceBands],
+              difficulty: 1, kcal: 2, symbol: "facePullSymbol", reps: 15,
+              bucket: .pull, pattern: .rearDelt, role: .isolation),
 
         // MARK: Arms
         // Biceps pull, triceps push — that split is what `bucket` exists for.
@@ -371,9 +396,11 @@ enum GymExerciseCatalog {
         .make("seed-exercise-wrist-curl", "Wrist Curl", .arms, [.dumbbells],
               difficulty: 1, kcal: 2, symbol: "curlSymbol", reps: 15,
               bucket: .pull, pattern: .forearm, role: .isolation),
+        // Triceps work, like Dips: so a push day's third main lift can be
+        // either, instead of always Dips — and it can follow the Bench Press.
         .make("seed-exercise-close-grip-bench-press", "Close-Grip Bench Press", .arms, [.barbells, .weightBench],
               difficulty: 2, kcal: 4, symbol: "benchPressSymbol", reps: 8,
-              bucket: .push, pattern: .horizontalPress, role: .secondary),
+              bucket: .push, pattern: .tricepExtension, role: .secondary),
         // Upright bar dip: triceps-dominant. See `seed-exercise-chest-dip`.
         .make("seed-exercise-dips", "Dips", .arms, [],
               difficulty: 3, kcal: 5, symbol: "tricepDipsSymbol", reps: 8,
@@ -395,6 +422,12 @@ enum GymExerciseCatalog {
         .make("seed-exercise-tricep-kickback", "Tricep Kickback", .arms, [.dumbbells],
               difficulty: 1, kcal: 2, symbol: "tricepKickbackSymbol", reps: 15,
               bucket: .push, pattern: .tricepExtension, role: .isolation),
+        .make("seed-exercise-overhead-cable-tricep-extension", "Overhead Cable Tricep Extension", .arms, [.cableMaschine],
+              difficulty: 2, kcal: 3, symbol: "overheadTricepSymbol", reps: 12,
+              bucket: .push, pattern: .tricepExtension, role: .isolation),
+        .make("seed-exercise-resistance-band-curl", "Resistance Band Curl", .arms, [.resistanceBands],
+              difficulty: 1, kcal: 3, symbol: "curlSymbol", reps: 15,
+              bucket: .pull, pattern: .bicepCurl, role: .isolation),
 
         // MARK: Legs
         .make("seed-exercise-back-squat", "Back Squat", .legs, [.barbells],
@@ -451,21 +484,24 @@ enum GymExerciseCatalog {
         .make("seed-exercise-lunges", "Lunges", .legs, [],
               difficulty: 1, kcal: 4, symbol: "lungesSymbol", reps: 12,
               bucket: .legs, pattern: .lunge, role: .accessory),
+        // Loaded lunges and step-ups are main leg lifts (secondary): with only
+        // squat, hinge and Hip Thrust as main lifts, every leg day's third
+        // main-lift slot had one candidate — Hip Thrust.
         .make("seed-exercise-walking-lunge", "Walking Lunge", .legs, [.dumbbells],
               difficulty: 2, kcal: 4, symbol: "lungesSymbol", reps: 12,
-              bucket: .legs, pattern: .lunge, role: .accessory),
+              bucket: .legs, pattern: .lunge, role: .secondary),
         .make("seed-exercise-reverse-lunge", "Reverse Lunge", .legs, [.dumbbells],
               difficulty: 1, kcal: 4, symbol: "lungesSymbol", reps: 12,
-              bucket: .legs, pattern: .lunge, role: .accessory),
+              bucket: .legs, pattern: .lunge, role: .secondary),
         .make("seed-exercise-lateral-lunge", "Lateral Lunge", .legs, [.dumbbells],
               difficulty: 2, kcal: 4, symbol: "lungesSymbol", reps: 10,
               bucket: .legs, pattern: .lunge, role: .accessory),
         .make("seed-exercise-bulgarian-split-squat", "Bulgarian Split Squat", .legs, [.dumbbells, .weightBench],
               difficulty: 3, kcal: 5, symbol: "lungesSymbol", reps: 10,
-              bucket: .legs, pattern: .lunge, role: .accessory),
+              bucket: .legs, pattern: .lunge, role: .secondary),
         .make("seed-exercise-step-ups", "Step-Ups", .legs, [.boxStepPlatform],
               difficulty: 2, kcal: 5, symbol: "figure.step.training", reps: 12,
-              bucket: .legs, pattern: .lunge, role: .accessory),
+              bucket: .legs, pattern: .lunge, role: .secondary),
         .make("seed-exercise-leg-extension", "Leg Extension", .legs, [.legPressMaschine],
               difficulty: 1, kcal: 3, symbol: "legExtensionSymbol", reps: 12,
               bucket: .legs, pattern: .quadIsolation, role: .isolation),
@@ -483,6 +519,27 @@ enum GymExerciseCatalog {
               bucket: .legs, pattern: .calf, role: .isolation),
         .make("seed-exercise-seated-calf-raise", "Seated Calf Raise", .legs, [.legPressMaschine],
               difficulty: 1, kcal: 2, symbol: "calfRaise", reps: 15,
+              bucket: .legs, pattern: .calf, role: .isolation),
+        .make("seed-exercise-split-squat", "Split Squat", .legs, [],
+              difficulty: 1, kcal: 5, symbol: "lungesSymbol", reps: 10,
+              bucket: .legs, pattern: .lunge, role: .accessory),
+        .make("seed-exercise-kettlebell-deadlift", "Kettlebell Deadlift", .legs, [.kettlebells],
+              difficulty: 1, kcal: 5, symbol: "deadliftsSymbol", reps: 10,
+              bucket: .legs, pattern: .hinge, role: .secondary),
+        .make("seed-exercise-single-leg-glute-bridge", "Single-Leg Glute Bridge", .legs, [],
+              difficulty: 2, kcal: 3, symbol: "gluteBridgeSymbol", reps: 10,
+              bucket: .legs, pattern: .gluteIsolation, role: .accessory),
+        .make("seed-exercise-stability-ball-hamstring-curl", "Stability Ball Hamstring Curl", .legs, [.stabilityBall],
+              difficulty: 2, kcal: 3, symbol: "gluteBridgeSymbol", reps: 10,
+              bucket: .legs, pattern: .hamstringIsolation, role: .accessory),
+        .make("seed-exercise-clamshell", "Clamshell", .legs, [.resistanceBands, .exerciseMat],
+              difficulty: 1, kcal: 2, symbol: "hipAbductionSymbol", reps: 15,
+              bucket: .legs, pattern: .gluteIsolation, role: .isolation),
+        .make("seed-exercise-banded-lateral-walk", "Banded Lateral Walk", .legs, [.resistanceBands],
+              difficulty: 1, kcal: 3, symbol: "hipAbductionSymbol", reps: 15,
+              bucket: .legs, pattern: .gluteIsolation, role: .isolation),
+        .make("seed-exercise-single-leg-calf-raise", "Single-Leg Calf Raise", .legs, [],
+              difficulty: 2, kcal: 2, symbol: "calfRaise", reps: 12,
               bucket: .legs, pattern: .calf, role: .isolation),
 
         // MARK: Core
@@ -546,6 +603,15 @@ enum GymExerciseCatalog {
         .make("seed-exercise-cable-woodchopper", "Cable Woodchopper", .core, [.cableMaschine],
               difficulty: 2, kcal: 4, symbol: "cableRotationSymbol", reps: 12,
               bucket: .core, pattern: .rotation, role: .accessory),
+        .make("seed-exercise-lying-leg-raise", "Lying Leg Raise", .core, [.exerciseMat],
+              difficulty: 1, kcal: 3, symbol: "figure.core.training", reps: 12,
+              bucket: .core, pattern: .trunkFlexion, role: .isolation),
+        .make("seed-exercise-plank-shoulder-taps", "Plank Shoulder Taps", .core, [],
+              difficulty: 2, kcal: 4, symbol: "plankSymbol", reps: 20,
+              bucket: .core, pattern: .antiExtension, role: .accessory),
+        .make("seed-exercise-toes-to-bar", "Toes-to-Bar", .core, [.pullUpBar],
+              difficulty: 3, kcal: 5, symbol: "hangingLegRaiseSymbol", reps: 8,
+              bucket: .core, pattern: .trunkFlexion, role: .accessory),
 
         // MARK: Full body / loaded conditioning
         .make("seed-exercise-kettlebell-swing", "Kettlebell Swing", .fullbody, [.kettlebells],
@@ -575,9 +641,12 @@ enum GymExerciseCatalog {
         .make("seed-exercise-bear-crawl", "Bear Crawl", .fullbody, [],
               difficulty: 2, kcal: 5, symbol: "bearCrawlSymbol", reps: 0,
               bucket: .fullBody, pattern: .carry, role: .accessory),
-        .make("seed-exercise-battle-ropes", "Battle Ropes", .upperbody, [.battleRopes],
+        .make("seed-exercise-battle-ropes", "Battle Ropes", .hiit, [.battleRopes],
               difficulty: 2, kcal: 6, symbol: "battleRopes", reps: 0,
               bucket: .conditioning, pattern: .conditioning, role: .conditioning),
+        .make("seed-exercise-medicine-ball-slam", "Medicine Ball Slam", .fullbody, [.medicineBall],
+              difficulty: 2, kcal: 8, symbol: "figure.cross.training", reps: 12,
+              bucket: .fullBody, pattern: .conditioning, role: .conditioning),
 
         // MARK: Cardio
         .make("seed-exercise-jumping-jacks", "Jumping Jacks", .cardio, [],
@@ -630,6 +699,12 @@ enum GymExerciseCatalog {
         .make("seed-exercise-boxing", "Boxing", .cardio, [.boxingGlovesPunchingBag],
               difficulty: 2, kcal: 6, symbol: "boxingSymbol", reps: 0,
               bucket: .conditioning, pattern: .conditioning, role: .conditioning),
+        .make("seed-exercise-shadow-boxing", "Shadow Boxing", .cardio, [],
+              difficulty: 1, kcal: 6, symbol: "boxingSymbol", reps: 0,
+              bucket: .conditioning, pattern: .conditioning, role: .conditioning),
+        .make("seed-exercise-incline-treadmill-walk", "Incline Treadmill Walk", .cardio, [.treadmill],
+              difficulty: 1, kcal: 6, symbol: "figure.walk.treadmill", reps: 0,
+              bucket: .conditioning, pattern: .conditioning, role: .conditioning),
 
         // MARK: HIIT / plyometrics
         .make("seed-exercise-burpees", "Burpees", .hiit, [],
@@ -649,6 +724,15 @@ enum GymExerciseCatalog {
               bucket: .conditioning, pattern: .plyometric, role: .conditioning),
         .make("seed-exercise-assault-bike-sprints", "Assault Bike Sprints", .hiit, [.stationaryBike],
               difficulty: 3, kcal: 9, symbol: "figure.indoor.cycle", reps: 0,
+              bucket: .conditioning, pattern: .conditioning, role: .conditioning),
+        .make("seed-exercise-jump-lunges", "Jump Lunges", .hiit, [],
+              difficulty: 2, kcal: 8, symbol: "lungesSymbol", reps: 12,
+              bucket: .conditioning, pattern: .plyometric, role: .conditioning),
+        .make("seed-exercise-tuck-jumps", "Tuck Jumps", .hiit, [],
+              difficulty: 3, kcal: 9, symbol: "squatsSymbol", reps: 10,
+              bucket: .conditioning, pattern: .plyometric, role: .conditioning),
+        .make("seed-exercise-plank-jacks", "Plank Jacks", .hiit, [],
+              difficulty: 2, kcal: 8, symbol: "plankSymbol", reps: 0,
               bucket: .conditioning, pattern: .conditioning, role: .conditioning),
 
         // MARK: Yoga
@@ -681,6 +765,42 @@ enum GymExerciseCatalog {
               bucket: .mobility, pattern: .mobility, role: .mobility),
         .make("seed-exercise-seated-forward-bend", "Seated Forward Bend", .yoga, [.exerciseMat],
               difficulty: 1, kcal: 1.5, symbol: "seatedForwardBendSymbol", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-mountain-pose", "Mountain Pose", .yoga, [],
+              difficulty: 1, kcal: 1, symbol: "figure.stand", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-standing-forward-fold", "Standing Forward Fold", .yoga, [.exerciseMat],
+              difficulty: 1, kcal: 1, symbol: "figure.flexibility", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-low-lunge", "Low Lunge", .yoga, [.exerciseMat],
+              difficulty: 1, kcal: 1.5, symbol: "lungesSymbol", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-warrior-one", "Warrior I", .yoga, [.exerciseMat],
+              difficulty: 1, kcal: 1.5, symbol: "lungesSymbol", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-triangle-pose", "Triangle Pose", .yoga, [.exerciseMat, .yogaBlocks],
+              difficulty: 2, kcal: 1.5, symbol: "figure.yoga", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-chair-pose", "Chair Pose", .yoga, [],
+              difficulty: 2, kcal: 2, symbol: "squatsSymbol", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-warrior-three", "Warrior III", .yoga, [],
+              difficulty: 3, kcal: 2, symbol: "figure.yoga", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-boat-pose", "Boat Pose", .yoga, [.exerciseMat],
+              difficulty: 2, kcal: 2, symbol: "figure.core.training", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-bound-angle-pose", "Bound Angle Pose", .yoga, [.exerciseMat],
+              difficulty: 1, kcal: 1, symbol: "figure.mind.and.body", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-supine-spinal-twist", "Supine Spinal Twist", .yoga, [.exerciseMat],
+              difficulty: 1, kcal: 1, symbol: "figure.mind.and.body", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-happy-baby", "Happy Baby", .yoga, [.exerciseMat],
+              difficulty: 1, kcal: 1, symbol: "figure.mind.and.body", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-corpse-pose", "Corpse Pose", .yoga, [.exerciseMat],
+              difficulty: 1, kcal: 1, symbol: "figure.mind.and.body", reps: 0,
               bucket: .mobility, pattern: .mobility, role: .mobility),
 
         // MARK: Mobility & stretching
@@ -715,6 +835,30 @@ enum GymExerciseCatalog {
               bucket: .mobility, pattern: .mobility, role: .mobility),
         .make("seed-exercise-foam-roll-quads", "Foam Roll Quads", .mobilityFlexibility, [.foamRoller],
               difficulty: 1, kcal: 1, symbol: "figure.rolling", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-leg-swings", "Leg Swings", .mobilityFlexibility, [],
+              difficulty: 1, kcal: 2, symbol: "figure.cooldown", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-arm-circles", "Arm Circles", .mobilityFlexibility, [],
+              difficulty: 1, kcal: 2, symbol: "figure.arms.open", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-knee-to-wall-ankle-mobility", "Knee-to-Wall Ankle Mobility", .mobilityFlexibility, [],
+              difficulty: 1, kcal: 1, symbol: "lungesSymbol", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-calf-stretch", "Calf Stretch", .mobilityFlexibility, [],
+              difficulty: 1, kcal: 1, symbol: "figure.cooldown", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-doorway-chest-stretch", "Doorway Chest Stretch", .mobilityFlexibility, [],
+              difficulty: 1, kcal: 1, symbol: "figure.arms.open", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-cross-body-shoulder-stretch", "Cross-Body Shoulder Stretch", .mobilityFlexibility, [],
+              difficulty: 1, kcal: 1, symbol: "figure.cooldown", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-figure-four-glute-stretch", "Figure-4 Glute Stretch", .mobilityFlexibility, [.exerciseMat],
+              difficulty: 1, kcal: 1, symbol: "pigeonPoseSymbol", reps: 0,
+              bucket: .mobility, pattern: .mobility, role: .mobility),
+        .make("seed-exercise-deep-squat-hold", "Deep Squat Hold", .mobilityFlexibility, [],
+              difficulty: 1, kcal: 1.5, symbol: "squatsSymbol", reps: 0,
               bucket: .mobility, pattern: .mobility, role: .mobility)
     ]
 
@@ -760,11 +904,20 @@ enum GymExerciseCatalog {
     ///
     /// `rotationSeed` varies the pick within each slot — date-derived for live
     /// generation, fixed for anything that has to be reproducible.
+    ///
+    /// `preference` (exercise id → score, missing = 0) narrows each slot to
+    /// its best-scored candidates before rotating, so For You picks the lifts
+    /// the user does and passes over the ones they skip; at least
+    /// `minimumChoices` stay in the running so Regenerate can still vary.
+    /// Empty — as for the preset catalog — leaves the selection unchanged.
     static func select(from pool: [GymExerciseDefinition],
                        targetGroups: [Int],
                        count: Int,
                        maxDifficulty: Int,
-                       rotationSeed: Int) -> [GymExerciseDefinition] {
+                       rotationSeed: Int,
+                       preference: [String: Double] = [:],
+                       minimumChoices: Int = 1,
+                       anchors: [TrainingBucket] = []) -> [GymExerciseDefinition] {
         guard count > 0, !pool.isEmpty else { return [] }
 
         // Difficulty is a preference, not a hard filter: dropping every lift
@@ -779,30 +932,52 @@ enum GymExerciseCatalog {
         var usedPatterns: Set<String> = []
         var usedGroups: [Int: Int] = [:]
 
+        /// The candidates `preference` ranks best, widened to `minimumChoices`.
+        func preferred(_ available: [GymExerciseDefinition]) -> [GymExerciseDefinition] {
+            guard !preference.isEmpty else { return available }
+            let ranked = available.sorted {
+                let lhs = preference[$0.id] ?? 0, rhs = preference[$1.id] ?? 0
+                return lhs != rhs ? lhs > rhs : $0.id < $1.id
+            }
+            let best = preference[ranked[0].id] ?? 0
+            let top = ranked.filter { (preference[$0.id] ?? 0) == best }
+            return top.count >= minimumChoices ? top : Array(ranked.prefix(minimumChoices))
+        }
+
         func take(_ def: GymExerciseDefinition) {
             picked.append(def)
             usedPatterns.insert(String(describing: def.pattern))
             usedGroups[def.muscleGroup, default: 0] += 1
         }
 
-        func pick(where predicate: (GymExerciseDefinition) -> Bool) -> Bool {
+        func pick(minimumCandidates: Int = 1, where predicate: (GymExerciseDefinition) -> Bool) -> Bool {
             let available = candidates(pool.filter { def in
                 !picked.contains(where: { $0.id == def.id })
                     && !usedPatterns.contains(String(describing: def.pattern))
                     && predicate(def)
             })
-            guard !available.isEmpty else { return false }
+            guard !available.isEmpty, available.count >= minimumCandidates else { return false }
             // Sort for determinism, then rotate so repeated generations vary.
-            let sorted = available.sorted { $0.id < $1.id }
+            let sorted = preferred(available).sorted { $0.id < $1.id }
             take(sorted[abs(rotationSeed &+ picked.count) % sorted.count])
             return true
         }
 
-        // 1. Anchor the session with compounds — at least one, up to half the slots.
+        // 1. Anchor the session with compounds — at least one, up to half the
+        //    slots: first one from each anchor bucket (a full-body day's leg,
+        //    push and pull lift), then any.
+        for bucket in anchors where picked.count < count {
+            _ = pick { $0.bucket == bucket && $0.role <= .secondary }
+        }
+        // The first two are the session's backbone. A third is only taken when
+        // there's a choice: after a squat and a hinge, or two presses, often a
+        // single compound is left, and it came up every time (Hip Thrust on
+        // every leg day, Dips on every push day). Without a choice, the slot
+        // goes to the muscle-group coverage below, which rotates.
         let compoundSlots = max(1, min(count / 2 + 1, 3))
-        for _ in 0..<compoundSlots {
+        for _ in min(picked.count, compoundSlots)..<compoundSlots {
             if picked.count >= count { break }
-            _ = pick { $0.role <= .secondary }
+            _ = pick(minimumCandidates: picked.count >= 2 ? 2 : 1) { $0.role <= .secondary }
         }
 
         // 2. Cover every targeted muscle group that isn't represented yet.

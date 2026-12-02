@@ -19,14 +19,10 @@
 		870E161D2AF6AE2F007AC855 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 870E16182AF6AE2F007AC855 /* ContentView.swift */; };
 		8715BE742B89FF7100AA3AE6 /* PlanHorizontalScrollView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8715BE732B89FF7100AA3AE6 /* PlanHorizontalScrollView.swift */; };
 		8715ED8C300173A30079C23D /* Logger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 870E15FC2AF69F3F007AC855 /* Logger.swift */; };
-		87160EF92EFAF97500D279F0 /* WorkoutMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87160EF82EFAF97500D279F0 /* WorkoutMetrics.swift */; };
 		871635FF2ACEC371002FB04E /* FirstLaunch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 873BD3C729DE0294004844D9 /* FirstLaunch.swift */; };
-		871751D72D934A93002BB43D /* ArrayValueTransformer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871751D62D934A93002BB43D /* ArrayValueTransformer.swift */; };
-		871751D82D934A93002BB43D /* ArrayValueTransformer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871751D62D934A93002BB43D /* ArrayValueTransformer.swift */; };
 		871F39482FC105FB00D3772B /* GymPlanGeneratorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 871F39472FC105FB00D3772B /* GymPlanGeneratorView.swift */; };
 		872AA82429DB7EB200FA6FD8 /* AddWorkoutsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 872AA82329DB7EB200FA6FD8 /* AddWorkoutsView.swift */; };
 		87394CF52F93C54700BC03FC /* WatchWorkoutManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87394CF42F93C54700BC03FC /* WatchWorkoutManager.swift */; };
-		87394CF72F93C54D00BC03FC /* WatchSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87394CF62F93C54D00BC03FC /* WatchSyncManager.swift */; };
 		87394CFA2F93D21100BC03FC /* iOSWorkoutObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87394CF82F93D21100BC03FC /* iOSWorkoutObserver.swift */; };
 		87394CFC2F93D21F00BC03FC /* ActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87394CFB2F93D21F00BC03FC /* ActivityManager.swift */; };
 		875066E73061AA8500A5467E /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 875066E63061AA8500A5467E /* WidgetKit.framework */; };
@@ -82,7 +78,6 @@
 		87D0CA982E59132500827955 /* HealthKitManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D0CA952E59132500827955 /* HealthKitManager.swift */; };
 		87D0CA9A2E59137000827955 /* WatchConnectivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D0CA992E59137000827955 /* WatchConnectivityManager.swift */; };
 		87D0CA9C2E59137000827955 /* WatchConnectivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D0CA992E59137000827955 /* WatchConnectivityManager.swift */; };
-		87D0CA9E2E5913A200827955 /* WorkoutSyncManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87D0CA9D2E5913A200827955 /* WorkoutSyncManager.swift */; };
 		87DC08752FBD324800E0583E /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87DC08742FBD324800E0583E /* AppIcon.icon */; };
 		87DC08762FBD324800E0583E /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87DC08742FBD324800E0583E /* AppIcon.icon */; };
 		87DC08802FBDF0AE00E0583E /* SportCategoryButtonRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87DC087F2FBDF0AE00E0583E /* SportCategoryButtonRow.swift */; };
@@ -101,6 +96,7 @@
 		87F64B412B40436200815C24 /* AddPlans.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87F64B402B40436200815C24 /* AddPlans.swift */; };
 		87FFE5692A8EBF5E0075460C /* HealthKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 87FFE5682A8EBF5D0075460C /* HealthKit.framework */; };
 		A1B2C3D4E5F60718293A4B5C /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* ScreenshotTests.swift */; };
+		AA7700000000000000000002 /* TrainingTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7700000000000000000001 /* TrainingTypes.swift */; };
 		BB00000000000000000000AB /* WorkoutAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000000000000000000AA /* WorkoutAppTests.swift */; };
 /* End PBXBuildFile section */
 
@@ -182,14 +178,11 @@
 		870E16162AF6AE2E007AC855 /* CurrentWorkout.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = CurrentWorkout.swift; sourceTree = "<group>"; };
 		870E16182AF6AE2F007AC855 /* ContentView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		8715BE732B89FF7100AA3AE6 /* PlanHorizontalScrollView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanHorizontalScrollView.swift; sourceTree = "<group>"; };
-		87160EF82EFAF97500D279F0 /* WorkoutMetrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutMetrics.swift; sourceTree = "<group>"; };
-		871751D62D934A93002BB43D /* ArrayValueTransformer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArrayValueTransformer.swift; sourceTree = "<group>"; };
 		871F39472FC105FB00D3772B /* GymPlanGeneratorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymPlanGeneratorView.swift; sourceTree = "<group>"; };
 		872AA82329DB7EB200FA6FD8 /* AddWorkoutsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddWorkoutsView.swift; sourceTree = "<group>"; };
 		8736F10529B2830F00AA25F9 /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS16.2.sdk/System/Library/Frameworks/HealthKit.framework; sourceTree = DEVELOPER_DIR; };
 		87381FDC2DE2115500A6C85E /* Workout App (iOS).xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Workout App (iOS).xctestplan"; sourceTree = "<group>"; };
 		87394CF42F93C54700BC03FC /* WatchWorkoutManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkoutManager.swift; sourceTree = "<group>"; };
-		87394CF62F93C54D00BC03FC /* WatchSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSyncManager.swift; sourceTree = "<group>"; };
 		87394CF82F93D21100BC03FC /* iOSWorkoutObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOSWorkoutObserver.swift; sourceTree = "<group>"; };
 		87394CFB2F93D21F00BC03FC /* ActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityManager.swift; sourceTree = "<group>"; };
 		87399C102AF7CDC800DF6E37 /* Workout-Multiplatform--iOS--Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; path = "Workout-Multiplatform--iOS--Info.plist"; sourceTree = "<group>"; };
@@ -239,7 +232,6 @@
 		87CC905A3007E29B00CC5268 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		87D0CA952E59132500827955 /* HealthKitManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthKitManager.swift; sourceTree = "<group>"; };
 		87D0CA992E59137000827955 /* WatchConnectivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchConnectivityManager.swift; sourceTree = "<group>"; };
-		87D0CA9D2E5913A200827955 /* WorkoutSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSyncManager.swift; sourceTree = "<group>"; };
 		87DA74FE2FCE3F0000DCE30F /* Workout Watch App.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Workout Watch App.xctestplan"; sourceTree = "<group>"; };
 		87DC08742FBD324800E0583E /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		87DC087F2FBDF0AE00E0583E /* SportCategoryButtonRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SportCategoryButtonRow.swift; sourceTree = "<group>"; };
@@ -258,6 +250,7 @@
 		87F64B402B40436200815C24 /* AddPlans.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddPlans.swift; sourceTree = "<group>"; };
 		87FFE5682A8EBF5D0075460C /* HealthKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = HealthKit.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS16.4.sdk/System/Library/Frameworks/HealthKit.framework; sourceTree = DEVELOPER_DIR; };
 		A1B2C3D4E5F60718293A4B5D /* ScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotTests.swift; sourceTree = "<group>"; };
+		AA7700000000000000000001 /* TrainingTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingTypes.swift; sourceTree = "<group>"; };
 		BB00000000000000000000A8 /* WorkoutAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WorkoutAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB00000000000000000000AA /* WorkoutAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAppTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -354,7 +347,7 @@
 				87710EC92B8FB2A000F835D2 /* FinishedWorkout.swift */,
 				87710ECA2B8FB2A000F835D2 /* Plan.swift */,
 				87B291A6279C537700E321E1 /* ItemManager.swift */,
-				871751D62D934A93002BB43D /* ArrayValueTransformer.swift */,
+				AA7700000000000000000001 /* TrainingTypes.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -370,7 +363,6 @@
 				87C23B9D2AF6EF6100501D82 /* Assets.xcassets */,
 				879168842A99FC6500026079 /* Preview Content */,
 				87394CF42F93C54700BC03FC /* WatchWorkoutManager.swift */,
-				87394CF62F93C54D00BC03FC /* WatchSyncManager.swift */,
 			);
 			path = "Workout Watch App";
 			sourceTree = "<group>";
@@ -457,7 +449,6 @@
 				87016F0D2B0831CE004414FE /* FinishedWorkoutView.swift */,
 				87D0CA952E59132500827955 /* HealthKitManager.swift */,
 				87D0CA992E59137000827955 /* WatchConnectivityManager.swift */,
-				87D0CA9D2E5913A200827955 /* WorkoutSyncManager.swift */,
 				87B291A9279C538C00E321E1 /* Assets.xcassets */,
 				87DC08742FBD324800E0583E /* AppIcon.icon */,
 				87EE01010000000000000000 /* AppIcon-Earth.icon */,
@@ -468,7 +459,6 @@
 				87EE06010000000000000000 /* AppIcon-Graphite.icon */,
 				87399C102AF7CDC800DF6E37 /* Workout-Multiplatform--iOS--Info.plist */,
 				870C3A762DD13B31003ECDB9 /* PreviewContent */,
-				87160EF82EFAF97500D279F0 /* WorkoutMetrics.swift */,
 				87394CF82F93D21100BC03FC /* iOSWorkoutObserver.swift */,
 				87394CFB2F93D21F00BC03FC /* ActivityManager.swift */,
 			);
@@ -825,10 +815,8 @@
 				87710ED72B8FB2A000F835D2 /* Workout.swift in Sources */,
 				878F065E2BB0ECA800CF6631 /* NotificationManager.swift in Sources */,
 				87D0CA9C2E59137000827955 /* WatchConnectivityManager.swift in Sources */,
-				87394CF72F93C54D00BC03FC /* WatchSyncManager.swift in Sources */,
 				87394CF52F93C54700BC03FC /* WatchWorkoutManager.swift in Sources */,
 				87710ECE2B8FB2A000F835D2 /* Exercise.swift in Sources */,
-				871751D82D934A93002BB43D /* ArrayValueTransformer.swift in Sources */,
 				870E161D2AF6AE2F007AC855 /* ContentView.swift in Sources */,
 				87710ED12B8FB2A000F835D2 /* FinishedWorkout.swift in Sources */,
 				8715ED8C300173A30079C23D /* Logger.swift in Sources */,
@@ -860,8 +848,6 @@
 				87575EC529DEDBA10030D25F /* WorkoutCards.swift in Sources */,
 				87710ECC2B8FB2A000F835D2 /* Exercise.swift in Sources */,
 				87D0CA962E59132500827955 /* HealthKitManager.swift in Sources */,
-				871751D72D934A93002BB43D /* ArrayValueTransformer.swift in Sources */,
-				87160EF92EFAF97500D279F0 /* WorkoutMetrics.swift in Sources */,
 				87F64B3E2B3E29AE00815C24 /* ActivityRingView.swift in Sources */,
 				870E15FD2AF69F3F007AC855 /* Logger.swift in Sources */,
 				87B29147279C4C3900E321E1 /* Workout_App.swift in Sources */,
@@ -877,7 +863,6 @@
 				871635FF2ACEC371002FB04E /* FirstLaunch.swift in Sources */,
 				87DC08802FBDF0AE00E0583E /* SportCategoryButtonRow.swift in Sources */,
 				87016F0B2B08093D004414FE /* HorizontalScrollView.swift in Sources */,
-				87D0CA9E2E5913A200827955 /* WorkoutSyncManager.swift in Sources */,
 				878F065C2BB0ECA800CF6631 /* NotificationManager.swift in Sources */,
 				87AA1002310000000000A002 /* WorkoutLiveActivity.swift in Sources */,
 				87AA3002310000000000A002 /* WeeklyGoalsSnapshot.swift in Sources */,
@@ -889,6 +874,7 @@
 				87710ECF2B8FB2A000F835D2 /* FinishedWorkout.swift in Sources */,
 				870E16102AF6AB5D007AC855 /* ProtocolView.swift in Sources */,
 				87B291A7279C537700E321E1 /* ItemManager.swift in Sources */,
+				AA7700000000000000000002 /* TrainingTypes.swift in Sources */,
 				87E174E129D9B6D0002E37E2 /* TopTabView.swift in Sources */,
 				87A31EE32B5BF75400F9ADA5 /* PlanViewModel.swift in Sources */,
 				87DC08822FBDF0DA00E0583E /* RunningPlanGeneratorView.swift in Sources */,
@@ -959,7 +945,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_ENTITLEMENTS = "TrainingLabWidget-iOS/TrainingLabWidget-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = H5N5L8GR22;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -974,7 +960,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.TrainingLabWidget-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -999,7 +985,7 @@
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CODE_SIGN_ENTITLEMENTS = "TrainingLabWidget-iOS/TrainingLabWidget-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = H5N5L8GR22;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1014,7 +1000,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.TrainingLabWidget-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1039,7 +1025,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Workout Watch App/Workout Watch App.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_ASSET_PATHS = "\"Workout Watch App/Preview Content\"";
 				DEVELOPMENT_TEAM = H5N5L8GR22;
 				ENABLE_PREVIEWS = YES;
@@ -1056,7 +1042,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1078,7 +1064,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Workout Watch App/Workout Watch App.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_ASSET_PATHS = "\"Workout Watch App/Preview Content\"";
 				DEVELOPMENT_TEAM = H5N5L8GR22;
 				ENABLE_PREVIEWS = YES;
@@ -1095,7 +1081,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1342,7 +1328,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Workout Multiplatform (iOS).entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = H5N5L8GR22;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1366,7 +1352,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus";
 				PRODUCT_NAME = "Workout Multiplatform";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1390,7 +1376,7 @@
 				CODE_SIGN_ENTITLEMENTS = "Workout Multiplatform (iOS).entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = H5N5L8GR22;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -1414,7 +1400,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3;
+				MARKETING_VERSION = 1.3.1;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus";
 				PRODUCT_NAME = "Workout Multiplatform";
 				PROVISIONING_PROFILE_SPECIFIER = "";

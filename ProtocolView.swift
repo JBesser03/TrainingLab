@@ -103,13 +103,21 @@ struct ProtocolView: View {
         return items.filter { $0.startDate >= startOfWeek }.count
     }
     
-    private let durationFormatter: DateComponentsFormatter = {
-        let formatter = DateComponentsFormatter()
-        formatter.allowedUnits = [.hour, .minute]
-        formatter.unitsStyle = .abbreviated
-        formatter.zeroFormattingBehavior = .dropLeading
-        return formatter
-    }()
+    /// The time breakdown's view of the same items.
+    private var timeEntries: [TimeEntry] {
+        items.map { item in
+            switch item {
+            case .own(let workout):
+                let category = WorkoutCategory(rawValue: workout.muscleGroup)
+                let area = category.flatMap { $0 == .undefined ? nil : $0.displayName }
+                return TimeEntry(id: item.id, start: item.startDate, duration: item.duration,
+                                 activity: item.activityName, area: area)
+            case .external:
+                return TimeEntry(id: item.id, start: item.startDate, duration: item.duration,
+                                 activity: item.activityName, area: nil)
+            }
+        }
+    }
     
     var body: some View {
         ScrollView(.vertical) {
@@ -125,7 +133,14 @@ struct ProtocolView: View {
                 // MARK: - Stats Summary
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     HistoryStatCard(value: "\(totalWorkouts)", label: "Total", systemImage: "figure.strengthtraining.traditional")
-                    HistoryStatCard(value: durationFormatter.string(from: totalDuration) ?? "0m", label: "Duration", systemImage: "timer", tone: 1)
+                    NavigationLink {
+                        TimeBreakdownView(entries: timeEntries)
+                    } label: {
+                        HistoryStatCard(value: HistoryDuration.format(totalDuration), label: "Duration", systemImage: "timer",
+                                        tone: 1, opensDetail: true)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("history.duration")
                     HistoryStatCard(value: "\(thisWeekCount)", label: "This Week", systemImage: "calendar", tone: 2)
                 }
                 .padding(.horizontal)
@@ -279,14 +294,24 @@ struct HistoryStatCard: View {
     let systemImage: String
     /// Its shade of the accent (`Theme.tone`).
     var tone = 0
+    /// Tapping it opens more (a chevron says so).
+    var opensDetail = false
 
     @ScaledMetric(relativeTo: .title2) private var valueSize: CGFloat = 26
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: systemImage)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.tone(tone))
+            HStack {
+                Image(systemName: systemImage)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.tone(tone))
+                if opensDetail {
+                    Spacer()
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+            }
             Text(value)
                 .displayNumberFont(size: valueSize)
                 .lineLimit(1)
@@ -306,6 +331,17 @@ struct HistoryStatCard: View {
 struct ProtocolCellView: View {
     
     var workout: FinishedWorkout
+
+    /// The area's symbol; a cardio session shows its sport — a swim a
+    /// swimmer, a ride a bike — rather than the generic runner.
+    private var symbolName: String {
+        if workout.muscleGroup == WorkoutCategory.cardio.rawValue,
+           let activity = HKWorkoutActivityType(rawValue: UInt(workout.workoutType)),
+           activity != .other {
+            return activity.symbolName
+        }
+        return WorkoutCategory.getSymbolName(from: workout.muscleGroup)
+    }
     
     private let durationFormatter: DateComponentsFormatter = {
         let formatter = DateComponentsFormatter()
@@ -349,7 +385,7 @@ struct ProtocolCellView: View {
             // Content
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Image(systemName: WorkoutCategory.getSymbolName(from: workout.muscleGroup))
+                    Image(systemName: symbolName)
                         .font(.caption)
                         .foregroundStyle(Theme.tone(WorkoutCategory.tone(from: workout.muscleGroup)))
                     Text(workout.name)
@@ -374,7 +410,8 @@ struct ProtocolCellView: View {
                     }
                     
                     if workout.additionalData.hasContent {
-                        Text(workout.additionalData.description)
+                        Label(workout.additionalData.description,
+                              systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

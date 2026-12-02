@@ -1,0 +1,119 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "${applicationName} workout for today" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName} Workout für heute"
+            ]
+          }
+        }
+      }
+    },
+    "Pause my workout in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "Pausiere mein Workout in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Pause my workout in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Resume my workout in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "Setze mein Workout in ${applicationName} fort"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Resume my workout in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start ${workout} in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "Starte ${workout} in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Start ${workout} in ${applicationName}",
+              "Start a workout in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Start a workout in ${applicationName}" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Starte ein Workout in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "What should I train today in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "needs_review",
+            "values" : [
+              "Was soll ich heute in ${applicationName} trainieren",
+              "Was trainiere ich heute in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "What should I train today in ${applicationName}",
+              "${applicationName} workout for today"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

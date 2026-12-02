@@ -30,7 +30,7 @@ Website: <https://traininglab.besser-siegen.de>
 
 ## Requirements
 
-- Xcode 26 or later, Swift 6
+- Xcode 27 or later (iOS 27 SDK), Swift 6
 - iOS 26.0 or later; watchOS 10.0 or later
 - Readiness and workout data need a real device with Apple Health data. The on-device language model needs an Apple Intelligence–capable device; the Simulator uses the fallback.
 

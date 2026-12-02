@@ -61,6 +61,7 @@ struct ExercisesList: View {
                             } label: {
                                 ExerciseListRow(exercise: exercise)
                             }
+                            .accessibilityIdentifier("exerciseLibrary.row")
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
                             .listRowInsets(EdgeInsets(top: 5, leading: 16, bottom: 5, trailing: 16))
@@ -94,8 +95,7 @@ struct ExercisesList: View {
             presenting: exerciseToDelete
         ) { exercise in
             Button(NSLocalizedString("Delete", comment: "Exercise list: confirm delete"), role: .destructive) {
-                ExerciseItemManager.shared.configure(with: modelContext)
-                ExerciseItemManager.shared.delete(exercise: exercise)
+                ExerciseItemManager.delete(exercise: exercise, in: modelContext)
                 exerciseToDelete = nil
             }
             Button(NSLocalizedString("Cancel", comment: "Exercise list: cancel delete"), role: .cancel) {
@@ -149,7 +149,8 @@ struct ExercisesList: View {
             }
         }
         if let category = selectedCategory {
-            return base.filter { $0.muscleGroup == category.rawValue }
+            let groups = category.exerciseFilterGroups
+            return base.filter { groups.contains($0.muscleGroup) }
         }
         return base
     }
