@@ -506,7 +506,7 @@ struct WeightEntryField: View {
                 let rounded = (value * 10).rounded() / 10
                 return rounded == rounded.rounded()
                     ? String(Int(rounded))
-                    : String(format: "%.1f", rounded)
+                    : String(format: "%.1f", locale: .current, rounded)
             },
             set: { newValue in
                 let normalized = newValue

@@ -173,9 +173,11 @@ enum DemoData {
             }
             if number == sessions.count - 1 {
                 // Not a catalog string: only the screenshots need it.
-                log.sessionNote = Locale.preferredLanguages.first?.hasPrefix("de") == true
-                    ? "Bankdrücken lief heute richtig gut – neue Bestleistung."
-                    : "Bench felt strong today – a new best."
+                let notes = ["de": "Bankdrücken lief heute richtig gut – neue Bestleistung.",
+                             "es": "Hoy el press de banca salió muy bien: nuevo récord.",
+                             "fr": "Le développé couché est bien passé aujourd’hui – nouveau record."]
+                let language = Locale.preferredLanguages.first.map { String($0.prefix(2)) } ?? "en"
+                log.sessionNote = notes[language] ?? "Bench felt strong today – a new best."
             }
             entry.loggingDetails = log
             entry.perceivedEffort = [7, 8, 6, 7, 8][number % 5]

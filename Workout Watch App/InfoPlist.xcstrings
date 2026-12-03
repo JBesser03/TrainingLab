@@ -40,6 +40,18 @@
             "state" : "new",
             "value" : "TrainingLab reads heart rate and energy during your workout to show live stats and record the session."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab lee la frecuencia cardiaca y la energía durante tu entrenamiento para mostrar datos en directo y registrar la sesión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab lit la fréquence cardiaque et l’énergie pendant ta séance pour afficher les données en direct et enregistrer la séance."
+          }
         }
       }
     },
@@ -58,6 +70,18 @@
             "state" : "new",
             "value" : "TrainingLab saves your workout, heart rate, energy and distance to Apple Health."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab guarda tu entrenamiento, frecuencia cardiaca, energía y distancia en Apple Health."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab enregistre ta séance, ta fréquence cardiaque, ton énergie et ta distance dans Apple Health."
+          }
         }
       }
     },
@@ -75,6 +99,18 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "TrainingLab records your route during outdoor workouts so you can see it live and in Apple Health."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab registra tu ruta durante los entrenamientos al aire libre para que puedas verla en directo y en Apple Health."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab enregistre ton parcours pendant les séances en extérieur pour que tu puisses le voir en direct et dans Apple Health."
           }
         }
       }

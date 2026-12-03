@@ -39,7 +39,7 @@ struct RunningPlanGeneratorView: View {
                     HStack {
                         Text("Distance")
                         Spacer()
-                        Text(String(format: "%.1f km", distanceKm))
+                        Text(String(format: "%.1f km", locale: .current, distanceKm))
                             .foregroundStyle(Theme.accent)
                             .font(.headline)
                     }
@@ -177,6 +177,7 @@ struct RunningPlanGeneratorView: View {
         let baseName = trimmedPlanName.isEmpty
             ? String(
                 format: NSLocalizedString("Run %.1f km by %@", comment: "Generated running plan name"),
+                locale: .current,
                 goal, dateString
             )
             : trimmedPlanName
@@ -186,7 +187,7 @@ struct RunningPlanGeneratorView: View {
             "Progressive %d-week plan, %d runs per week — easy runs, intervals/tempo work and a weekly long run building to %.1f km by %@, with cutback and taper weeks.",
             comment: "Generated running plan info"
         )
-        let infoText = String(format: infoFormat, weeks, weeklySessions, goal, dateString)
+        let infoText = String(format: infoFormat, locale: .current, weeks, weeklySessions, goal, dateString)
 
         let newPlan = Plan(
             goal: PlanGoal.enduranceAndStamina.rawValue,
@@ -278,21 +279,21 @@ struct RunningPlanGeneratorView: View {
         case .long:
             let km = round1(long)
             return RunSession(
-                title: String(format: NSLocalizedString("Long run · %.1f km", comment: "Running session title"), km),
+                title: String(format: NSLocalizedString("Long run · %.1f km", comment: "Running session title"), locale: .current, km),
                 info: NSLocalizedString("Steady, conversational pace — your main endurance builder. Keep it easy enough to talk.", comment: "Running session info"),
                 durationMin: max(Int((km * 6.5).rounded()), 10),
                 difficultyInt: 2)
         case .easy:
             let km = round1(max(long * 0.55, 2.0))
             return RunSession(
-                title: String(format: NSLocalizedString("Easy run · %.1f km", comment: "Running session title"), km),
+                title: String(format: NSLocalizedString("Easy run · %.1f km", comment: "Running session title"), locale: .current, km),
                 info: NSLocalizedString("Relaxed recovery pace to build your aerobic base without fatigue.", comment: "Running session info"),
                 durationMin: max(Int((km * 6.5).rounded()), 10),
                 difficultyInt: 1)
         case .tempo:
             let km = round1(max(long * 0.5, 3.0))
             return RunSession(
-                title: String(format: NSLocalizedString("Tempo run · %.1f km", comment: "Running session title"), km),
+                title: String(format: NSLocalizedString("Tempo run · %.1f km", comment: "Running session title"), locale: .current, km),
                 info: NSLocalizedString("Comfortably hard, sustained effort — around 20–30 sec/km slower than 5K pace.", comment: "Running session info"),
                 durationMin: max(Int((km * 6.0).rounded()), 15),
                 difficultyInt: 3)

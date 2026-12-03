@@ -608,7 +608,9 @@ struct WeightUnitTests {
     /// unit abbreviation is appended.
     @Test func formattingIsClean() {
         #expect(WeightUnit.kilograms.format(kilograms: 60) == "60 kg")
-        #expect(WeightUnit.kilograms.format(kilograms: 62.5) == "62.5 kg")
+        // In the device's decimal separator: "62,5 kg" in German, Spanish and French.
+        let separator = Locale.current.decimalSeparator ?? "."
+        #expect(WeightUnit.kilograms.format(kilograms: 62.5) == "62\(separator)5 kg")
     }
 
     /// A per-set list joins values with a middle dot and a single trailing unit;
@@ -2670,6 +2672,22 @@ struct WorkoutRequestParsingTests {
         #expect(KeywordWorkoutParser.parse("halbe Stunde Beine").durationMinutes == 30)
         #expect(KeywordWorkoutParser.parse("5x5 squats").durationMinutes == nil)
         #expect(KeywordWorkoutParser.parse("10 reps of everything").durationMinutes == nil)
+        #expect(KeywordWorkoutParser.parse("media hora de pierna").durationMinutes == 30)
+        #expect(KeywordWorkoutParser.parse("1 heure haut du corps").durationMinutes == 60)
+        #expect(KeywordWorkoutParser.parse("3 séries de 10, jambes").durationMinutes == nil)
+    }
+
+    /// The For You change field and "Describe a workout" follow-ups in
+    /// Spanish and French: relative words and exclusions.
+    @Test func spanishAndFrenchFollowUps() {
+        let base = KeywordWorkoutParser.parse("leg day")
+        let current = (durationMinutes: 40, intensity: NLIntensity.moderate)
+        #expect(base.adjusted(by: "más corto", current: current).durationMinutes == 25)
+        #expect(base.adjusted(by: "plus long", current: current).durationMinutes == 55)
+        #expect(base.adjusted(by: "plus intense", current: current).intensity == .hard)
+        #expect(base.adjusted(by: "más suave", current: current).intensity == .easy)
+        #expect(base.adjusted(by: "30 min, sin piernas", current: current).excluded.contains(WorkoutCategory.legs.rawValue))
+        #expect(base.adjusted(by: "30 min, sans jambes", current: current).excluded.contains(WorkoutCategory.legs.rawValue))
     }
 }
 
@@ -4623,17 +4641,25 @@ struct ExerciseInfoTests {
         #expect(withoutMuscles == ["seed-exercise-corpse-pose", "seed-exercise-mountain-pose"])
     }
 
-    /// Every sentence of every how-to, and every muscle, has its German text.
-    /// The strings come in the language the tests run in, so a sentence
-    /// counts when the German table has it as an English key or as a value.
-    @Test func guidesAreTranslated() throws {
-        let path = try #require(Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil,
-                                                 forLocalization: "de"))
-        let german = try #require(NSDictionary(contentsOfFile: path) as? [String: String])
-        let values = Set(german.values)
+    /// Every sentence of every how-to, and every muscle, has its text in each
+    /// translation. The strings come in the language the tests run in, so
+    /// each is first traced back to its English key through that language's
+    /// table (an English run shows the keys themselves).
+    @Test(arguments: ["de", "es", "fr"])
+    func guidesAreTranslated(_ localization: String) throws {
+        func table(_ language: String) -> [String: String]? {
+            Bundle.main.path(forResource: "Localizable", ofType: "strings", inDirectory: nil, forLocalization: language)
+                .flatMap { NSDictionary(contentsOfFile: $0) as? [String: String] }
+        }
+        let target = try #require(table(localization))
+        let running = Bundle.main.preferredLocalizations.first.flatMap(table) ?? [:]
+        var keyForShown: [String: String] = [:]
+        for (key, value) in running { keyForShown[value] = keyForShown[value] ?? key }
         let shown = ExerciseGuide.all.values.flatMap { $0.cues + [$0.mistake] } + Muscle.allCases.map(\.displayName)
-        let missing = shown.filter { german[$0] == nil && !values.contains($0) }
-        #expect(missing.isEmpty, "No German for: \(missing.prefix(5))")
+        let missing = shown.filter { text in
+            target[text] == nil && keyForShown[text].map { target[$0] == nil } ?? true
+        }
+        #expect(missing.isEmpty, "No \(localization) for: \(missing.prefix(5))")
     }
 
     /// A catalog exercise and its saved copy show the same thing.

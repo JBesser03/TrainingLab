@@ -436,7 +436,7 @@ struct WatchMetricsView: View {
                     // Distance (if available)
                     if distance > 0 {
                         MetricCard(
-                            value: String(format: "%.1f", distance / 1000),
+                            value: String(format: "%.1f", locale: .current, distance / 1000),
                             unit: "KM",
                             icon: "figure.walk",
                             color: .blue
@@ -446,7 +446,7 @@ struct WatchMetricsView: View {
                         if let workout = watchWorkoutManager.currentWorkout, workout.elapsedTime > 0 {
                             let pace = (workout.elapsedTime / 60) / (distance / 1000)
                             MetricCard(
-                                value: String(format: "%.1f", pace),
+                                value: String(format: "%.1f", locale: .current, pace),
                                 unit: "MIN/KM",
                                 icon: "speedometer",
                                 color: .purple

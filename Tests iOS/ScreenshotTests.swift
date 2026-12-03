@@ -17,7 +17,7 @@
 //
 //  Files are numbered in App Store order, not in the order they're taken.
 //  Elements are found by identifier (tabs by their icon), so the same
-//  steps work in English and German and on iPhone, iPad and iPhone Duo.
+//  steps work in every language and on iPhone, iPad and iPhone Duo.
 //
 
 import XCTest
@@ -26,6 +26,7 @@ final class ScreenshotTests: XCTestCase {
 
     private var app: XCUIApplication!
     private var language = "en"
+    private static let locales = ["de": "de_DE", "es": "es_ES", "fr": "fr_FR"]
     /// The style the set is taken in; nil for the App Store set (Clay).
     private var theme: String?
 
@@ -34,7 +35,7 @@ final class ScreenshotTests: XCTestCase {
         try await super.setUp()
         let environment = ProcessInfo.processInfo.environment
         guard let language = environment["SCREENSHOT_LANG"] else {
-            throw XCTSkip("Set TEST_RUNNER_SCREENSHOT_LANG (en or de) to take screenshots")
+            throw XCTSkip("Set TEST_RUNNER_SCREENSHOT_LANG (en, de, es or fr) to take screenshots")
         }
         self.language = language
         theme = environment["SCREENSHOT_THEME"]
@@ -42,7 +43,7 @@ final class ScreenshotTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         app.launchArguments = [
-            "-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US",
+            "-AppleLanguages", "(\(language))", "-AppleLocale", Self.locales[language] ?? "en_US",
             "-UITestSkipHealthKit", "-UITestSkipWhatsNew",
             "-UITestSeedDemoData", "-UITestTheme", theme ?? "clay",
             "-debug.useMockHealthData", "YES", "-SimulateNoAppleIntelligence", "YES"

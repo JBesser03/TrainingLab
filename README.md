@@ -13,7 +13,7 @@ Website: <https://traininglab.besser-siegen.de>
 - **System integration.** A Live Activity on the Lock Screen and Dynamic Island, a weekly goals widget, HealthKit, WorkoutKit and iCloud sync through CloudKit.
 - **Private by design.** The intelligence features run on device through Apple's Foundation Models, and a deterministic fallback takes over where they're unavailable. The app has no account, no analytics and no server.
 - **Six visual styles**, each with a matching app icon.
-- **Localized** in English and German.
+- **Localized** in English, German, Spanish and French.
 
 ## Project layout
 
@@ -25,7 +25,7 @@ Website: <https://traininglab.besser-siegen.de>
 | `TrainingLabWidget-iOS/` | Widget and Live Activity extension |
 | `WorkoutAppTests/`, `Tests iOS/` | iOS unit and UI tests (including the App Store screenshot tests) |
 | `Workout Watch AppTests/`, `Workout Watch AppUITests/` | watchOS unit and UI tests |
-| `Localizable.xcstrings`, `InfoPlist.xcstrings` | String catalogs (en, de) |
+| `Localizable.xcstrings`, `InfoPlist.xcstrings` | String catalogs (en, de, es, fr) |
 | `AppIcon*.icon` | App icons, one per style |
 
 ## Requirements

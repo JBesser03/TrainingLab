@@ -4,7 +4,7 @@
 //
 //  How to do every catalog exercise:
 //  three cues, the common mistake and the muscles (`ExerciseInfoSheet`).
-//  English here, German in Localizable.xcstrings.
+//  English here, translations in Localizable.xcstrings.
 //
 
 import Foundation

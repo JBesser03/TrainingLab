@@ -32,6 +32,22 @@
               "Pause my workout in ${applicationName}"
             ]
           }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Pausa mi entrenamiento en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mets ma séance en pause dans ${applicationName}"
+            ]
+          }
         }
       }
     },
@@ -51,6 +67,22 @@
             "state" : "new",
             "values" : [
               "Resume my workout in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Reanuda mi entrenamiento en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Reprends ma séance dans ${applicationName}"
             ]
           }
         }
@@ -73,6 +105,24 @@
             "values" : [
               "Start ${workout} in ${applicationName}",
               "Start a workout in ${applicationName}"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Inicia ${workout} en ${applicationName}",
+              "Empieza un entrenamiento en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Lance ${workout} dans ${applicationName}",
+              "Lance une séance dans ${applicationName}"
             ]
           }
         }
@@ -109,6 +159,24 @@
             "values" : [
               "What should I train today in ${applicationName}",
               "${applicationName} workout for today"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Qué entreno hoy en ${applicationName}",
+              "Entrenamiento de hoy en ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Quelle séance faire aujourd’hui dans ${applicationName}",
+              "Séance du jour dans ${applicationName}"
             ]
           }
         }

@@ -40,6 +40,18 @@
             "state" : "new",
             "value" : "TrainingLab reads your heart rate, heart-rate variability, resting heart rate, sleep, body weight, energy and distance to estimate your recovery, count bodyweight exercises and tailor your workouts. This is analyzed on your device."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab lee tu frecuencia cardiaca, variabilidad de la frecuencia cardiaca, frecuencia cardiaca en reposo, sueño, peso corporal, energía y distancia para estimar tu recuperación, contabilizar los ejercicios con peso corporal y adaptar tus entrenamientos. El análisis se realiza en tu dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab lit ta fréquence cardiaque, ta variabilité de la fréquence cardiaque, ta fréquence cardiaque au repos, ton sommeil, ton poids, ton énergie et ta distance pour estimer ta récupération, comptabiliser les exercices au poids du corps et adapter tes séances. L’analyse se fait sur ton appareil."
+          }
         }
       }
     },
@@ -58,6 +70,18 @@
             "state" : "new",
             "value" : "TrainingLab saves your completed workouts and their heart-rate, energy and distance to Apple Health."
           }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab guarda tus entrenamientos completados con su frecuencia cardiaca, energía y distancia en Apple Health."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab enregistre tes séances terminées avec leur fréquence cardiaque, leur énergie et leur distance dans Apple Health."
+          }
         }
       }
     },
@@ -75,6 +99,18 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "TrainingLab records your route during outdoor workouts so you can see it live and in Apple Health."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab registra tu ruta durante los entrenamientos al aire libre para que puedas verla en directo y en Apple Health."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab enregistre ton parcours pendant les séances en extérieur pour que tu puisses le voir en direct et dans Apple Health."
           }
         }
       }

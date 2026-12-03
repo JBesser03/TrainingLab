@@ -108,7 +108,26 @@ struct WorkoutParserEvalCase: Identifiable {
         .init(prompt: "Rücken ohne Bizeps", expected: request(.pull, targets: [.back], excluding: [.arms])),
         .init(prompt: "eine Stunde Push", expected: request(.push, minutes: 60)),
         .init(prompt: "lockeres Cardio, 20 min", expected: request(.cardio, targets: [.cardio], minutes: 20, .easy)),
-        .init(prompt: "Brust und Trizeps, schwer", expected: request(.push, targets: [.chest, .arms], .hard))
+        .init(prompt: "Brust und Trizeps, schwer", expected: request(.push, targets: [.chest, .arms], .hard)),
+        // Spanish (the app's example prompts first)
+        .init(prompt: "30 minutos de cuerpo completo, sin material", expected: request(.fullBody, minutes: 30, bodyweight: true)),
+        .init(prompt: "45 min de tren superior, solo mancuernas", expected: request(.upperBody, minutes: 45, only: [.dumbbells])),
+        .init(prompt: "día de pierna duro", expected: request(.legs, targets: [.legs], .hard)),
+        .init(prompt: "sesión rápida de core en casa", expected: request(.core, targets: [.core], minutes: 20, bodyweight: true)),
+        .init(prompt: "pecho y tríceps, pesado", expected: request(.push, targets: [.chest, .arms], .hard)),
+        .init(prompt: "espalda sin bíceps", expected: request(.pull, targets: [.back], excluding: [.arms])),
+        .init(prompt: "una hora de empuje", expected: request(.push, minutes: 60)),
+        .init(prompt: "cardio suave, 20 minutos", expected: request(.cardio, targets: [.cardio], minutes: 20, .easy)),
+        .init(prompt: "4 series de 12, hombros", expected: request(.upperBody, targets: [.shoulders])),
+        // French (the app's example prompts first)
+        .init(prompt: "30 minutes corps entier, sans matériel", expected: request(.fullBody, minutes: 30, bodyweight: true)),
+        .init(prompt: "45 min haut du corps, haltères uniquement", expected: request(.upperBody, minutes: 45, only: [.dumbbells])),
+        .init(prompt: "séance jambes intense", expected: request(.legs, targets: [.legs], .hard)),
+        .init(prompt: "séance de gainage rapide à la maison", expected: request(.core, targets: [.core], minutes: 20, bodyweight: true)),
+        .init(prompt: "pectoraux et triceps, lourd", expected: request(.push, targets: [.chest, .arms], .hard)),
+        .init(prompt: "tirage sans biceps", expected: request(.pull, excluding: [.arms])),
+        .init(prompt: "une heure de poussée", expected: request(.push, minutes: 60)),
+        .init(prompt: "cardio facile, 20 min", expected: request(.cardio, targets: [.cardio], minutes: 20, .easy))
     ]
 }
 

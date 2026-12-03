@@ -197,7 +197,7 @@ enum RecoveryEstimator {
             factors.append(RecoveryFactor(
                 label: NSLocalizedString("Heart rate variability", comment: "Recovery factor"),
                 detail: withBaselineProgress(
-                    String(format: NSLocalizedString("%.0f ms vs %.0f ms baseline", comment: "HRV factor detail"), hrv, baseline),
+                    String(format: NSLocalizedString("%.0f ms vs %.0f ms baseline", comment: "HRV factor detail"), locale: .current, hrv, baseline),
                     days: inputs.hrvHistory.filter { $0 > 0 }.count),
                 impact: impact,
                 systemImage: "waveform.path.ecg"))
@@ -211,7 +211,7 @@ enum RecoveryEstimator {
             factors.append(RecoveryFactor(
                 label: NSLocalizedString("Resting heart rate", comment: "Recovery factor"),
                 detail: withBaselineProgress(
-                    String(format: NSLocalizedString("%.0f bpm vs %.0f bpm baseline", comment: "RHR factor detail"), rhr, baseline),
+                    String(format: NSLocalizedString("%.0f bpm vs %.0f bpm baseline", comment: "RHR factor detail"), locale: .current, rhr, baseline),
                     days: inputs.restingHRHistory.filter { $0 > 0 }.count),
                 impact: impact,
                 systemImage: "heart.fill"))
@@ -226,7 +226,7 @@ enum RecoveryEstimator {
             signals.insert(.sleep)
             factors.append(RecoveryFactor(
                 label: NSLocalizedString("Sleep", comment: "Recovery factor"),
-                detail: String(format: NSLocalizedString("%1$.1f h last night, target %2$.1f h", comment: "Sleep factor detail: hours slept, personal target"), sleep, sleepTarget),
+                detail: String(format: NSLocalizedString("%1$.1f h last night, target %2$.1f h", comment: "Sleep factor detail: hours slept, personal target"), locale: .current, sleep, sleepTarget),
                 impact: impact,
                 systemImage: "bed.double.fill"))
         }
@@ -238,7 +238,7 @@ enum RecoveryEstimator {
             score += impact
             factors.append(RecoveryFactor(
                 label: NSLocalizedString("Sleep debt", comment: "Recovery factor"),
-                detail: String(format: NSLocalizedString("%.1f h short over the 3 nights before", comment: "Sleep debt factor detail"), debt),
+                detail: String(format: NSLocalizedString("%.1f h short over the 3 nights before", comment: "Sleep debt factor detail"), locale: .current, debt),
                 impact: impact,
                 systemImage: "moon.zzz.fill"))
         }
@@ -978,7 +978,8 @@ struct TodayChange: Equatable {
     }
 }
 
-/// "not bench press", "no squats", "ohne Kreuzheben", "skip the curls": the
+/// "not bench press", "no squats", "ohne Kreuzheben", "sin sentadillas",
+/// "sans développé couché", "skip the curls": the
 /// exercises of today's workout a change names after a "no" or "remove".
 /// Only those go — "no squats" doesn't rule out leg work the way "no legs"
 /// does — and the rest of the text is left for the other parts of a change.
@@ -996,15 +997,21 @@ enum ExerciseRemoval {
     }
 
     /// Words that start a removal, besides `KeywordWorkoutParser.negations`.
-    nonisolated static let verbs: Set<String> = ["remove", "drop", "delete", "cut", "entferne", "entfernen", "streiche", "streichen"]
+    nonisolated static let verbs: Set<String> = ["remove", "drop", "delete", "cut", "entferne", "entfernen", "streiche", "streichen",
+                                                 "quita", "quitar", "elimina", "eliminar", "saca", "sacar",
+                                                 "enlève", "enleve", "enlever", "retire", "retirer", "supprime", "supprimer"]
     /// Words between the "no" and the name: "skip the exercise …", "ohne die …".
     nonisolated static let fillers: Set<String> = ["the", "a", "an", "any", "my", "exercise", "exercises",
-                                       "übung", "übungen", "uebung", "uebungen", "die", "der", "das", "den", "dem", "mein", "meine"]
+                                       "übung", "übungen", "uebung", "uebungen", "die", "der", "das", "den", "dem", "mein", "meine",
+                                       "el", "la", "los", "las", "un", "una", "mi", "mis", "ejercicio", "ejercicios",
+                                       "le", "les", "une", "mon", "ma", "mes", "exercice", "exercices", "des", "du"]
     /// "no squats and lunges": a list goes on after these.
-    nonisolated static let connectors: Set<String> = ["and", "or", "nor", "und", "oder"]
+    nonisolated static let connectors: Set<String> = ["and", "or", "nor", "und", "oder", "y", "o", "ni", "et", "ou"]
     /// Words inside a name that aren't part of what's matched ("Clean and Press").
     nonisolated static let joiners: Set<String> = ["and", "with", "und", "mit"]
-    private nonisolated static let courtesy: Set<String> = ["please", "bitte", "also", "auch", "but", "aber", "today", "heute"]
+    private nonisolated static let courtesy: Set<String> = ["please", "bitte", "also", "auch", "but", "aber", "today", "heute",
+                                                            "por", "favor", "también", "tambien", "pero", "hoy",
+                                                            "aussi", "mais", "stp"]
     /// The longest name looked for after a "no".
     static let maxNameWords = 5
 

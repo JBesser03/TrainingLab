@@ -59,7 +59,9 @@ enum WeightUnit: String, CaseIterable, Identifiable {
         let rounded = (value * 10).rounded() / 10
         return rounded == rounded.rounded()
             ? String(Int(rounded))
-            : String(format: "%.1f", rounded)
+            // The device's decimal separator ("62,5" in Spanish, French and
+            // German); every field that reads it back accepts a comma.
+            : String(format: "%.1f", locale: .current, rounded)
     }
 
     /// A display string for a stored kilogram value, e.g. "60 kg" / "132 lbs".

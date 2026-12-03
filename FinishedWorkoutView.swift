@@ -177,10 +177,12 @@ struct FinishedWorkoutView: View {
             Text(NSLocalizedString("Details", comment: "Summary: section with the workout's times, type and place"))
                 .sectionTitleStyle()
             VStack(spacing: 0) {
-                detailRow(NSLocalizedString("Start", comment: "Summary: start time"), symbol: "flag",
+                // Own keys: "Start"/"End" are buttons elsewhere ("Iniciar", "Démarrer"),
+                // while these rows name a time ("Inicio", "Début").
+                detailRow(String(localized: "summary.start", defaultValue: "Start", comment: "Summary: start time"), symbol: "flag",
                           value: workout.startDate.formatted(date: .omitted, time: .shortened))
                 Divider()
-                detailRow(NSLocalizedString("End", comment: "Summary: end time"), symbol: "flag.pattern.checkered",
+                detailRow(String(localized: "summary.end", defaultValue: "End", comment: "Summary: end time"), symbol: "flag.pattern.checkered",
                           value: workout.endDate.formatted(date: .omitted, time: .shortened))
                 Divider()
                 detailRow(NSLocalizedString("Workout type", comment: "Finished workout: the sport, e.g. Swimming"),

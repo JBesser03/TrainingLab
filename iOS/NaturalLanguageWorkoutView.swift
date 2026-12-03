@@ -123,17 +123,21 @@ struct ParsedWorkoutRequest: Equatable {
         var result = self
         let range = Self.durationRange
 
-        if words.hasAny(["shorter", "kürzer", "kuerzer"]) {
+        if words.hasAny(["shorter", "kürzer", "kuerzer", "más corto", "mas corto", "más corta", "mas corta",
+                          "plus court", "plus courte"]) {
             result.durationMinutes = max(range.lowerBound, current.durationMinutes - 15)
-        } else if words.hasAny(["longer", "länger", "laenger"]) {
+        } else if words.hasAny(["longer", "länger", "laenger", "más largo", "mas largo", "más larga", "mas larga",
+                                 "plus long", "plus longue"]) {
             result.durationMinutes = min(range.upperBound, current.durationMinutes + 15)
         } else if let minutes = change.durationMinutes {
             result.durationMinutes = minutes
         }
 
-        if words.hasAny(["harder", "tougher", "härter", "haerter", "intensiver"]) {
+        if words.hasAny(["harder", "tougher", "härter", "haerter", "intensiver", "más duro", "mas duro", "más dura",
+                          "mas dura", "más intenso", "mas intenso", "plus dur", "plus intense", "plus difficile"]) {
             result.intensity = .hard
-        } else if words.hasAny(["easier", "lighter", "leichter", "lockerer"]) {
+        } else if words.hasAny(["easier", "lighter", "leichter", "lockerer", "más fácil", "mas facil", "más suave",
+                                 "mas suave", "más ligero", "mas ligero", "plus facile", "plus léger", "plus leger"]) {
             result.intensity = .easy
         } else if let intensity = change.intensity {
             result.intensity = intensity
@@ -153,22 +157,27 @@ struct ParsedWorkoutRequest: Equatable {
     }
 }
 
-/// Maps equipment words (English and German) to `Equipment` raw values.
+/// Maps equipment words (English, German, Spanish and French) to `Equipment`
+/// raw values.
 /// Shared by the keyword parser and the Foundation Models mapping.
 enum EquipmentWord {
     static let table: [(tokens: [String], equipment: [Equipment])] = [
-        (["dumbbell", "kurzhantel"], [.dumbbells]),
-        (["barbell", "langhantel"], [.barbells, .weightBench]),
-        (["kettlebell"], [.kettlebells]),
-        (["resistance band", "band", "bänder", "widerstandsband", "fitnessband", "theraband"], [.resistanceBands]),
-        (["cable", "kabel", "kabelzug"], [.cableMaschine]),
-        (["machine", "maschine"], [.cableMaschine, .legPressMaschine, .smithMaschine]),
-        (["pull-up bar", "pullup bar", "pull up bar", "klimmzugstange"], [.pullUpBar])
+        (["dumbbell", "kurzhantel", "mancuerna", "haltère", "haltere"], [.dumbbells]),
+        (["barbell", "langhantel", "barra", "barre"], [.barbells, .weightBench]),
+        (["kettlebell", "pesa rusa"], [.kettlebells]),
+        (["resistance band", "band", "bänder", "widerstandsband", "fitnessband", "theraband",
+          "banda", "goma", "élastique", "elastique"], [.resistanceBands]),
+        (["cable", "kabel", "kabelzug", "polea", "poulie"], [.cableMaschine]),
+        (["machine", "maschine", "máquina", "maquina"], [.cableMaschine, .legPressMaschine, .smithMaschine]),
+        (["pull-up bar", "pullup bar", "pull up bar", "klimmzugstange", "barra de dominadas",
+          "barre de traction"], [.pullUpBar])
     ]
 
     /// Words that make named equipment exclusive — "leg day with a barbell"
     /// names equipment without ruling the rest out.
-    static let exclusiveWords: Set<String> = ["only", "just", "nur", "ausschließlich", "ausschliesslich"]
+    static let exclusiveWords: Set<String> = ["only", "just", "nur", "ausschließlich", "ausschliesslich",
+                                              "solo", "sólo", "solamente", "únicamente", "unicamente",
+                                              "seulement", "uniquement"]
 
     static func restriction(in text: KeywordText) -> Set<Int> {
         guard !exclusiveWords.isDisjoint(with: text.words) else { return [] }
@@ -177,20 +186,26 @@ enum EquipmentWord {
     }
 }
 
-/// Maps a spoken muscle-area word (English or German) to the catalog
-/// muscle-group raw value(s). Shared by the keyword parser and the
-/// Foundation Models mapping.
+/// Maps a spoken muscle-area word (English, German, Spanish or French) to
+/// the catalog muscle-group raw value(s). Shared by the keyword parser and
+/// the Foundation Models mapping.
 enum MuscleAreaWord {
     /// Ordered so `groups(for:)` and the keyword scan agree.
     static let table: [(tokens: [String], groups: [WorkoutCategory])] = [
-        (["arm", "bicep", "bizeps", "tricep", "trizeps"], [.arms]),
-        (["leg", "bein*", "quad", "glute", "hamstring", "gesäß", "po"], [.legs]),
-        (["back", "rücken*", "ruecken*"], [.back]),
-        (["chest", "brust*"], [.chest]),
-        (["shoulder", "schulter*"], [.shoulders]),
-        (["core", "ab", "abs", "bauch*", "rumpf*"], [.core]),
+        (["arm", "bicep", "bizeps", "tricep", "trizeps", "brazo", "bícep", "trícep", "bras"], [.arms]),
+        (["leg", "bein*", "quad", "quadricep", "glute", "hamstring", "gesäß", "po",
+          "pierna", "glúteo", "gluteo", "cuádricep", "cuadricep", "isquio*", "femoral",
+          "jambe", "fessier", "cuisse", "ischio*", "mollet"], [.legs]),
+        (["back", "rücken*", "ruecken*", "espalda", "dorsal", "dorsaux"] + frenchOnlyBack, [.back]),
+        (["chest", "brust*", "pecho", "pectoral", "pectoraux", "pec", "poitrine"], [.chest]),
+        (["shoulder", "schulter*", "hombro", "épaule", "epaule"], [.shoulders]),
+        (["core", "ab", "abs", "bauch*", "rumpf*", "abdo*", "gainage"], [.core]),
         (["cardio", "hiit", "ausdauer*"], [.cardio, .hiit])
     ]
+
+    /// "dos" is French for back but Spanish for two, so it only counts when
+    /// the app runs in French.
+    static let frenchOnlyBack: [String] = Bundle.main.preferredLocalizations.first == "fr" ? ["dos"] : []
 
     /// Groups for a single word (or a `WorkoutRequestSpec.MuscleArea` raw value).
     static func groups(for word: String) -> [Int] {
@@ -202,7 +217,9 @@ enum MuscleAreaWord {
 /// keyword parser needs. Word-based, so "warm-up" doesn't match "arm" and
 /// "backpack" doesn't match "back":
 ///  • a plain token matches the word itself plus common English/German
-///    endings ("hart" → "hartes", "arm" → "arme", "dumbbell" → "dumbbells");
+///    endings, which cover Spanish and French plurals too ("hart" →
+///    "hartes", "arm" → "arme", "dumbbell" → "dumbbells", "pierna" →
+///    "piernas");
 ///  • a token ending in `*` is a stem for German compounds ("bein*" →
 ///    "Beintraining");
 ///  • a token with a space or hyphen matches as a phrase ("full body").
@@ -333,7 +350,8 @@ final class WorkoutRequestParser {
         You convert a person's gym workout request into a structured spec. \
         Record only what the person actually says: leave duration and \
         intensity empty when they aren't stated — the app fills them in from \
-        the person's recovery. Requests may be in English or German.
+        the person's recovery. Requests may be in English, German, Spanish or \
+        French.
 
         Examples:
         "45 min upper body, dumbbells only" → focus upperBody, duration 45, onlyEquipment [dumbbells]
@@ -343,6 +361,8 @@ final class WorkoutRequestParser {
         "5x5 legs" → focus legs, targetMuscles [legs]
         "Schultern und Arme, locker" → focus upperBody, targetMuscles [shoulders, arms], intensity easy
         "30 Minuten Ganzkörper ohne Geräte" → focus fullBody, duration 30, bodyweightOnly true
+        "pecho y tríceps, pesado" → focus push, targetMuscles [chest, arms], intensity hard
+        "séance de gainage rapide à la maison" → focus core, targetMuscles [core], duration 20, bodyweightOnly true
         "an easy one after work" → areaWords [], focus fullBody, intensity easy
         "tone my glutes" → areaWords [glutes], focus legs, targetMuscles [glutes]
         """)
@@ -410,22 +430,26 @@ final class WorkoutRequestParser {
 
 /// Deterministic parser used when Apple Intelligence is unavailable (or the
 /// model call fails) — which is every iPhone older than the 15 Pro, so it
-/// understands English and German. Checked against the same evaluation
+/// understands English, German, Spanish and French. Checked against the same evaluation
 /// cases as the model (`WorkoutParserEvaluation`).
 enum KeywordWorkoutParser {
 
     static let negations: Set<String> = ["without", "no", "not", "except", "excluding", "skip", "minus", "sans",
-                                         "ohne", "kein", "keine", "keinen", "nicht", "außer", "ausser"]
+                                         "ohne", "kein", "keine", "keinen", "nicht", "außer", "ausser",
+                                         "sin", "excepto", "salvo", "sauf"]
 
     /// The focus the words name, or nil when they name none.
     static func statedFocus(in t: KeywordText) -> NLFocus? {
         if t.hasAny(["cardio", "hiit", "conditioning", "sweat", "aerobic", "ausdauer*", "kondition*"]) { return .cardio }
-        if t.hasAny(["full body", "fullbody", "full-body", "ganzkörper*", "ganzkoerper*"]) { return .fullBody }
-        if t.hasAny(["upper", "oberkörper*", "oberkoerper*"]) { return .upperBody }
-        if t.hasAny(["push", "chest", "brust*"]) { return .push }
-        if t.hasAny(["pull", "back", "rücken*", "ruecken*"]) { return .pull }
-        if t.hasAny(["leg", "squat", "lower", "bein*", "unterkörper*", "unterkoerper*"]) { return .legs }
-        if t.hasAny(["core", "abs", "bauch*", "rumpf*"]) { return .core }
+        if t.hasAny(["full body", "fullbody", "full-body", "ganzkörper*", "ganzkoerper*",
+                     "cuerpo completo", "corps entier", "corps complet"]) { return .fullBody }
+        if t.hasAny(["upper", "oberkörper*", "oberkoerper*", "tren superior", "torso", "haut du corps"]) { return .upperBody }
+        if t.hasAny(["push", "chest", "brust*", "empuje", "pecho", "poussée", "poussee", "poitrine", "pectoraux"]) { return .push }
+        if t.hasAny(["pull", "back", "rücken*", "ruecken*", "tirón", "tiron", "espalda", "tirage", "dorsaux"]
+                    + MuscleAreaWord.frenchOnlyBack) { return .pull }
+        if t.hasAny(["leg", "squat", "lower", "bein*", "unterkörper*", "unterkoerper*",
+                     "pierna", "sentadilla", "tren inferior", "jambe", "bas du corps"]) { return .legs }
+        if t.hasAny(["core", "abs", "bauch*", "rumpf*", "abdo*", "gainage"]) { return .core }
         return nil
     }
 
@@ -441,18 +465,26 @@ enum KeywordWorkoutParser {
         let focus = statedFocus(in: t) ?? .fullBody
 
         let intensity: NLIntensity?
-        if t.hasAny(["hard", "intense", "heavy", "brutal", "hart", "intensiv", "schwer", "anstrengend"]) {
+        if t.hasAny(["hard", "intense", "heavy", "brutal", "hart", "intensiv", "schwer", "anstrengend",
+                     "duro", "dura", "intenso", "intensa", "pesado", "pesada", "dur", "difficile", "lourd", "lourde"]) {
             intensity = .hard
-        } else if t.hasAny(["easy", "light", "recovery", "gentle", "leicht", "locker", "einfach", "regeneration", "entspannt"]) {
+        } else if t.hasAny(["easy", "light", "recovery", "gentle", "leicht", "locker", "einfach", "regeneration", "entspannt",
+                            "facil", "fácil", "suave", "ligero", "ligera", "tranquilo", "tranquila", "recuperación",
+                            "recuperacion", "léger", "légère", "leger", "legere", "doux", "douce", "tranquille",
+                            "récupération", "recuperation"]) {
             intensity = .easy
-        } else if t.hasAny(["moderate", "medium", "mittel", "moderat"]) {
+        } else if t.hasAny(["moderate", "medium", "mittel", "moderat", "moderado", "moderada", "modéré", "modérée",
+                            "modere", "moderee", "moyen", "moyenne"]) {
             intensity = .moderate
         } else {
             intensity = nil
         }
 
         let bodyweightOnly = t.hasAny(["no equipment", "without equipment", "bodyweight", "body weight", "at home", "home",
-                                       "ohne geräte", "ohne equipment", "ohne ausrüstung", "eigengewicht", "zuhause", "zu hause"])
+                                       "ohne geräte", "ohne equipment", "ohne ausrüstung", "eigengewicht", "zuhause", "zu hause",
+                                       "sin material", "sin equipo", "peso corporal", "en casa",
+                                       "sans matériel", "sans materiel", "sans équipement", "sans equipement",
+                                       "poids du corps", "à la maison", "a la maison", "maison"])
 
         // Muscle areas: negated mentions ("without arms", "ohne Bizeps") are
         // exclusions, the rest are targets, kept in the order they were named.
@@ -486,8 +518,8 @@ enum KeywordWorkoutParser {
     }
 
     /// Minutes from "45 min", "1.5 hours", "an hour", "eine Stunde", "halbe
-    /// Stunde" or "quick"; a bare number only when it isn't a set/rep count
-    /// ("5x5", "3 sets of 10"). Clamped to `ParsedWorkoutRequest.durationRange`.
+    /// Stunde", "media hora", "une heure" or "quick"; a bare number only when
+    /// it isn't a set/rep count ("5x5", "3 sets of 10", "3 series de 10"). Clamped to `ParsedWorkoutRequest.durationRange`.
     static func duration(in t: KeywordText) -> Int? {
         func clamped(_ minutes: Double) -> Int {
             let range = ParsedWorkoutRequest.durationRange
@@ -500,19 +532,20 @@ enum KeywordWorkoutParser {
             return Double(t.text[range].replacingOccurrences(of: ",", with: "."))
         }
 
-        if let hours = firstMatch(#"(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours|std|stunde|stunden)\b"#) {
+        if let hours = firstMatch(#"(\d+(?:[.,]\d+)?)\s*(?:h|hr|hrs|hour|hours|std|stunde|stunden|hora|horas|heure|heures)\b"#) {
             return clamped(hours * 60)
         }
-        if let minutes = firstMatch(#"(\d+)\s*(?:m|min|mins|minute|minutes|minuten)\b"#) {
+        if let minutes = firstMatch(#"(\d+)\s*(?:m|min|mins|minute|minutes|minuten|minuto|minutos)\b"#) {
             return clamped(minutes)
         }
-        if t.hasAny(["half an hour", "halbe stunde"]) { return 30 }
-        if t.hasAny(["an hour", "one hour", "eine stunde"]) { return 60 }
-        if let bare = firstMatch(#"(?<![\d.,x×])(?<!of\s)(?<!x\s)(\d{2,3})(?![\d.,]|\s*(?:x|×|reps?\b|sets?\b|sätze\b|wdh\b|kg\b|lbs?\b))"#) {
+        if t.hasAny(["half an hour", "halbe stunde", "media hora", "demi-heure", "demi heure"]) { return 30 }
+        if t.hasAny(["an hour", "one hour", "eine stunde", "una hora", "une heure"]) { return 60 }
+        if let bare = firstMatch(#"(?<![\d.,x×])(?<!of\s)(?<!de\s)(?<!x\s)(\d{2,3})(?![\d.,]|\s*(?:x|×|reps?\b|sets?\b|sätze\b|wdh\b|series\b|séries\b|kg\b|lbs?\b))"#) {
             return clamped(bare)
         }
         // No stem here: "kurz*" would read "Kurzhanteln" as "kurz".
-        if t.hasAny(["quick", "short", "kurz", "schnell"]) { return 20 }
+        if t.hasAny(["quick", "short", "kurz", "schnell", "rápido", "rápida", "rapido", "rapida", "corto", "corta",
+                     "rapide", "court", "courte", "express"]) { return 20 }
         return nil
     }
 }
