@@ -380,7 +380,7 @@ extension AppTheme.Spec {
 
     /// Soft neutrals like a wedding palette: blush-nude buttons with dark
     /// text — white can't be read on them — taupe links, ivory linen cards.
-    /// Rounded. The default.
+    /// Rounded.
     static let earth = Self(
         name: NSLocalizedString("Earth", comment: "Style name: nude, linen and taupe"),
         character: NSLocalizedString("Cozy", comment: "Style: its soft font and warm earth tones"),
@@ -391,25 +391,26 @@ extension AppTheme.Spec {
         // Blush to champagne.
         tint: Tint(colors: .wheel(hue: 35, shift: 30, chroma: 0.05)))
 
-    /// Clear sky blue, SF Pro.
+    /// Soft sky blue with dark button text, SF Pro.
     static let ocean = Self(
         name: NSLocalizedString("Ocean", comment: "Style name"),
         character: NSLocalizedString("Clean", comment: "Style: its font, SF Pro"),
         typography: Typography(design: .default, width: .standard, titleWeight: .bold, numberWeight: .bold),
         geometry: Geometry(cardRadius: 14, controlRadius: 12, outlinedControls: false),
-        accent: Pair(0x1A5BC4, 0x6FA8F5), fill: Pair(0x1A5BC4, 0x2563D0), onFill: Pair(0xFFFFFF, 0xFFFFFF),
-        neutrals: .tinted(hue: 255, chroma: 0.022),
-        tint: Tint(colors: .wheel(hue: 258, shift: -40, chroma: 0.16)))
+        accent: Pair(0x295788, 0x96C2F3), fill: Pair(0x7DA8D9, 0x7DA8D9), onFill: Pair(0x051A36, 0x051A36),
+        neutrals: .tinted(hue: 252, chroma: 0.020),
+        tint: Tint(colors: .wheel(hue: 252, shift: -35, chroma: 0.09)))
 
-    /// Saturated violet; tall, tight and heavy, blocky like a scoreboard.
+    /// Lavender with dark button text; tall, tight and heavy, blocky like a
+    /// scoreboard.
     static let indigo = Self(
         name: NSLocalizedString("Indigo", comment: "Style name"),
         character: NSLocalizedString("Athletic", comment: "Style: its font, SF Pro Condensed"),
         typography: Typography(design: .default, width: .condensed, titleWeight: .heavy, numberWeight: .heavy),
         geometry: Geometry(cardRadius: 10, controlRadius: 8, outlinedControls: false),
-        accent: Pair(0x4038C9, 0xA9A5FF), fill: Pair(0x4038C9, 0x5148E0), onFill: Pair(0xFFFFFF, 0xFFFFFF),
-        neutrals: .tinted(hue: 285, chroma: 0.040),
-        tint: Tint(colors: .wheel(hue: 279, shift: -16, chroma: 0.20)))
+        accent: Pair(0x524893, 0xBCB4F4), fill: Pair(0xA097D9, 0xA097D9), onFill: Pair(0x1A113D, 0x1A113D),
+        neutrals: .tinted(hue: 290, chroma: 0.028),
+        tint: Tint(colors: .wheel(hue: 288, shift: -20, chroma: 0.10)))
 
     /// Dusty rose: greyed, vintage rose buttons with dark text (white can't
     /// be read on them), a deep rose accent and a quiet rose page.
@@ -422,16 +423,17 @@ extension AppTheme.Spec {
         neutrals: .tinted(hue: 5, chroma: 0.026),
         tint: Tint(colors: .wheel(hue: 11, shift: 38, chroma: 0.088)))
 
-    /// Terracotta on warm peach, in New York serif: the editorial one.
+    /// Soft apricot terracotta with dark button text, in New York serif: the
+    /// editorial one. The default.
     static let clay = Self(
         name: NSLocalizedString("Clay", comment: "Style name"),
         character: NSLocalizedString("Serif", comment: "Style: its font, New York"),
         typography: Typography(design: .serif, width: .standard, titleWeight: .bold, numberWeight: .semibold),
         geometry: Geometry(cardRadius: 16, controlRadius: 100, outlinedControls: false),
-        accent: Pair(0x973D1B, 0xEC9068), fill: Pair(0x973D1B, 0xA3461F), onFill: Pair(0xFFFFFF, 0xFFFFFF),
-        neutrals: .tinted(hue: 55, chroma: 0.028),
+        accent: Pair(0x86422A, 0xF2AA8B), fill: Pair(0xDD9275, 0xDD9275), onFill: Pair(0x301409, 0x301409),
+        neutrals: .tinted(hue: 55, chroma: 0.024),
         // Terracotta to amber.
-        tint: Tint(colors: .wheel(hue: 38, shift: 34, chroma: 0.14)))
+        tint: Tint(colors: .wheel(hue: 40, shift: 32, chroma: 0.095)))
 
     /// Black, white and neutral grey in SF Mono, with sharp corners and
     /// outlined buttons. Near-black, and near-white in dark mode, so its
