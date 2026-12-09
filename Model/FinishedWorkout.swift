@@ -33,18 +33,10 @@ import HealthKit
     var additionalDataStorage: Data = Data()
     
     var additionalData: WorkoutAdditionalData {
-        get {
-            guard !additionalDataStorage.isEmpty,
-            let decoded = try? JSONDecoder().decode(WorkoutAdditionalData.self, from: additionalDataStorage)
-            else { return .none }
-            
-            return decoded
-        }
+        get { StoredBlob.decode(WorkoutAdditionalData.self, from: additionalDataStorage) ?? .none }
         set {
-            if let encoded = try? JSONEncoder().encode(newValue) {
+            if let encoded = StoredBlob.encode(newValue, replacing: additionalDataStorage) {
                 additionalDataStorage = encoded
-            } else {
-                additionalDataStorage = Data()
             }
         }
     }
@@ -121,22 +113,15 @@ import HealthKit
     private var loggingDetailsData: Data = Data()
 
     var loggingDetails: SessionLog {
-        get {
-            guard !loggingDetailsData.isEmpty,
-                  let decoded = try? JSONDecoder().decode(SessionLog.self, from: loggingDetailsData)
-            else { return SessionLog() }
-            return decoded
-        }
+        get { StoredBlob.decode(SessionLog.self, from: loggingDetailsData) ?? SessionLog() }
         set {
-            if let encoded = try? JSONEncoder().encode(newValue) {
+            if let encoded = StoredBlob.encode(newValue, replacing: loggingDetailsData) {
                 loggingDetailsData = encoded
-            } else {
-                loggingDetailsData = Data()
             }
         }
     }
 
-    @Relationship(deleteRule: .noAction, inverse: \Exercise.finishedWorkouts)
+    @Relationship(deleteRule: .nullify, inverse: \Exercise.finishedWorkouts)
     var exercises: [Exercise]?
     
     public init(id: String = UUID().uuidString, endDate: Date, name: String, startDate: Date, muscleGroup: Int, workoutLocation: Int = HKWorkoutSessionLocationType.unknown.rawValue, workoutType: Int = Int(HKWorkoutActivityType.other.rawValue), healthKitWorkout: UUID? = nil, caloriesBurned: Double? = nil, additionalData: WorkoutAdditionalData = .none, exercisesSequenceID: [String], exercises: [Exercise] = []) {
@@ -156,10 +141,47 @@ import HealthKit
     }
 }
 
+/// Reads and writes the JSON blobs that hold structured values in a model
+/// (`SessionLog`, `ExercisePlan`s, `WorkoutAdditionalData`).
+///
+/// A blob a newer version wrote (with a case or field this one doesn't know)
+/// may not decode here, so its getter reads a default. Code that changes one
+/// field and writes the value back would then replace the newer data with
+/// that default, and iCloud would carry the loss to every device. So a blob
+/// this version can't read is never overwritten.
+enum StoredBlob {
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) -> T? {
+        guard !data.isEmpty else { return nil }
+        return try? JSONDecoder().decode(type, from: data)
+    }
+
+    /// The data to store for `value`; nil to leave `current` as it is,
+    /// because it holds a value this version can't read, or `value` already.
+    /// Skipping an unchanged value also keeps the record from being exported
+    /// to iCloud again.
+    static func encode<T: Codable & Equatable>(_ value: T, replacing current: Data) -> Data? {
+        if !current.isEmpty {
+            guard let stored = decode(T.self, from: current) else {
+                appLogError("Kept a stored \(T.self) this version can't read instead of overwriting it")
+                return nil
+            }
+            if stored == value { return nil }
+        }
+        return try? JSONEncoder().encode(value)
+    }
+}
+
 /// What a logged set was. Only working sets count toward volume, PRs and
 /// the weight the next session starts from.
 enum SetKind: String, Codable, Hashable {
     case working, warmup, drop
+
+    // A kind a newer version added reads as a working set, instead of making
+    // the session's whole log unreadable.
+    init(from decoder: Decoder) throws {
+        let rawValue = try decoder.singleValueContainer().decode(String.self)
+        self = SetKind(rawValue: rawValue) ?? .working
+    }
 }
 
 /// Extra facts about one logged set, index-aligned with `setWeights`.
@@ -170,6 +192,18 @@ struct SetDetail: Codable, Hashable {
     /// How long a timed set (a plank, a hang) was held, in seconds; nil for
     /// sets done by reps.
     var seconds: Int?
+}
+
+extension SetDetail {
+    // Tolerant of missing keys, like `SessionLog`: the synthesized decoder
+    // requires `kind` despite its default, so a field dropped or renamed
+    // later would make every stored log unreadable.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try container.decodeIfPresent(SetKind.self, forKey: .kind) ?? .working
+        repsInReserve = try container.decodeIfPresent(Int.self, forKey: .repsInReserve)
+        seconds = try container.decodeIfPresent(Int.self, forKey: .seconds)
+    }
 }
 
 /// Everything a session logged besides weights and reps.

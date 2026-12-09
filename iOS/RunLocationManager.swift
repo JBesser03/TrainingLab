@@ -76,7 +76,9 @@ final class RunLocationManager: NSObject, ObservableObject, CLLocationManagerDel
             discard()
             return false
         }
-        Task { await finishAsync(activityType: activityType, start: start, end: end, watchRecorded: watchRecorded) }
+        BackgroundWork.run("Save route to Health") {
+            await self.finishAsync(activityType: activityType, start: start, end: end, watchRecorded: watchRecorded)
+        }
         return true
     }
 

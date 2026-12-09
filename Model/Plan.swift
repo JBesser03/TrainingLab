@@ -138,7 +138,7 @@ import CoreData
         }
     }
     
-    @Relationship(deleteRule: .noAction, inverse: \Workout.plan)
+    @Relationship(deleteRule: .nullify, inverse: \Workout.plan)
     var workouts: [Workout]?
     
     public init(id: String = UUID().uuidString, goal: Int, infoText: String, muscleGroup: Int, name: String, isNew: Bool = true, isSaved: Bool = false, difficultyInt: Int = 2, workouts: [Workout] = [], interval: [String: Date], intervalType: String, notificationIDs: [String] = [], isUserGenerated: Bool = false, workoutsSequenceIDs: [String] = [], finishedWorkoutsSequence: [String] = [], workoutsInPlan: [Workout] = []) {

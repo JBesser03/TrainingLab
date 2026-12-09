@@ -614,6 +614,12 @@ struct RecoveryMetricsProvider {
     /// app's own workouts, from the phone or the watch extension, are skipped —
     /// they're already in the SwiftData history.
     func externalWorkouts(from start: Date, to end: Date) async -> [ExternalWorkout] {
+        await loadExternalWorkouts(from: start, to: end) ?? []
+    }
+
+    /// The same, or nil when Health couldn't answer — while the iPhone is
+    /// locked its data is protected — so a caller keeping a copy can keep it.
+    func loadExternalWorkouts(from start: Date, to end: Date) async -> [ExternalWorkout]? {
         #if DEBUG
         // The simulator has no other fitness apps; the debug toggle stands in
         // two so goals and History can be exercised.
@@ -625,7 +631,11 @@ struct RecoveryMetricsProvider {
         let predicate = HKQuery.predicateForSamples(withStart: start, end: end, options: [])
         return await withCheckedContinuation { continuation in
             let query = HKSampleQuery(sampleType: .workoutType(), predicate: predicate,
-                                      limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, _ in
+                                      limit: HKObjectQueryNoLimit, sortDescriptors: nil) { _, samples, error in
+                guard error == nil else {
+                    continuation.resume(returning: nil)
+                    return
+                }
                 let workouts = (samples as? [HKWorkout] ?? [])
                     .filter { ownBundle.isEmpty || !$0.sourceRevision.source.bundleIdentifier.hasPrefix(ownBundle) }
                     .map { workout in

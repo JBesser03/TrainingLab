@@ -73,7 +73,13 @@ final class GoalReminderScheduler: ObservableObject {
             appLog("Goal reminders: could not fetch history: \(error)")
             return
         }
-        let external = await externalWorkoutsThisWeek()
+        // Counted as none, unreadable workouts made the widget show too
+        // little and scheduled reminders for goals already met; the next
+        // refresh (at the latest when the app is opened) catches up instead.
+        guard let external = await loadExternalWorkoutsThisWeek() else {
+            appLog("Goal reminders: Health data unavailable, keeping the widget and reminders as they are")
+            return
+        }
         await refresh(goals: SettingsManager.shared.weeklyGoals, history: history, external: external)
     }
 
@@ -83,8 +89,14 @@ final class GoalReminderScheduler: ObservableObject {
         // Every path that changes goal progress funnels through here, so the
         // widget's snapshot is kept current from the same place.
         WeeklyGoalsWidgetSync.publish(goals: goals, history: history, external: external)
-        await refreshTask?.value
-        let task = Task { await performRefresh(goals: goals, history: history, external: external) }
+        // Each refresh waits for the one before it. Waiting here and then
+        // starting a task let two callers that waited on the same refresh
+        // run at once, and the one with older data could finish last.
+        let previous = refreshTask
+        let task = Task {
+            await previous?.value
+            await performRefresh(goals: goals, history: history, external: external)
+        }
         refreshTask = task
         await task.value
     }

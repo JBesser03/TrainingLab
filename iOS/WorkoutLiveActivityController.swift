@@ -24,6 +24,10 @@ final class WorkoutLiveActivityController {
     static let shared = WorkoutLiveActivityController()
 
     private var activity: Activity<WorkoutActivityAttributes>?
+    /// The last update or end handed to ActivityKit. Each waits for the one
+    /// before it: as separate tasks they could run in any order, and an older
+    /// state landing last left the card on a finished exercise.
+    private var lastCall: Task<Void, Never>?
 
     private init() {}
 
@@ -58,15 +62,20 @@ final class WorkoutLiveActivityController {
 
     func update(_ state: WorkoutActivityAttributes.ContentState) {
         guard let activity else { return }
-        Task {
-            await activity.update(ActivityContent(state: state, staleDate: staleDate(for: state)))
+        let content = ActivityContent(state: state, staleDate: staleDate(for: state))
+        let previous = lastCall
+        lastCall = Task {
+            await previous?.value
+            await activity.update(content)
         }
     }
 
     func end() {
         guard let activity else { return }
         self.activity = nil
-        Task {
+        let previous = lastCall
+        lastCall = Task {
+            await previous?.value
             await activity.end(nil, dismissalPolicy: .immediate)
         }
     }

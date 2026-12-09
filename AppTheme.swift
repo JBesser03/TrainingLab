@@ -313,6 +313,31 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         return shade.rgb
     }
 
+    /// A color for one of a chart's categories: 0 is the accent itself, 1…4
+    /// other hues, 5 a quiet grey for "other". The hues go round the wheel
+    /// from the accent's in steps of 144°, so all five sit 72° apart and
+    /// neighbors in a stacked bar are 144° apart; lightness alternates around
+    /// the style's so neighbors differ in that as well. Muted to match the
+    /// pastel styles. They aren't held to text contrast, so a chart using
+    /// them names its categories too. Graphite, without a hue of its own,
+    /// starts from slate behind its black/white accent.
+    func chartShade(_ index: Int, for traits: UITraitCollection) -> RGB {
+        let index = min(max(index, 0), 5)
+        let accent = rgb(.accent, for: traits)
+        guard index > 0 else { return accent }
+        let dark = traits.userInterfaceStyle == .dark
+        let base = OKLCH(accent)
+        let tinted = followsColorIntensity
+        let hue = tinted ? base.h : 250
+        if index == 5 { return OKLCH(l: dark ? 0.56 : 0.66, c: tinted ? 0.012 : 0, h: hue).rgb }
+        // Lightness in light and dark mode: in turn lighter and darker.
+        let lightness: [(light: Double, dark: Double)] = [(0.64, 0.70), (0.50, 0.84), (0.70, 0.62), (0.56, 0.78)]
+        let step = lightness[index - 1]
+        // A quiet accent (Earth, Graphite) still gets enough color to tell apart.
+        let chroma = tinted ? min(max(base.c, 0.09), 0.12) : 0.09
+        return OKLCH(l: dark ? step.dark : step.light, c: chroma, h: hue + 144 * Double(index)).rgb
+    }
+
     /// Cards and text: derived from the style's hue, or its exact greys.
     private func neutral(_ role: Role, dark: Bool, subtle: Bool) -> RGB {
         func step(_ lightness: (light: Double, dark: Double)) -> Double { dark ? lightness.dark : lightness.light }

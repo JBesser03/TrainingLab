@@ -52,6 +52,7 @@ enum PhoneWorkoutHealthWriter {
     /// denied) are logged, never surfaced — the history entry is already saved.
     /// `pauses` become pause/resume events, so Health counts only the active
     /// time; `energyKcal` should be estimated over that same active time.
+    @MainActor
     static func save(activityType: HKWorkoutActivityType,
                      locationType: HKWorkoutSessionLocationType,
                      start: Date,
@@ -60,7 +61,7 @@ enum PhoneWorkoutHealthWriter {
                      energyKcal: Double?) {
         let pauses = normalizedPauses(pauses, start: start, end: end)
         guard activeDuration(start: start, end: end, pauses: pauses) >= minimumDuration else { return }
-        Task.detached {
+        BackgroundWork.run("Save workout to Health") {
             do {
                 let store = HKHealthStore.shared
                 let configuration = HKWorkoutConfiguration()
@@ -103,7 +104,7 @@ enum PhoneWorkoutHealthWriter {
                 _ = try await builder.finishWorkout()
                 appLog("Saved phone workout to Health")
             } catch {
-                appLog("Saving phone workout to Health failed: \(error)")
+                appLogError("Saving phone workout to Health failed: \(error)")
             }
         }
     }

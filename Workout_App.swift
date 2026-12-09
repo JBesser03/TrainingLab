@@ -26,10 +26,7 @@ struct Workout_App: App {
         #if DEBUG
         // Screenshot demo data stays on the device, never in iCloud.
         if ProcessInfo.processInfo.arguments.contains("-UITestSeedDemoData"),
-           let local = try? ModelContainer(
-               for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
-               configurations: ModelConfiguration(cloudKitDatabase: .none)
-           ) {
+           let local = try? ModelContainer.trainingLab(ModelConfiguration(cloudKitDatabase: .none)) {
             return local
         }
         #endif
@@ -38,10 +35,7 @@ struct Workout_App: App {
             let config = ModelConfiguration(
                 cloudKitDatabase: .private("iCloud.com.traininglab")
             )
-            let container = try ModelContainer(
-                for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
-                configurations: config
-            )
+            let container = try ModelContainer.trainingLab(config)
             appLog("✅ CloudKit model container created successfully")
             return container
         } catch {
@@ -50,10 +44,7 @@ struct Workout_App: App {
                 // `.none` explicitly: the default (`.automatic`) picks up the
                 // iCloud container from the entitlements and retries CloudKit.
                 let localConfig = ModelConfiguration(cloudKitDatabase: .none)
-                let localContainer = try ModelContainer(
-                    for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
-                    configurations: localConfig
-                )
+                let localContainer = try ModelContainer.trainingLab(localConfig)
                 appLog("✅ Local model container created successfully")
                 return localContainer
             } catch {
@@ -61,10 +52,7 @@ struct Workout_App: App {
                 do {
                     let memoryConfig = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
                     isUsingTemporaryStore = true
-                    return try ModelContainer(
-                        for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
-                        configurations: memoryConfig
-                    )
+                    return try ModelContainer.trainingLab(memoryConfig)
                 } catch {
                     fatalError("Cannot create any model container: \(error)")
                 }
@@ -77,7 +65,12 @@ struct Workout_App: App {
         // exists: they delete records, and a view that already fetched one of
         // them crashes SwiftData on its next read. (This used to run from
         // TabBarView.onAppear, after the tabs had already queried.)
-        firstLaunch(modelContext: Self.sharedContainer.mainContext)
+        // Not on the temporary store: seeding it would set the run-once flags,
+        // and the real store would then never be seeded or migrated.
+        let container = Self.sharedContainer
+        if !Self.isUsingTemporaryStore {
+            firstLaunch(modelContext: container.mainContext)
+        }
         #if DEBUG
         DemoData.seedIfRequested(into: Self.sharedContainer.mainContext)
         #endif

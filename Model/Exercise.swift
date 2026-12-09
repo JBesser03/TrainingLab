@@ -120,10 +120,15 @@ import HealthKit
         return true
     }
 
-    @Relationship(deleteRule: .noAction)
+    // Nullify: a deleted record is taken out of the other side's list.
+    // SwiftData did that under no action too (tested: `SchemaTests`), but no
+    // action means "leave the other side alone" in Core Data's terms, so the
+    // models now say what they rely on. Not part of the store's hash, so no
+    // migration; allowed with CloudKit.
+    @Relationship(deleteRule: .nullify)
     var workouts: [Workout]?
     
-    @Relationship(deleteRule: .noAction)
+    @Relationship(deleteRule: .nullify)
     var finishedWorkouts: [FinishedWorkout]?
     
     public init(id: String = UUID().uuidString, difficultyInt: Int, equipment: [Int], muscleGroup: Int, name: String, workout: [Workout] = []) {

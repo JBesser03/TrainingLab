@@ -25,6 +25,9 @@ enum HealthGoalObserver {
     /// on the very first launch the query fails until the user has answered.
     static func start(container: ModelContainer, healthStore: HKHealthStore = .shared) {
         guard HKHealthStore.isHealthDataAvailable() else { return }
+        // The temporary store has no history: the widget would show this
+        // week as empty and reminders would fire for goals already met.
+        guard !Workout_App.isUsingTemporaryStore else { return }
         if let query { healthStore.stop(query) }
 
         let query = HKObserverQuery(sampleType: .workoutType(), predicate: nil) { _, completionHandler, error in

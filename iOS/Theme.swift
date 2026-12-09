@@ -59,6 +59,12 @@ enum Theme {
         Color(uiColor: UIColor { traits in traits.appTheme.tone(index, for: traits).uiColor })
     }
 
+    /// A chart category's color (`AppTheme.chartShade`): 0 is the accent,
+    /// 5 the grey for "other".
+    static func chartShade(_ index: Int) -> Color {
+        Color(uiColor: UIColor { traits in traits.appTheme.chartShade(index, for: traits).uiColor })
+    }
+
     private static func gradient(_ start: AppTheme.Role, _ end: AppTheme.Role) -> LinearGradient {
         LinearGradient(colors: [Color(uiColor: AppTheme.themed(start)), Color(uiColor: AppTheme.themed(end))],
                        startPoint: .topLeading, endPoint: .bottomTrailing)

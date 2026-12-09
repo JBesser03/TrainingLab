@@ -20,7 +20,10 @@ struct ProtocolView: View {
     @State private var sortType: SortType = .dateNewest
     /// Workouts other apps saved to Apple Health, minus the sessions TrainingLab
     /// recorded itself. Weekly goals count them, so History shows them too.
+    /// Matched here, once per load, rather than on every redraw.
     @State private var externalWorkouts: [ExternalWorkout] = []
+    /// Loaded at launch, so the totals are complete when History first opens.
+    private let healthWorkouts = ExternalWorkoutStore.shared
     @AppStorage("historyShowsOtherApps") private var showsOtherApps = true
     
     /// Everything History lists; the stats count the same.
@@ -111,10 +114,10 @@ struct ProtocolView: View {
                 let category = WorkoutCategory(rawValue: workout.muscleGroup)
                 let area = category.flatMap { $0 == .undefined ? nil : $0.displayName }
                 return TimeEntry(id: item.id, start: item.startDate, duration: item.duration,
-                                 activity: item.activityName, area: area)
-            case .external:
+                                 activity: item.activityName, activityType: workout.workoutType, area: area)
+            case .external(let workout):
                 return TimeEntry(id: item.id, start: item.startDate, duration: item.duration,
-                                 activity: item.activityName, area: nil)
+                                 activity: item.activityName, activityType: workout.activityType, area: nil)
             }
         }
     }
@@ -193,10 +196,14 @@ struct ProtocolView: View {
                 .padding(.top, 8)
             }
         }
-        .refreshable { await loadExternalWorkouts() }
-        // Again when the own history changes: a workout just finished here
-        // may be the same session another app recorded.
-        .task(id: finishedWorkouts.count) { await loadExternalWorkouts() }
+        .refreshable { await healthWorkouts.refresh() }
+        // A workout just finished here may be the same session another app
+        // recorded.
+        .onChange(of: healthWorkouts.revision, initial: true) { matchExternalWorkouts() }
+        .onChange(of: finishedWorkouts.count) { matchExternalWorkouts() }
+        // Brought up to date in the background on each visit, and when the own
+        // history changes; History shows what's loaded meanwhile.
+        .task(id: finishedWorkouts.count) { await healthWorkouts.refresh() }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 NavigationLink {
@@ -227,9 +234,49 @@ struct ProtocolView: View {
         .searchable(text: $searchText, prompt: "Search for workouts")
     }
 
-    private func loadExternalWorkouts() async {
-        let all = await RecoveryMetricsProvider().externalWorkouts(from: .distantPast, to: .now)
-        externalWorkouts = ExternalWorkout.distinct(all, from: finishedWorkouts)
+    private func matchExternalWorkouts() {
+        externalWorkouts = ExternalWorkout.distinct(healthWorkouts.workouts, from: finishedWorkouts)
+    }
+}
+
+/// Every workout other apps saved to Apple Health, for History. Loading them
+/// all can take a few seconds, so it starts at launch (`TabBarView`) instead
+/// of when History opens, where the totals jumped once Health answered.
+@MainActor @Observable
+final class ExternalWorkoutStore {
+    static let shared = ExternalWorkoutStore()
+
+    private(set) var workouts: [ExternalWorkout] = []
+    /// Counts the loads, for views that derive something from `workouts`.
+    private(set) var revision = 0
+    @ObservationIgnored private var loading: Task<Void, Never>?
+
+    /// Loads them again, or waits for the load already under way. Kept only
+    /// in memory: nothing of it is saved or leaves the device.
+    func refresh() async {
+        if let loading { return await loading.value }
+        // Asking before Health access was ever requested never gets an answer.
+        guard Self.healthAccessAsked else { return }
+        // Unstructured, so a caller that's cancelled (History closed) doesn't
+        // cancel the load the others wait for. On the main actor, so it starts
+        // only after `loading` is set.
+        let load = Task {
+            // When Health can't answer, the last list stays.
+            if let loaded = await RecoveryMetricsProvider().loadExternalWorkouts(from: .distantPast, to: .now) {
+                workouts = loaded
+                revision += 1
+            }
+            loading = nil
+        }
+        loading = load
+        await load.value
+    }
+
+    private static var healthAccessAsked: Bool {
+        #if DEBUG
+        if DebugHealthData.isEnabled { return true }
+        #endif
+        return HKHealthStore.shared.authorizationStatus(for: .workoutType()) != .notDetermined
     }
 }
 

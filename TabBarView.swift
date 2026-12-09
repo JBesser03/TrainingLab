@@ -159,6 +159,8 @@ struct TabBarView: View {
                 WorkoutLiveActivityController.shared.endAll()
             }
         }
+        // History's workouts from other apps, ready before the tab is opened.
+        .task { await ExternalWorkoutStore.shared.refresh() }
         // Debounced: an iCloud import can deliver many workouts in a row, and
         // a changed count cancels the pending refresh.
         .task(id: finishedWorkouts.count) {

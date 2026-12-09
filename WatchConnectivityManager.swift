@@ -516,14 +516,31 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     /// copies (`transferUserInfo`, the application context) and the other
     /// device's periodic status can still arrive after the end. Taking one
     /// restarted the workout: the iPhone showed it again and sent it back,
-    /// and the watch began a new session for it.
-    private var endedWorkouts: [String: Date] = [:]
+    /// and the watch began a new session for it. Kept across launches (a
+    /// queued copy is often delivered at the next launch), for a day.
+    private var endedWorkouts: [String: Date] = [:] {
+        didSet { UserDefaults.standard.set(endedWorkouts, forKey: Self.endedWorkoutsDefaultsKey) }
+    }
+    private static let endedWorkoutsDefaultsKey = "watchSyncEndedWorkouts"
+    /// When the newest workout state applied for each workout was sent. Each
+    /// event can arrive up to three times (message, application context,
+    /// queued transfer), in any order; without this, a late copy of a pause
+    /// paused a workout again that had been resumed since. All of these
+    /// times come from the other device's clock, so they compare.
+    private var lastAppliedSendTime: [String: Date] = [:]
     private var pendingReplies: [String: (([String: Any]) -> Void)] = [:]
+
+    /// Sent with every message, so a later version can tell what the other
+    /// device's version sends. Raise it when a payload changes shape.
+    static let protocolVersion = 1
     
     // MARK: - Initialization
     
     private override init() {
         super.init()
+        let dayAgo = Date().addingTimeInterval(-24 * 3600)
+        let ended = UserDefaults.standard.dictionary(forKey: Self.endedWorkoutsDefaultsKey) as? [String: Date] ?? [:]
+        endedWorkouts = ended.filter { $0.value > dayAgo }
         #if os(watchOS)
         if let data = UserDefaults.standard.data(forKey: Self.workoutLibraryDefaultsKey) {
             workoutLibrary = try? JSONDecoder().decode(WatchLibrary.self, from: data)
@@ -703,8 +720,12 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     }
     
     /// Request synchronization from the other device
+    /// Not via the application context: that one slot holds this device's
+    /// last workout state for the other device, and a request (sent at every
+    /// launch and activation) took its place there. The other device answers
+    /// a request only while reachable anyway; the next activation asks again.
     func requestSync() {
-        sendMessage(type: .requestSync, payload: [:])
+        sendMessage(type: .requestSync, payload: [:], useContextFallback: false)
     }
     
     // MARK: - Private Sending Methods
@@ -735,22 +756,9 @@ class WatchConnectivityManager: NSObject, ObservableObject {
            session.activationState == .activated {
             payload["messageType"] = messageType.rawValue
             payload["sendTime"] = Date()
+            payload["protocolVersion"] = Self.protocolVersion
             session.transferUserInfo(payload)
         }
-    }
-    
-    private func sendTimerState(_ state: TimerState) {
-        guard let data = try? JSONEncoder().encode(state) else {
-            lastError = "Failed to encode timer state"
-            return
-        }
-        
-        let payload: [String: Any] = [
-            "timerState": data,
-            "timestamp": Date()
-        ]
-        
-        sendMessage(type: .timerSync, payload: payload)
     }
     
     private func sendHealthMetrics(_ metrics: HealthMetrics) {
@@ -784,6 +792,7 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         var message = payload
         message["messageType"] = type.rawValue
         message["sendTime"] = Date()
+        message["protocolVersion"] = Self.protocolVersion
 
         // Try immediate delivery first. The handlers are `@Sendable`:
         // WatchConnectivity calls them on its own queue and doesn't annotate
@@ -883,11 +892,20 @@ class WatchConnectivityManager: NSObject, ObservableObject {
               let workoutState = try? JSONDecoder().decode(WorkoutState.self, from: workoutStateData) else {
             return
         }
+        let sentAt = message["sendTime"] as? Date
+        if type != .workoutEnd,
+           Self.isOutdated(sentAt: sentAt, lastApplied: lastAppliedSendTime[workoutState.workoutId]) {
+            appLog("Ignoring out-of-date \(type.rawValue) of workout \(workoutState.workoutId)")
+            return
+        }
         if type == .workoutEnd {
             noteEnded(workoutState)
         } else if Self.belongsToEndedSession(workoutState, endedAt: endedWorkouts[workoutState.workoutId]) {
             appLog("Ignoring state of ended workout \(workoutState.workoutId)")
             return
+        }
+        if let sentAt {
+            lastAppliedSendTime[workoutState.workoutId] = max(sentAt, lastAppliedSendTime[workoutState.workoutId] ?? sentAt)
         }
 
         // The watch's periodic status (every few seconds) may have been sent
@@ -905,6 +923,13 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     private func noteEnded(_ state: WorkoutState) {
         guard !state.workoutId.isEmpty else { return }
         endedWorkouts[state.workoutId] = Date()
+    }
+
+    /// Whether a workout state sent at `sentAt` is older than one already
+    /// applied. An end is never dropped this way (the caller checks).
+    nonisolated static func isOutdated(sentAt: Date?, lastApplied: Date?) -> Bool {
+        guard let sentAt, let lastApplied else { return false }
+        return sentAt < lastApplied
     }
 
     /// Whether `state` reports a session as running that ended at `endedAt`.
@@ -954,7 +979,6 @@ class WatchConnectivityManager: NSObject, ObservableObject {
     private func handleSyncRequest() {
         // Send current state to requesting device
         sendWorkoutState(currentWorkoutState, messageType: .workoutState)
-        sendTimerState(currentTimerState)
         sendHealthMetrics(latestHealthMetrics)
         #if os(iOS)
         // The watch asks whenever its workout list appears.
@@ -1029,10 +1053,15 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         #endif
     }
     
-    /// Force sync all current state
+    /// Force sync all current state.
+    ///
+    /// No `.timerSync`: nothing keeps a timer state to send, and sent after
+    /// the workout state it took that state's place in the application
+    /// context (one slot, last write wins), so a device that wasn't reachable
+    /// never got the workout state. Incoming `.timerSync` from older versions
+    /// is still accepted.
     func forceSyncAllState() {
         sendWorkoutState(currentWorkoutState, messageType: .workoutState)
-        sendTimerState(currentTimerState)
         sendHealthMetrics(latestHealthMetrics)
     }
 

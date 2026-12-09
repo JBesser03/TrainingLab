@@ -3,11 +3,13 @@
 //  Workout App (iOS)
 //
 //  Where the training time went: History's duration total, opened up into
-//  time over weeks or months and the share of each activity and area.
+//  time over weeks or months, split by kind of training, and the share of
+//  each activity and area.
 //
 
 import SwiftUI
 import Charts
+import HealthKit
 
 // MARK: - Data
 
@@ -18,9 +20,48 @@ struct TimeEntry: Identifiable, Equatable {
     let duration: TimeInterval
     /// "Strength Training", "Swimming", … — the activity type's name.
     let activity: String
+    /// Its `HKWorkoutActivityType` raw value.
+    let activityType: Int
     /// The trained area of the app's own sessions ("Legs", "Full body"),
     /// nil for other apps' workouts.
     let area: String?
+
+    var category: TimeCategory { TimeCategory(activityType: activityType) }
+}
+
+/// The kinds of training the chart's bars are split into, bottom to top.
+enum TimeCategory: Int, CaseIterable, Identifiable {
+    case gym, running, swimming, cycling, walking, other
+
+    var id: Int { rawValue }
+
+    init(activityType: Int) {
+        switch UInt(exactly: activityType).flatMap(HKWorkoutActivityType.init(rawValue:)) {
+        // The gym goal's sports, plus core and cross training.
+        case .traditionalStrengthTraining, .functionalStrengthTraining, .highIntensityIntervalTraining,
+             .coreTraining, .crossTraining:
+            self = .gym
+        case .running:                self = .running
+        case .swimming:               self = .swimming
+        case .cycling, .handCycling:  self = .cycling
+        case .walking, .hiking:       self = .walking
+        default:                      self = .other
+        }
+    }
+
+    var name: String {
+        switch self {
+        case .gym:      return NSLocalizedString("Gym", comment: "Sport category, gym")
+        case .running:  return NSLocalizedString("Running", comment: "Sport category, running")
+        case .swimming: return NSLocalizedString("Swimming", comment: "Sport category, swimming")
+        case .cycling:  return NSLocalizedString("Cycling", comment: "Sport category, cycling")
+        case .walking:  return NSLocalizedString("Walking & hiking", comment: "Time breakdown: category of walks and hikes")
+        case .other:    return NSLocalizedString("Other", comment: "Fallback workout activity type")
+        }
+    }
+
+    /// Its own hue, starting from the style's accent; Gym gets the accent itself.
+    var color: Color { Theme.chartShade(rawValue) }
 }
 
 /// Durations as History shows them: hours and minutes, and hours alone from
@@ -74,8 +115,14 @@ struct TimeShare: Identifiable, Equatable {
 /// One bar: the time trained in a week, month or year.
 struct TimeBucket: Identifiable, Equatable {
     let start: Date
-    let seconds: TimeInterval
+    /// The time per kind of training; kinds without any are left out.
+    let byCategory: [TimeCategory: TimeInterval]
     var id: Date { start }
+
+    var seconds: TimeInterval { byCategory.values.reduce(0, +) }
+
+    /// Its kinds of training, bottom to top.
+    var categories: [TimeCategory] { TimeCategory.allCases.filter { byCategory[$0] != nil } }
 }
 
 enum TimeBreakdown {
@@ -132,14 +179,14 @@ enum TimeBreakdown {
                         now: Date = .now, calendar: Calendar = .current) -> [TimeBucket] {
         guard let first = start ?? entries.map(\.start).min(),
               var cursor = calendar.dateInterval(of: unit, for: first)?.start else { return [] }
-        var totals: [Date: TimeInterval] = [:]
+        var totals: [Date: [TimeCategory: TimeInterval]] = [:]
         for entry in entries {
             guard let bucket = calendar.dateInterval(of: unit, for: entry.start)?.start else { continue }
-            totals[bucket, default: 0] += entry.duration
+            totals[bucket, default: [:]][entry.category, default: 0] += entry.duration
         }
         var result: [TimeBucket] = []
         while cursor <= now {
-            result.append(TimeBucket(start: cursor, seconds: totals[cursor] ?? 0))
+            result.append(TimeBucket(start: cursor, byCategory: totals[cursor] ?? [:]))
             guard let next = calendar.date(byAdding: unit, value: 1, to: cursor) else { break }
             cursor = next
         }
@@ -149,8 +196,9 @@ enum TimeBreakdown {
 
 // MARK: - View
 
-/// History's duration, opened up: time over weeks or months, and how much of
-/// it went to each activity and area. A row filters the chart to itself.
+/// History's duration, opened up: time over weeks or months, split by kind of
+/// training, and how much of it went to each activity and area. A row
+/// filters the chart to itself.
 struct TimeBreakdownView: View {
     let entries: [TimeEntry]
 
@@ -184,6 +232,11 @@ struct TimeBreakdownView: View {
         TimeBreakdown.buckets(filtered, unit: unit,
                               from: TimeBreakdown.start(of: period) ?? entries.map(\.start).min())
     }
+    /// The kinds of training the chart shows, for its colors and legend.
+    private var shownCategories: [TimeCategory] {
+        let present = Set(filtered.map(\.category))
+        return TimeCategory.allCases.filter(present.contains)
+    }
 
     var body: some View {
         ScrollView {
@@ -199,8 +252,11 @@ struct TimeBreakdownView: View {
 
                 let activities = TimeBreakdown.shares(inPeriod) { $0.activity }
                 if !activities.isEmpty {
+                    // In the chart's colors, so a row and its pieces match.
+                    let kinds = Dictionary(inPeriod.map { ($0.activity, $0.category) }, uniquingKeysWith: { first, _ in first })
                     sharesCard(title: NSLocalizedString("By activity", comment: "Time breakdown: time per activity type"),
-                               shares: activities, filter: { .activity($0) })
+                               shares: activities, filter: { .activity($0) },
+                               color: { kinds[$0]?.color ?? Theme.accent })
                 }
                 let areas = TimeBreakdown.shares(inPeriod) { $0.area }
                 if !areas.isEmpty {
@@ -274,11 +330,26 @@ struct TimeBreakdownView: View {
                 }
             }
             Chart(buckets) { bucket in
-                BarMark(x: .value("Date", bucket.start, unit: unit),
-                        y: .value("Hours", bucket.seconds / 3600))
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
-                    .foregroundStyle(Theme.accent.opacity(selectedBucket == nil || selectedBucket == bucket ? 1 : 0.35))
+                let top = bucket.categories.last
+                let shown = selectedBucket == nil || selectedBucket == bucket
+                // Stacked bottom to top in the categories' order; only the
+                // top piece gets the bar's rounded corners.
+                ForEach(bucket.categories) { category in
+                    let seconds = bucket.byCategory[category] ?? 0
+                    BarMark(x: .value("Date", bucket.start, unit: unit),
+                            y: .value("Hours", seconds / 3600))
+                        .foregroundStyle(by: .value("Kind", category.name))
+                        .clipShape(category == top
+                                   ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))
+                                   : AnyShape(Rectangle()))
+                        .opacity(shown ? 1 : 0.35)
+                        .accessibilityLabel(Text("\(bucketLabel(bucket.start)), \(category.name)"))
+                        .accessibilityValue(Text(HistoryDuration.format(seconds)))
+                }
             }
+            .chartForegroundStyleScale(domain: shownCategories.map(\.name), range: shownCategories.map(\.color))
+            .chartXScale(domain: xDomain)
+            .chartLegend(position: .bottom, alignment: .leading, spacing: Spacing.m)
             // A tap picks a bar (a second tap lets go); dragging scrubs.
             .chartXSelection(value: $selectedDate)
             .chartOverlay { proxy in
@@ -315,11 +386,45 @@ struct TimeBreakdownView: View {
                     }
                 }
             }
-            .frame(height: 200)
+            .frame(height: 230)
+
+            if let bucket = selectedBucket, bucket.categories.count > 1 {
+                selectionBreakdown(bucket)
+            }
         }
         .card()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("timeBreakdown.chart")
+    }
+
+    /// From the first bar's start to the last one's end, so empty weeks or
+    /// months at either end still take their place on the axis.
+    private var xDomain: ClosedRange<Date> {
+        let first = buckets.first?.start ?? .now
+        let last = buckets.last?.start ?? first
+        let end = Calendar.current.date(byAdding: unit, value: 1, to: last) ?? last
+        return first...max(end, first)
+    }
+
+    /// A tapped bar's time per kind of training, top piece first like the bar.
+    private func selectionBreakdown(_ bucket: TimeBucket) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(bucket.categories.reversed()) { category in
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(category.color)
+                        .frame(width: 8, height: 8)
+                    Text(category.name)
+                        .font(.subheadline)
+                    Spacer()
+                    Text(HistoryDuration.format(bucket.byCategory[category] ?? 0))
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .accessibilityIdentifier("timeBreakdown.selectionBreakdown")
     }
 
     private var axisFormat: Date.FormatStyle {
@@ -343,7 +448,7 @@ struct TimeBreakdownView: View {
     // MARK: Shares
 
     private func sharesCard(title: String, shares: [TimeShare], filter make: @escaping (String) -> Filter,
-                            footer: String? = nil) -> some View {
+                            color: @escaping (String) -> Color = { _ in Theme.accent }, footer: String? = nil) -> some View {
         let total = max(shares.reduce(0) { $0 + $1.seconds }, 1)
         let longest = max(shares.first?.seconds ?? 1, 1)
         return VStack(alignment: .leading, spacing: Spacing.m) {
@@ -372,7 +477,7 @@ struct TimeBreakdownView: View {
                         }
                         GeometryReader { geometry in
                             Capsule()
-                                .fill(Theme.accent)
+                                .fill(color(share.name))
                                 .frame(width: max(geometry.size.width * share.seconds / longest, 4))
                         }
                         .frame(height: 6)

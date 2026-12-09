@@ -146,6 +146,7 @@ struct SwimLogForm: View {
     @State private var minutes = 30
     @State private var distanceText = ""
     @State private var isSaving = false
+    @State private var saveFailed = false
     @FocusState private var distanceFocused: Bool
 
     /// The entered distance in the pool's unit, or nil when empty or invalid.
@@ -203,6 +204,14 @@ struct SwimLogForm: View {
                 .disabled(isSaving)
                 .accessibilityIdentifier("swim.save")
             }
+
+            if saveFailed {
+                Section {
+                    Text(NSLocalizedString("The swim couldn't be saved. Please try again.",
+                                           comment: "Swim log: saving failed"))
+                        .foregroundStyle(Theme.danger)
+                }
+            }
         }
         .navigationTitle(NSLocalizedString("Log a swim", comment: "Swim log: title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -238,6 +247,7 @@ struct SwimLogForm: View {
 
     private func save() async {
         isSaving = true
+        saveFailed = false
         defer { isSaving = false }
         let duration = TimeInterval(minutes * 60)
         // A start so late that the swim would end in the future moves back.
@@ -262,7 +272,11 @@ struct SwimLogForm: View {
         do {
             try modelContext.save()
         } catch {
-            appLog("Saving the logged swim failed: \(error)")
+            appLogError("Saving the logged swim failed: \(error)")
+            // Left in the context, a later save would store it, and next to
+            // it the entry a second tap on Save creates.
+            modelContext.delete(finished)
+            saveFailed = true
             return
         }
         if let id = await SwimHealthWriter.save(start: begin, end: end, distanceMeters: meters,

@@ -2397,7 +2397,14 @@ struct ActiveWorkoutView: View {
     /// Persist current progress so the workout can be resumed after a
     /// background/kill. No-op before the session has actually started.
     private func saveResumeSnapshot() {
-        guard !isEnding, let startDate = workoutStartDate else { return }
+        guard !isEnding else { return }
+        writeResumeSnapshot()
+    }
+
+    /// `saveResumeSnapshot` without the check for an ending session: also
+    /// used when ending couldn't save the workout, to keep it resumable.
+    private func writeResumeSnapshot() {
+        guard let startDate = workoutStartDate else { return }
         SettingsManager.shared.resumeSnapshot = ResumeSnapshot(
             workoutID: workout.id,
             workoutName: workout.displayName,
@@ -2480,7 +2487,23 @@ struct ActiveWorkoutView: View {
         if save {
             let pauses = sessionPauses(until: end)
             let estimatedEnergy = watchRecorded ? nil : phoneEnergyEstimate(until: end, pauses: pauses)
-            createFinishedWorkout(watchRecorded: watchRecorded, estimatedEnergy: estimatedEnergy)
+            guard createFinishedWorkout(watchRecorded: watchRecorded, estimatedEnergy: estimatedEnergy) else {
+                // Nothing was saved, and the snapshot was cleared above, so
+                // without this the session was gone without a word. Drop the
+                // unsaved entry and plan credit (else a later autosave could
+                // store them next to the retry) and keep the session
+                // resumable: the resume banner brings it back, and finishing
+                // it again retries the save.
+                modelContext.rollback()
+                writeResumeSnapshot()
+                Self.lastEndSaved = false
+                workoutObserver.lastError = NSLocalizedString(
+                    "Your workout couldn't be saved. Resume it to try again.",
+                    comment: "Notice after ending a workout failed to save it"
+                )
+                dismiss()
+                return
+            }
             offerRoutineUpdate()
 
             // Phone-only session: write it to Apple Health ourselves.
@@ -2516,7 +2539,8 @@ struct ActiveWorkoutView: View {
     }
 
     //MARK: createFinishedWorkout()
-    func createFinishedWorkout(watchRecorded: Bool, estimatedEnergy: Double?) {
+    /// Inserts and saves the history entry; false when the save failed.
+    func createFinishedWorkout(watchRecorded: Bool, estimatedEnergy: Double?) -> Bool {
         // Started from a plan's page: that plan counts it. Otherwise it still
         // counts toward any of the user's plans whose next workout this is
         // (same rule as a plan workout finished on the watch).
@@ -2589,8 +2613,10 @@ struct ActiveWorkoutView: View {
             if !creditedPlans.isEmpty {
                 WatchConnectivityManager.shared.sendWorkoutLibrary(context: modelContext)
             }
+            return true
         } catch {
-            appLog("Error saving modelContext: \(error)")
+            appLogError("Saving the finished workout failed: \(error)")
+            return false
         }
     }
     

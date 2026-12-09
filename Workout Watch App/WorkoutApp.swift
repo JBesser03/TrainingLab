@@ -10,6 +10,7 @@ import SwiftData
 import WatchKit
 import HealthKit
 import CloudKit
+import WatchConnectivity
 
 @main
 struct Workout_Watch_App: App {
@@ -81,10 +82,7 @@ struct Workout_Watch_App: App {
                 "iCloudModel",
                 cloudKitDatabase: .private("iCloud.com.traininglab")
             )
-            return try ModelContainer(
-                for: Workout.self, Exercise.self, Plan.self, FinishedWorkout.self,
-                configurations: config
-            )
+            return try ModelContainer.trainingLab(config)
         } catch {
             appLog("CloudKit model container failed, trying local store: \(error)")
         }
@@ -94,10 +92,7 @@ struct Workout_Watch_App: App {
         //    works again (the unnamed default store would be orphaned).
         do {
             let local = ModelConfiguration("iCloudModel", cloudKitDatabase: .none)
-            return try ModelContainer(
-                for: Workout.self, Exercise.self, Plan.self, FinishedWorkout.self,
-                configurations: local
-            )
+            return try ModelContainer.trainingLab(local)
         } catch {
             appLog("Local model container failed, falling back to in-memory: \(error)")
         }
@@ -105,10 +100,7 @@ struct Workout_Watch_App: App {
         // 3. In-memory — the app still opens instead of crashing.
         do {
             let memory = ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-            return try ModelContainer(
-                for: Workout.self, Exercise.self, Plan.self, FinishedWorkout.self,
-                configurations: memory
-            )
+            return try ModelContainer.trainingLab(memory)
         } catch {
             fatalError("Unable to create any ModelContainer (even in-memory): \(error)")
         }
@@ -223,10 +215,20 @@ class WatchAppDelegate: NSObject, WKApplicationDelegate {
     }
     
     private func handleConnectivityRefresh(_ task: WKWatchConnectivityRefreshBackgroundTask) {
+        // Completed only once WatchConnectivity has delivered what it holds
+        // for the app (Apple: keep the task until `hasContentPending` is
+        // false). Completed at once, the app could be suspended before queued
+        // transfers (the library, a workout's end) were handed over. Capped
+        // below the time the system grants a background task.
         Task { @MainActor in
             WatchConnectivityManager.shared.requestSync()
+            let session = WCSession.default
+            let deadline = Date().addingTimeInterval(20)
+            while session.activationState != .activated || session.hasContentPending, Date() < deadline {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            task.setTaskCompletedWithSnapshot(false)
         }
-        task.setTaskCompletedWithSnapshot(false)
     }
         
     private func handleURLSessionRefresh(_ task: WKURLSessionRefreshBackgroundTask) {

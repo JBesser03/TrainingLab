@@ -141,17 +141,10 @@ import HealthKit
     private var exercisePlansData: Data = Data()
 
     var exercisePlans: [String: ExercisePlan] {
-        get {
-            guard !exercisePlansData.isEmpty,
-                  let decoded = try? JSONDecoder().decode([String: ExercisePlan].self, from: exercisePlansData)
-            else { return [:] }
-            return decoded
-        }
+        get { StoredBlob.decode([String: ExercisePlan].self, from: exercisePlansData) ?? [:] }
         set {
-            if let encoded = try? JSONEncoder().encode(newValue) {
+            if let encoded = StoredBlob.encode(newValue, replacing: exercisePlansData) {
                 exercisePlansData = encoded
-            } else {
-                exercisePlansData = Data()
             }
         }
     }
@@ -163,10 +156,15 @@ import HealthKit
                                                    targetWeightKg: exercise.targetWeightKg)
     }
 
-    @Relationship(deleteRule: .noAction, inverse: \Exercise.workouts)
+    // Nullify: a deleted record is taken out of the other side's list.
+    // SwiftData did that under no action too (tested: `SchemaTests`), but no
+    // action means "leave the other side alone" in Core Data's terms, so the
+    // models now say what they rely on. Not part of the store's hash, so no
+    // migration; allowed with CloudKit.
+    @Relationship(deleteRule: .nullify, inverse: \Exercise.workouts)
     var exercises: [Exercise]?
     
-    @Relationship(deleteRule: .noAction)
+    @Relationship(deleteRule: .nullify)
     var plan: [Plan]?
     
     public init(id: String = UUID().uuidString, infoText: String, isUserGenerated: Bool, isNew: Bool = true, isSaved: Bool = false, muscleGroup: Int, setLength: Double, straightSets: Bool, difficultyInt: Int, name: String, duration: Int, exercisesSequenceID: [String], finishedExercisesSequence: [String], exercises: [Exercise] = [], plan: [Plan] = [], workoutActivityType: Int, workoutSessionLocation: Int) {
@@ -223,6 +221,26 @@ struct ExercisePlan: Codable, Hashable {
     /// How long a time-based exercise is held, in seconds; nil for the
     /// exercise's own length (`defaultHoldSeconds`).
     var seconds: Int?
+
+    init(sets: Int, reps: Int, targetWeightKg: Double? = nil, supersetGroup: Int? = nil, seconds: Int? = nil) {
+        self.sets = sets
+        self.reps = reps
+        self.targetWeightKg = targetWeightKg
+        self.supersetGroup = supersetGroup
+        self.seconds = seconds
+    }
+
+    // Tolerant of missing keys, like `SessionLog`: with the synthesized
+    // decoder, one field dropped or renamed later would make every workout's
+    // plans unreadable.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        sets = try container.decodeIfPresent(Int.self, forKey: .sets) ?? 3
+        reps = try container.decodeIfPresent(Int.self, forKey: .reps) ?? 0
+        targetWeightKg = try container.decodeIfPresent(Double.self, forKey: .targetWeightKg)
+        supersetGroup = try container.decodeIfPresent(Int.self, forKey: .supersetGroup)
+        seconds = try container.decodeIfPresent(Int.self, forKey: .seconds)
+    }
 
     /// A time-based exercise's length when its plan doesn't set one: the
     /// exercise's own duration, else 45 s — a plank, not the workout-length

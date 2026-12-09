@@ -283,6 +283,7 @@ class WatchWorkoutManager: NSObject, ObservableObject {
             lastSyncedWorkoutId = nil
             let discard = state.discarded ?? false
             Task { @MainActor in
+                // A failed Health save shows itself through `lastError`.
                 try? await self.endWorkout(notifyPhone: false, discard: discard)
             }
         }
@@ -619,16 +620,41 @@ class WatchWorkoutManager: NSObject, ObservableObject {
             return
         }
 
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            builder.endCollection(withEnd: endDate) { success, error in
-                if let error = error {
-                    continuation.resume(throwing: error)
-                } else {
-                    continuation.resume()
+        // One retry for a passing HealthKit error. The iPhone leaves the
+        // Health record to the watch when the watch recorded the session, so
+        // a failure here, if nobody hears about it, means the workout is in
+        // neither device's Health data.
+        do {
+            try await Self.finish(builder, at: endDate)
+        } catch {
+            appLog("Saving the workout to Health failed, retrying: \(error)")
+            try? await Task.sleep(for: .seconds(2))
+            do {
+                try await Self.finish(builder, at: endDate)
+            } catch {
+                appLogError("Saving the workout to Health failed again: \(error)")
+                lastError = NSLocalizedString(
+                    "The workout couldn't be saved to Apple Health.",
+                    comment: "Watch error: ending the HealthKit workout failed"
+                )
+                throw error
+            }
+        }
+    }
+
+    private static func finish(_ builder: HKLiveWorkoutBuilder, at endDate: Date) async throws {
+        // Already ended when a first attempt got that far.
+        if builder.endDate == nil {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                builder.endCollection(withEnd: endDate) { success, error in
+                    if let error = error {
+                        continuation.resume(throwing: error)
+                    } else {
+                        continuation.resume()
+                    }
                 }
             }
         }
-
         _ = try await builder.finishWorkout()
     }
 

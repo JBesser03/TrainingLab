@@ -34,6 +34,8 @@
 		87710ECE2B8FB2A000F835D2 /* Exercise.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87710EC82B8FB2A000F835D2 /* Exercise.swift */; };
 		87710ECF2B8FB2A000F835D2 /* FinishedWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87710EC92B8FB2A000F835D2 /* FinishedWorkout.swift */; };
 		87710ED12B8FB2A000F835D2 /* FinishedWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87710EC92B8FB2A000F835D2 /* FinishedWorkout.swift */; };
+		263E4CE64034B4B1088DBB08 /* ModelSchema.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA122A08C65881E7DA9AE1E2 /* ModelSchema.swift */; };
+		707054AF917CC2DF7B8846DF /* ModelSchema.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA122A08C65881E7DA9AE1E2 /* ModelSchema.swift */; };
 		87710ED22B8FB2A000F835D2 /* Plan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87710ECA2B8FB2A000F835D2 /* Plan.swift */; };
 		87710ED42B8FB2A000F835D2 /* Plan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87710ECA2B8FB2A000F835D2 /* Plan.swift */; };
 		87710ED52B8FB2A000F835D2 /* Workout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87710ECB2B8FB2A000F835D2 /* Workout.swift */; };
@@ -194,6 +196,7 @@
 		876064AF29CE00B000BAC318 /* WorkoutPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutPreview.swift; sourceTree = "<group>"; };
 		87710EC82B8FB2A000F835D2 /* Exercise.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Exercise.swift; sourceTree = "<group>"; };
 		87710EC92B8FB2A000F835D2 /* FinishedWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinishedWorkout.swift; sourceTree = "<group>"; };
+		CA122A08C65881E7DA9AE1E2 /* ModelSchema.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelSchema.swift; sourceTree = "<group>"; };
 		87710ECA2B8FB2A000F835D2 /* Plan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Plan.swift; sourceTree = "<group>"; };
 		87710ECB2B8FB2A000F835D2 /* Workout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workout.swift; sourceTree = "<group>"; };
 		878F065B2BB0ECA800CF6631 /* NotificationManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationManager.swift; sourceTree = "<group>"; };
@@ -345,6 +348,7 @@
 				87710EC82B8FB2A000F835D2 /* Exercise.swift */,
 				87710ECB2B8FB2A000F835D2 /* Workout.swift */,
 				87710EC92B8FB2A000F835D2 /* FinishedWorkout.swift */,
+				CA122A08C65881E7DA9AE1E2 /* ModelSchema.swift */,
 				87710ECA2B8FB2A000F835D2 /* Plan.swift */,
 				87B291A6279C537700E321E1 /* ItemManager.swift */,
 				AA7700000000000000000001 /* TrainingTypes.swift */,
@@ -821,6 +825,7 @@
 				87710ECE2B8FB2A000F835D2 /* Exercise.swift in Sources */,
 				870E161D2AF6AE2F007AC855 /* ContentView.swift in Sources */,
 				87710ED12B8FB2A000F835D2 /* FinishedWorkout.swift in Sources */,
+				707054AF917CC2DF7B8846DF /* ModelSchema.swift in Sources */,
 				8715ED8C300173A30079C23D /* Logger.swift in Sources */,
 				87710ED42B8FB2A000F835D2 /* Plan.swift in Sources */,
 				870E161B2AF6AE2F007AC855 /* CurrentWorkout.swift in Sources */,
@@ -874,6 +879,7 @@
 				87A31EDB2B5B24FA00F9ADA5 /* DetailWorkoutView.swift in Sources */,
 				87B29181279C520000E321E1 /* TabBarView.swift in Sources */,
 				87710ECF2B8FB2A000F835D2 /* FinishedWorkout.swift in Sources */,
+				263E4CE64034B4B1088DBB08 /* ModelSchema.swift in Sources */,
 				870E16102AF6AB5D007AC855 /* ProtocolView.swift in Sources */,
 				87B291A7279C537700E321E1 /* ItemManager.swift in Sources */,
 				AA7700000000000000000002 /* TrainingTypes.swift in Sources */,
@@ -1049,6 +1055,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;
@@ -1088,6 +1095,7 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_VERSION = 6.0;

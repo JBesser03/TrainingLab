@@ -171,6 +171,14 @@ func externalWorkoutsThisWeek(now: Date = Date(), calendar: Calendar = .current)
     return await RecoveryMetricsProvider().externalWorkouts(from: week.start, to: now)
 }
 
+/// The same, or nil when Health couldn't answer: while the iPhone is locked
+/// its data is protected, which is exactly when a background delivery for
+/// another app's workout tends to arrive.
+func loadExternalWorkoutsThisWeek(now: Date = Date(), calendar: Calendar = .current) async -> [ExternalWorkout]? {
+    guard let week = calendar.dateInterval(of: .weekOfYear, for: now) else { return [] }
+    return await RecoveryMetricsProvider().loadExternalWorkouts(from: week.start, to: now)
+}
+
 // MARK: - Running session generator
 
 /// The three staple running session types — rotated so back-to-back "next

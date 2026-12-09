@@ -513,6 +513,18 @@ struct EndedSessionFilterTests {
         let running = WorkoutState(workoutId: "w", isActive: true, startTime: end.addingTimeInterval(-600))
         #expect(!WatchConnectivityManager.belongsToEndedSession(running, endedAt: nil))
     }
+
+    /// Each event arrives up to three times (message, application context,
+    /// queued transfer). A late copy of a pause, sent before a resume that was
+    /// already applied, paused the workout again.
+    @Test func copiesSentBeforeTheLastAppliedStateAreDropped() {
+        #expect(WatchConnectivityManager.isOutdated(sentAt: end.addingTimeInterval(-1), lastApplied: end))
+        #expect(!WatchConnectivityManager.isOutdated(sentAt: end, lastApplied: end))
+        #expect(!WatchConnectivityManager.isOutdated(sentAt: end.addingTimeInterval(1), lastApplied: end))
+        // Without times (older versions, or nothing applied yet) nothing is dropped.
+        #expect(!WatchConnectivityManager.isOutdated(sentAt: nil, lastApplied: end))
+        #expect(!WatchConnectivityManager.isOutdated(sentAt: end, lastApplied: nil))
+    }
 }
 
 // MARK: - WorkoutState rest fields (watch rest mirroring)
@@ -2741,6 +2753,97 @@ struct SeedDeduplicationTests {
                 workoutActivityType: 0, workoutSessionLocation: 0)
     }
 
+    /// A separate store, standing in for another device's. Returned with its
+    /// container, which has to outlive the context.
+    private func makeDeviceStore() throws -> (ModelContainer, ModelContext) {
+        let container = try ModelContainer(
+            for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        return (container, ModelContext(container))
+    }
+
+    /// Two devices that both seeded the catalog hold copies with the same
+    /// fixed ID. Each store lists its own copy first, so a pick by fetch order
+    /// kept a different copy on each device, each deleted the other's, and
+    /// iCloud carried both deletes everywhere. Both devices keep the older one.
+    @Test func sameIDWorkoutCopiesKeepTheSameOneOnEveryDevice() throws {
+        for olderFirst in [true, false] {
+            let (container, ctx) = try makeDeviceStore()
+            let older = seedWorkout(id: "seed-workout-push-beginner", name: "Push")
+            older.index = 1_700_000_000
+            older.infoText = "older"
+            let newer = seedWorkout(id: "seed-workout-push-beginner", name: "Push")
+            newer.index = 1_700_000_500
+            newer.infoText = "newer"
+            (olderFirst ? [older, newer] : [newer, older]).forEach(ctx.insert)
+            try ctx.save()
+
+            deduplicateWorkouts(modelContext: ctx)
+
+            #expect(try ctx.fetch(FetchDescriptor<Workout>()).map(\.infoText) == ["older"])
+            _ = container
+        }
+    }
+
+    @Test func sameIDPlanCopiesKeepTheSameOneOnEveryDevice() throws {
+        for olderFirst in [true, false] {
+            let (container, ctx) = try makeDeviceStore()
+            func plan(_ marker: String, createdAt: Date) -> Plan {
+                let plan = Plan(id: "seed-plan-ppl-beginner", goal: 1, infoText: marker, muscleGroup: 1,
+                                name: "PPL", interval: [:], intervalType: "")
+                plan.createdAt = createdAt
+                return plan
+            }
+            let older = plan("older", createdAt: Date(timeIntervalSince1970: 1_700_000_000))
+            let newer = plan("newer", createdAt: Date(timeIntervalSince1970: 1_700_000_500))
+            (olderFirst ? [older, newer] : [newer, older]).forEach(ctx.insert)
+            try ctx.save()
+
+            deduplicatePlans(modelContext: ctx)
+
+            #expect(try ctx.fetch(FetchDescriptor<Plan>()).map(\.infoText) == ["older"])
+            _ = container
+        }
+    }
+
+    /// Same-ID exercise copies have no creation date; their settings decide,
+    /// and a copy carrying the user's target weight is the one kept.
+    @Test func sameIDExerciseCopiesKeepTheSameOneOnEveryDevice() throws {
+        for weightedFirst in [true, false] {
+            let (container, ctx) = try makeDeviceStore()
+            let weighted = Exercise(id: "squats", difficultyInt: 2, equipment: [], muscleGroup: 5, name: "Squats")
+            weighted.targetWeightKg = 60
+            let plain = Exercise(id: "squats", difficultyInt: 2, equipment: [], muscleGroup: 5, name: "Squats")
+            (weightedFirst ? [weighted, plain] : [plain, weighted]).forEach(ctx.insert)
+            try ctx.save()
+
+            deduplicateExercises(modelContext: ctx)
+
+            #expect(try ctx.fetch(FetchDescriptor<Exercise>()).map(\.targetWeightKg) == [60])
+            _ = container
+        }
+    }
+
+    /// If two devices still each deleted the copy the other kept, the
+    /// workouts keep listing the ID, and the exercise comes back from the
+    /// catalog under it. One no workout lists (the user deleted it) doesn't.
+    @Test func catalogExerciseAWorkoutStillListsIsRestored() throws {
+        let ctx = try makeContext()
+        let listed = try #require(GymExerciseCatalog.all.first)
+        let unlisted = try #require(GymExerciseCatalog.all.last)
+        let workout = seedWorkout(id: "w", name: "Legs", exerciseIDs: [listed.id, "gone-for-good"])
+        ctx.insert(workout)
+        try ctx.save()
+
+        restoreMissingCatalogExercises(modelContext: ctx)
+
+        let ids = try ctx.fetch(FetchDescriptor<Exercise>()).map(\.id)
+        #expect(ids == [listed.id])
+        #expect(!ids.contains(unlisted.id))
+        #expect(workout.exercises?.map(\.id) == [listed.id])
+    }
+
     /// Workouts and history reference exercises by ID. Deleting the duplicate
     /// without rewriting those IDs silently dropped exercises from workouts.
     @Test func exerciseIDsFollowTheSurvivor() throws {
@@ -3707,6 +3810,30 @@ struct AppThemeTests {
                 }
                 for tone in 0..<5 {
                     #expect(theme.tone(tone, for: traits).contrast(with: background) >= 3, "\(theme) tone \(tone), dark \(dark)")
+                }
+            }
+        }
+    }
+
+    /// A chart's category colors: the first is the accent, and in every style
+    /// and mode no two are so alike that neighbors in a bar blur together.
+    @Test(arguments: AppTheme.allCases)
+    func chartShadesStayApart(_ theme: AppTheme) {
+        func oklab(_ rgb: RGB) -> (Double, Double, Double) {
+            let c = OKLCH(rgb)
+            return (c.l, c.c * cos(c.h * .pi / 180), c.c * sin(c.h * .pi / 180))
+        }
+        for dark in [false, true] {
+            for intensity in ColorIntensity.allCases {
+                let traits = traits(dark: dark, theme: theme, intensity: intensity)
+                #expect(theme.chartShade(0, for: traits) == theme.rgb(.accent, for: traits))
+                let shades = (0...5).map { oklab(theme.chartShade($0, for: traits)) }
+                for i in shades.indices {
+                    for j in shades.indices where j > i {
+                        let (a, b) = (shades[i], shades[j])
+                        let distance = ((a.0 - b.0) * (a.0 - b.0) + (a.1 - b.1) * (a.1 - b.1) + (a.2 - b.2) * (a.2 - b.2)).squareRoot()
+                        #expect(distance >= 0.05, "\(theme) shades \(i) and \(j), dark \(dark): \(distance)")
+                    }
                 }
             }
         }
@@ -5234,7 +5361,14 @@ struct TimeBreakdownTests {
     }
 
     private func entry(_ start: Date, minutes: Double, _ activity: String, area: String? = nil) -> TimeEntry {
-        TimeEntry(id: UUID().uuidString, start: start, duration: minutes * 60, activity: activity, area: area)
+        let type: HKWorkoutActivityType = switch activity {
+        case "Strength": .traditionalStrengthTraining
+        case "Running":  .running
+        case "Swimming": .swimming
+        default:         .other
+        }
+        return TimeEntry(id: UUID().uuidString, start: start, duration: minutes * 60, activity: activity,
+                         activityType: Int(type.rawValue), area: area)
     }
 
     /// From 100 hours on, the total drops its minutes (rounded to the hour).
@@ -5281,6 +5415,37 @@ struct TimeBreakdownTests {
         #expect(buckets.filter { $0.seconds == 0 }.count == 10)
     }
 
+    /// Activity types fall into the chart's kinds of training.
+    @Test func activitiesFallIntoCategories() {
+        func kind(_ type: HKWorkoutActivityType) -> TimeCategory { TimeCategory(activityType: Int(type.rawValue)) }
+        #expect(kind(.traditionalStrengthTraining) == .gym)
+        #expect(kind(.functionalStrengthTraining) == .gym)
+        #expect(kind(.highIntensityIntervalTraining) == .gym)
+        #expect(kind(.running) == .running)
+        #expect(kind(.swimming) == .swimming)
+        #expect(kind(.cycling) == .cycling)
+        #expect(kind(.hiking) == .walking && kind(.walking) == .walking)
+        #expect(kind(.yoga) == .other && kind(.soccer) == .other)
+        #expect(TimeCategory(activityType: -1) == .other)
+        #expect(Set(TimeCategory.allCases.map(\.name)).count == TimeCategory.allCases.count)
+    }
+
+    /// Each bar keeps its time per kind of training, and the kinds add up to it.
+    @Test func bucketsSplitByCategory() {
+        let now = date(2026, 12, 1)
+        let entries = [entry(now, minutes: 60, "Strength"),
+                       entry(now, minutes: 30, "Running"),
+                       entry(date(2026, 11, 30), minutes: 15, "Running"),
+                       entry(now, minutes: 20, "Yoga")]
+        let buckets = TimeBreakdown.buckets(entries, unit: .weekOfYear, from: date(2026, 11, 30),
+                                            now: now, calendar: calendar)
+        #expect(buckets.count == 1)
+        let week = buckets[0]
+        #expect(week.byCategory == [.gym: 3600, .running: 2700, .other: 1200])
+        #expect(week.categories == [.gym, .running, .other])
+        #expect(week.seconds == 7500)
+    }
+
     /// All time draws months for a short history, years for a long one.
     @Test func allTimeUnitFollowsTheHistory() {
         let now = date(2026, 12, 1)
@@ -5294,5 +5459,192 @@ struct TimeBreakdownTests {
                                            from: TimeBreakdown.start(of: .months12, now: now, calendar: calendar),
                                            now: now, calendar: calendar)
         #expect(months.count == 12)
+    }
+}
+
+// MARK: - Stored blobs (data written by other app versions)
+
+/// Sessions and workouts keep structured values as JSON blobs, which iCloud
+/// shares between devices that can run different app versions.
+@Suite("Stored blobs")
+@MainActor
+struct StoredBlobTests {
+
+    private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
+        try JSONDecoder().decode(type, from: Data(json.utf8))
+    }
+
+    /// A set kind a newer version added must not make the whole log
+    /// unreadable (which read back as an empty log, notes and all).
+    @Test func unknownSetKindReadsAsWorkingSet() throws {
+        let log = try decode(SessionLog.self, """
+            {"setDetails": {"squat": [{"kind": "failure", "repsInReserve": 0}, {"kind": "warmup"}]},
+             "sessionNote": "Heavy day"}
+            """)
+        #expect(log.sessionNote == "Heavy day")
+        #expect(log.detail("squat", 0) == SetDetail(kind: .working, repsInReserve: 0))
+        #expect(log.detail("squat", 1).kind == .warmup)
+    }
+
+    @Test func setDetailWithoutKindDecodes() throws {
+        #expect(try decode(SetDetail.self, #"{"seconds": 45}"#) == SetDetail(kind: .working, seconds: 45))
+    }
+
+    @Test func exercisePlanWithMissingFieldsDecodes() throws {
+        let plans = try decode([String: ExercisePlan].self, #"{"squat": {"sets": 5, "seconds": 30}}"#)
+        #expect(plans["squat"] == ExercisePlan(sets: 5, reps: 0, seconds: 30))
+    }
+
+    /// Data this version can't read was replaced with a default on the next
+    /// write, and iCloud carried the loss to every device.
+    @Test func unreadableBlobIsNotOverwritten() throws {
+        let newer = Data(#"{"climbing": {"height": 120}}"#.utf8)
+        let finished = FinishedWorkout(endDate: .now, name: "Climb", startDate: .now,
+                                       muscleGroup: 1, exercisesSequenceID: [])
+        finished.additionalDataStorage = newer
+
+        #expect(finished.additionalData == .none)
+        finished.additionalData = .running(distance: 5)
+        #expect(finished.additionalDataStorage == newer)
+
+        let unreadableLog = Data(#"{"setDetails": 5}"#.utf8)
+        #expect(StoredBlob.encode(SessionLog(sessionNote: "x"), replacing: unreadableLog) == nil)
+    }
+
+    @Test func readableBlobIsUpdatedAndUnchangedOneIsLeftAlone() throws {
+        let finished = FinishedWorkout(endDate: .now, name: "Run", startDate: .now,
+                                       muscleGroup: 1, exercisesSequenceID: [])
+        finished.additionalData = .running(distance: 5)
+        #expect(finished.additionalData == .running(distance: 5))
+        finished.additionalData = .running(distance: 7.5)
+        #expect(finished.additionalData == .running(distance: 7.5))
+
+        let current = try JSONEncoder().encode(SessionLog(sessionNote: "Same"))
+        #expect(StoredBlob.encode(SessionLog(sessionNote: "Same"), replacing: current) == nil)
+        #expect(StoredBlob.encode(SessionLog(sessionNote: "New"), replacing: current) != nil)
+    }
+}
+
+// MARK: - Schema (versioning, delete rules)
+
+@Suite("Schema")
+@MainActor
+struct SchemaTests {
+
+    private func workout(_ id: String) -> Workout {
+        Workout(id: id, infoText: "", isUserGenerated: true, muscleGroup: 1, setLength: 3,
+                straightSets: false, difficultyInt: 2, name: id, duration: 10,
+                exercisesSequenceID: [], finishedExercisesSequence: [], plan: [],
+                workoutActivityType: 0, workoutSessionLocation: 0)
+    }
+
+    /// A deleted record leaves the other side of each relationship. Code
+    /// walking that list (dedup, the delete confirmation's workout count)
+    /// would otherwise meet a deleted record.
+    @Test func deletingARecordRemovesItFromTheOtherSide() throws {
+        let container = try ModelContainer.trainingLab(
+            ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        let ctx = ModelContext(container)
+        let exercise = Exercise(id: "squat", difficultyInt: 2, equipment: [], muscleGroup: 5, name: "Squat")
+        let legDay = workout("legs")
+        let plan = Plan(id: "plan", goal: 1, infoText: "", muscleGroup: 1, name: "Plan",
+                        interval: [:], intervalType: "")
+        let session = FinishedWorkout(endDate: .now, name: "Legs", startDate: .now,
+                                      muscleGroup: 5, exercisesSequenceID: ["squat"])
+        [exercise].forEach(ctx.insert)
+        ctx.insert(legDay)
+        ctx.insert(plan)
+        ctx.insert(session)
+        legDay.exercises = [exercise]
+        legDay.plan = [plan]
+        session.exercises = [exercise]
+        try ctx.save()
+        #expect(exercise.workouts?.count == 1)
+        #expect(exercise.finishedWorkouts?.count == 1)
+        #expect(plan.workouts?.count == 1)
+
+        ctx.delete(legDay)
+        ctx.delete(session)
+        try ctx.save()
+
+        #expect(exercise.workouts?.isEmpty ?? true)
+        #expect(exercise.finishedWorkouts?.isEmpty ?? true)
+        #expect(plan.workouts?.isEmpty ?? true)
+    }
+
+    /// Once the deletion is processed, before any save.
+    @Test func deletedRecordLeavesTheListBeforeTheSave() throws {
+        let container = try ModelContainer.trainingLab(
+            ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        let ctx = container.mainContext
+        let exercise = Exercise(id: "squat", difficultyInt: 2, equipment: [], muscleGroup: 5, name: "Squat")
+        let legDay = workout("legs")
+        ctx.insert(exercise)
+        ctx.insert(legDay)
+        legDay.exercises = [exercise]
+        try ctx.save()
+
+        ctx.delete(legDay)
+        ctx.processPendingChanges()
+
+        #expect(exercise.workouts?.isEmpty ?? true)
+    }
+
+    /// Released versions (up to 1.3.x) created the store without a schema
+    /// version. Opened through `SchemaV1`, it has to come up as it is: had
+    /// the versioning not matched it, the app would have fallen back to a
+    /// local and then a temporary store, without the user's data.
+    @Test func storeFromAnUnversionedReleaseOpensWithItsData() throws {
+        let url = URL.temporaryDirectory.appending(path: "unversioned-\(UUID().uuidString).store")
+        defer {
+            for suffix in ["", "-wal", "-shm"] {
+                try? FileManager.default.removeItem(at: URL(filePath: url.path() + suffix))
+            }
+        }
+        do {
+            // How 1.3.x opens it.
+            let released = try ModelContainer(
+                for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
+                configurations: ModelConfiguration(url: url, cloudKitDatabase: .none)
+            )
+            let ctx = ModelContext(released)
+            let exercise = Exercise(id: "squat", difficultyInt: 2, equipment: [1], muscleGroup: 5, name: "Squat")
+            let legDay = workout("legs")
+            legDay.exercisesSequenceID = ["squat"]
+            let session = FinishedWorkout(endDate: .now, name: "Legs", startDate: .now,
+                                          muscleGroup: 5, exercisesSequenceID: ["squat"])
+            session.setWeights = ["squat": [60, 70]]
+            session.loggingDetails = SessionLog(sessionNote: "Felt strong")
+            ctx.insert(exercise)
+            ctx.insert(legDay)
+            ctx.insert(session)
+            legDay.exercises = [exercise]
+            session.exercises = [exercise]
+            try ctx.save()
+        }
+
+        let versioned = try ModelContainer.trainingLab(ModelConfiguration(url: url, cloudKitDatabase: .none))
+        let ctx = ModelContext(versioned)
+        let session = try #require(try ctx.fetch(FetchDescriptor<FinishedWorkout>()).first)
+        #expect(session.setWeights == ["squat": [60, 70]])
+        #expect(session.loggingDetails.sessionNote == "Felt strong")
+        #expect(session.exercises?.map(\.id) == ["squat"])
+        let legDay = try #require(try ctx.fetch(FetchDescriptor<Workout>()).first)
+        #expect(legDay.exercisesSequenceID == ["squat"])
+        #expect(legDay.exercises?.first?.equipment == [1])
+
+        // And works with the new delete rule.
+        ctx.delete(legDay)
+        try ctx.save()
+        #expect(try ctx.fetch(FetchDescriptor<Exercise>()).first?.workouts?.isEmpty ?? true)
+    }
+
+    /// The app this test runs in opened the simulator's existing store
+    /// (written by earlier builds) through the versioned schema, rather than
+    /// ending up on the temporary store.
+    @Test func appOpenedItsStore() {
+        #expect(!Workout_App.isUsingTemporaryStore)
     }
 }

@@ -42,6 +42,7 @@ func firstLaunch(modelContext: ModelContext) {
         deduplicateExercises(modelContext: modelContext)
         deduplicateWorkouts(modelContext: modelContext)
         deduplicatePlans(modelContext: modelContext)
+        restoreMissingCatalogExercises(modelContext: modelContext)
     } else {
         // Clean up any existing non-user-generated data to prevent duplicates
         // (e.g., from CloudKit syncing old records back after a reset),
@@ -52,7 +53,11 @@ func firstLaunch(modelContext: ModelContext) {
 
         appLog("this is a first launch")
 
-        UserDefaults.standard.set(true, forKey: "firstLaunch")
+        // Only once the seed is saved: with the flag set, a failed save
+        // would leave the library empty for good.
+        if !modelContext.hasChanges {
+            UserDefaults.standard.set(true, forKey: "firstLaunch")
+        }
         // Nothing is "new" to someone who just installed the app; the
         // first-run setup is for them instead.
         WhatsNew.markSeen()
@@ -652,6 +657,22 @@ private func migrateSeedTextToKeys(modelContext: ModelContext) {
     }
 }
 
+/// Saves a migration's changes, then runs `markDone` (which sets its run-once
+/// or version flag) only if nothing is left unsaved. A flag set after a failed
+/// save would skip the migration for good; without it, the next launch retries
+/// (every migration is idempotent).
+private func commitMigration(_ modelContext: ModelContext, markDone: () -> Void) {
+    if modelContext.hasChanges {
+        do {
+            try modelContext.save()
+        } catch {
+            appLogError("Migration save failed, will retry next launch: \(error)")
+            return
+        }
+    }
+    markDone()
+}
+
 /// Backfills default rep counts onto existing seeded strength exercises (matched
 /// by stable id). Runs once, guarded by a UserDefaults flag, and only writes when
 /// the exercise is still time-based (repCount 0) so it never clobbers a user edit.
@@ -668,11 +689,10 @@ private func migrateSeedExerciseRepCounts(modelContext: ModelContext) {
             }
         }
         if didChange {
-            try? modelContext.save()
             appLog("Backfilled rep counts on seeded strength exercises")
         }
     }
-    UserDefaults.standard.set(true, forKey: flag)
+    commitMigration(modelContext) { UserDefaults.standard.set(true, forKey: flag) }
 }
 
 /// Keeps the browsable exercise library aligned with `GymExerciseCatalog`:
@@ -749,10 +769,9 @@ private func syncSeedExerciseCatalog(modelContext: ModelContext) {
     }
 
     if didChange {
-        try? modelContext.save()
         appLog("Synced seed exercise catalog (inserts, field fixes, calorie rates)")
     }
-    UserDefaults.standard.set(currentVersion, forKey: versionKey)
+    commitMigration(modelContext) { UserDefaults.standard.set(currentVersion, forKey: versionKey) }
 }
 
 /// Sessions saved while sled (26) and Smith-machine (27) exercises counted as
@@ -764,10 +783,9 @@ private func repairSmithSledBodyweightLogs(modelContext: ModelContext) {
     let flag = "didRepairSmithSledBodyweightLogs"
     guard !UserDefaults.standard.bool(forKey: flag) else { return }
     if removeSmithSledFromBodyweightLogs(modelContext: modelContext) {
-        try? modelContext.save()
         appLog("Removed sled/Smith-machine exercises from saved bodyweight logs")
     }
-    UserDefaults.standard.set(true, forKey: flag)
+    commitMigration(modelContext) { UserDefaults.standard.set(true, forKey: flag) }
 }
 
 /// The repair itself, without the run-once flag or the save. True when a
@@ -904,10 +922,9 @@ private func syncPresetCatalogV1(modelContext: ModelContext) {
     }
 
     if didChange {
-        try? modelContext.save()
         appLog("Synced preset catalog to v\(currentVersion)")
     }
-    UserDefaults.standard.set(currentVersion, forKey: versionKey)
+    commitMigration(modelContext) { UserDefaults.standard.set(currentVersion, forKey: versionKey) }
 }
 
 /// Retires every legacy hand-authored preset `Workout`/`Plan` (today's 18
@@ -959,10 +976,9 @@ private func syncPresetCatalogV2(modelContext: ModelContext) {
     seedTemplateCatalog(modelContext: modelContext, existingExercises: existingExercises)
 
     if didChange {
-        try? modelContext.save()
         appLog("Synced preset catalog to v\(currentVersion) (legacy content hidden)")
     }
-    UserDefaults.standard.set(currentVersion, forKey: versionKey)
+    commitMigration(modelContext) { UserDefaults.standard.set(currentVersion, forKey: versionKey) }
 }
 
 /// Rebuilds the preset `Workout`/`Plan` catalog from the reworked, hand-authored
@@ -991,7 +1007,7 @@ private func syncPresetCatalogV3(modelContext: ModelContext) {
     seedTemplateCatalog(modelContext: modelContext, existingExercises: existingExercises)
 
     appLog("Synced preset catalog to v\(currentVersion) (rebuilt from session blueprints)")
-    UserDefaults.standard.set(currentVersion, forKey: versionKey)
+    commitMigration(modelContext) { UserDefaults.standard.set(currentVersion, forKey: versionKey) }
 }
 
 /// Gives existing installs the preset plans that run for weeks
@@ -1008,7 +1024,7 @@ private func syncPresetCatalogV4(modelContext: ModelContext) {
     seedTemplateCatalog(modelContext: modelContext, existingExercises: existingExercises)
 
     appLog("Synced preset catalog to v\(currentVersion) (plans run for weeks)")
-    UserDefaults.standard.set(currentVersion, forKey: versionKey)
+    commitMigration(modelContext) { UserDefaults.standard.set(currentVersion, forKey: versionKey) }
 }
 
 // MARK: - Deduplication
@@ -1024,7 +1040,11 @@ private func syncPresetCatalogV4(modelContext: ModelContext) {
 // sync is still in flight would otherwise each keep a different copy, delete
 // the other one's, and CloudKit would propagate both deletions. So it's picked
 // from synced data only: catalog records with fixed IDs ("seed-workout-…")
-// win over UUID ones, then the smallest ID.
+// win over UUID ones, then the smallest ID. Two devices that each seeded the
+// catalog hold copies with the *same* fixed ID, so those are told apart by
+// `sameIDOrder`: the oldest creation date for workouts and plans, the
+// record's settings for exercises. Never by fetch order, which puts each
+// device's own copy first.
 //
 // Hidden presets are left out: they're retired and invisible, and some share
 // a name with their visible replacement — merging would delete the new one.
@@ -1032,13 +1052,48 @@ private func syncPresetCatalogV4(modelContext: ModelContext) {
 // Runs only from `firstLaunch`, before any view has fetched: deleting a model
 // a view is still showing crashes SwiftData on the next property read.
 
-private func sortedForDedup<T>(_ items: [T], id: (T) -> String) -> (keeper: T, duplicates: ArraySlice<T>) {
+private func sortedForDedup<T>(
+    _ items: [T],
+    id: (T) -> String,
+    sameIDOrder: (T, T) -> Bool
+) -> (keeper: T, duplicates: ArraySlice<T>) {
     let sorted = items.sorted {
         let (a, b) = (id($0), id($1))
         let (aIsUUID, bIsUUID) = (UUID(uuidString: a) != nil, UUID(uuidString: b) != nil)
-        return aIsUUID != bIsUUID ? bIsUUID : a < b
+        if aIsUUID != bIsUUID { return bIsUUID }
+        if a != b { return a < b }
+        return sameIDOrder($0, $1)
     }
     return (sorted[0], sorted.dropFirst())
+}
+
+/// Orders by creation date, oldest first; undated records last. The oldest
+/// copy is the one the other devices have had the longest.
+private func olderFirst(_ a: Date?, _ b: Date?, else tieBreak: () -> Bool) -> Bool {
+    switch (a, b) {
+    case let (a?, b?) where a != b: return a < b
+    case (_?, nil): return true
+    case (nil, _?): return false
+    default: return tieBreak()
+    }
+}
+
+/// Same-ID exercise copies carry no creation date, so their settings decide:
+/// a copy with a target weight first (so it isn't lost), then the rest of
+/// what's synced. Copies that match in all of it are interchangeable, but a
+/// device can still keep one the other device deleted; `restoreMissingCatalogExercises`
+/// puts such an exercise back.
+private func exerciseSettingsOrder(_ a: Exercise, _ b: Exercise) -> Bool {
+    if (a.targetWeightKg != nil) != (b.targetWeightKg != nil) { return a.targetWeightKg != nil }
+    func key(_ e: Exercise) -> String {
+        [
+            e.name, String(e.repCount), String(e.duration ?? 0), String(e.muscleGroup),
+            String(e.difficultyInt), e.equipment.map(String.init).joined(separator: ","),
+            String(e.targetWeightKg ?? 0), e.customizedFields.sorted().joined(separator: ","),
+            e.symbol
+        ].joined(separator: "|")
+    }
+    return key(a) < key(b)
 }
 
 private func remapped(_ ids: [String], _ map: [String: String]) -> [String] {
@@ -1081,7 +1136,7 @@ func deduplicateExercises(modelContext: ModelContext) {
 
     var idMap: [String: String] = [:]
     for (_, exercises) in exercisesByName where exercises.count > 1 {
-        let (first, rest) = sortedForDedup(exercises, id: \.id)
+        let (first, rest) = sortedForDedup(exercises, id: \.id, sameIDOrder: exerciseSettingsOrder)
         // Only true copies are merged — the same record twice (same id) or a
         // second seeding of it (same settings). Exercises don't record whether
         // the user made them, so a user's own "Squats" with other reps or
@@ -1133,6 +1188,37 @@ func deduplicateExercises(modelContext: ModelContext) {
     try? modelContext.save()
 }
 
+/// Puts back catalog exercises that a workout still lists but the store no
+/// longer has. Two devices that deduplicate the same pair of same-ID copies
+/// before either has seen the other's delete can each delete the copy the
+/// other kept. The workouts keep the ID, so the exercise is recreated from the
+/// catalog under that ID, and every ID-based reference (workouts, history
+/// weights) resolves again. An exercise the user deleted isn't listed by any
+/// workout (`ExerciseItemManager.delete` removes its ID), so it stays deleted.
+@MainActor
+func restoreMissingCatalogExercises(modelContext: ModelContext) {
+    let existingIDs = Set(((try? modelContext.fetch(FetchDescriptor<Exercise>())) ?? []).map(\.id))
+    let workouts = (try? modelContext.fetch(FetchDescriptor<Workout>())) ?? []
+    let missing = Set(workouts.flatMap(\.exercisesSequenceID)).subtracting(existingIDs)
+    guard !missing.isEmpty else { return }
+
+    var restored = 0
+    for definition in GymExerciseCatalog.all where missing.contains(definition.id) {
+        let exercise = definition.materialize(in: modelContext, existing: [])
+        for workout in workouts where workout.exercisesSequenceID.contains(definition.id) {
+            workout.exercises = (workout.exercises ?? []) + [exercise]
+        }
+        restored += 1
+    }
+    guard restored > 0 else { return }
+    do {
+        try modelContext.save()
+        appLog("Restored \(restored) catalog exercises that workouts still listed")
+    } catch {
+        appLogError("Saving restored catalog exercises failed: \(error)")
+    }
+}
+
 /// Removes duplicate seed (non-user-generated) workouts that share the same
 /// name and repoints every plan at the survivor.
 func deduplicateWorkouts(modelContext: ModelContext) {
@@ -1147,7 +1233,9 @@ func deduplicateWorkouts(modelContext: ModelContext) {
 
     var idMap: [String: String] = [:]
     for (_, workouts) in workoutsByName where workouts.count > 1 {
-        let (keeper, duplicates) = sortedForDedup(workouts, id: \.id)
+        let (keeper, duplicates) = sortedForDedup(workouts, id: \.id) { a, b in
+            olderFirst(a.createdAt, b.createdAt) { a.infoText < b.infoText }
+        }
         for duplicate in duplicates {
             idMap[duplicate.id] = keeper.id
             for plan in duplicate.plan ?? []
@@ -1186,7 +1274,9 @@ func deduplicatePlans(modelContext: ModelContext) {
 
     var didChange = false
     for (_, plans) in plansByName where plans.count > 1 {
-        let (keeper, duplicates) = sortedForDedup(plans, id: \.id)
+        let (keeper, duplicates) = sortedForDedup(plans, id: \.id) { a, b in
+            olderFirst(a.createdAt, b.createdAt) { a.infoText < b.infoText }
+        }
         for duplicate in duplicates {
             if duplicate.isSaved { keeper.isSaved = true }
             if duplicate.finishedWorkoutsSequence.count > keeper.finishedWorkoutsSequence.count {
