@@ -1651,6 +1651,59 @@ struct TemplateCatalogSeedingTests {
         #expect(ppl.workoutsSequenceIDs == edited)
     }
 
+    /// Settings → Restore brings the presets back to how the app ships them
+    /// without deleting anything: a saved plan keeps its bookmark, progress
+    /// and reminders, a custom plan keeps the preset it uses, and the user's
+    /// own exercises survive even when no workout uses them yet.
+    @Test func restoreResetsPresetsAndKeepsUserState() throws {
+        let ctx = try makeContext()
+        let plans = seedTemplateCatalog(modelContext: ctx, existingExercises: []).plans
+        let workoutCount = try ctx.fetch(FetchDescriptor<Workout>()).count
+        let starter = try #require(plans.first { $0.id == "seed-plan-full-body-starter" })
+        let ppl = try #require(plans.first { $0.id == "seed-plan-ppl-beginner" })
+        let shippedPPL = ppl.workoutsSequenceIDs
+
+        // A saved preset plan in progress, with a reminder.
+        let reminder = ["Monday": Date(timeIntervalSince1970: 1_800_000_000)]
+        starter.isSaved = true
+        starter.finishedWorkoutsSequence = Array(starter.workoutsSequenceIDs.prefix(5))
+        starter.interval = reminder
+        starter.intervalType = "weekly"
+        // A preset sequence edited in the plan editor.
+        ppl.workoutsSequenceIDs = Array(shippedPPL.prefix(3).reversed())
+        // A custom plan built on a preset workout.
+        let presetWorkout = try #require(try ctx.fetch(FetchDescriptor<Workout>()).first { $0.id == shippedPPL[0] })
+        let custom = Plan(goal: 100, infoText: "", muscleGroup: 2, name: "Mine", interval: [:], intervalType: "",
+                          isUserGenerated: true, workoutsSequenceIDs: [presetWorkout.id])
+        ctx.insert(custom)
+        presetWorkout.plan?.append(custom)
+        // The user's own exercise, not in any workout yet.
+        ctx.insert(Exercise(id: "mine", difficultyInt: 2, equipment: [], muscleGroup: 7, name: "My Press"))
+        // A preset workout the user deleted.
+        let deletedID = starter.workoutsSequenceIDs[1]
+        let deleted = try #require(try ctx.fetch(FetchDescriptor<Workout>()).first { $0.id == deletedID })
+        ctx.delete(deleted)
+        try ctx.save()
+
+        restorePresetContent(modelContext: ctx)
+
+        #expect(starter.isSaved)
+        #expect(starter.firstIncompleteSlot() == 5, "progress survives the restore")
+        #expect(starter.interval == reminder)
+        #expect(starter.intervalType == "weekly")
+        #expect(ppl.workoutsSequenceIDs == shippedPPL, "an edited preset returns to the shipped sequence")
+        #expect(custom.workouts?.contains { $0.id == presetWorkout.id } == true)
+        #expect(try ctx.fetch(FetchDescriptor<Exercise>()).contains { $0.id == "mine" })
+        let workouts = try ctx.fetch(FetchDescriptor<Workout>())
+        #expect(workouts.count == workoutCount, "the deleted preset is back, nothing duplicated")
+        #expect(workouts.contains { $0.id == deletedID })
+        #expect(try ctx.fetch(FetchDescriptor<Plan>()).count == 13)
+        let exerciseIDs = try ctx.fetch(FetchDescriptor<Exercise>()).map(\.id)
+        #expect(Set(exerciseIDs).count == exerciseIDs.count, "restore duplicated exercises")
+        // Every catalog movement is in the library again.
+        #expect(Set(GymExerciseCatalog.all.map(\.id)).isSubset(of: Set(exerciseIDs)))
+    }
+
     /// Re-seeding over content that has drifted must pull it back to the
     /// blueprint — the whole reason `seedTemplateCatalog` reconciles instead of
     /// only inserting. Without this, a fixed workout would only ever reach
@@ -5646,5 +5699,209 @@ struct SchemaTests {
     /// ending up on the temporary store.
     @Test func appOpenedItsStore() {
         #expect(!Workout_App.isUsingTemporaryStore)
+    }
+}
+
+// MARK: - Active workout session state
+
+@Suite("Workout session state")
+struct WorkoutSessionStateTests {
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    private func snapshot(workoutID: String = "w", completedSets: [String: Int]? = ["a": 3, "b": 1],
+                          pausedAt: Date? = nil) -> ResumeSnapshot {
+        ResumeSnapshot(workoutID: workoutID, workoutName: "Push", exerciseIndex: 1, setIndex: 1, setCount: 2,
+                       startDate: t0, loggedWeights: ["a": [50, 50, 50], "b": [20]],
+                       loggedReps: ["a": [8, 8, 7], "b": [10]], exerciseIDs: ["a", "b", "c"],
+                       sessionPlans: ["b": ExercisePlan(sets: 4, reps: 10)], completedSets: completedSets,
+                       skippedExerciseIDs: ["c"], loggedDetails: ["a": [SetDetail(), SetDetail(), SetDetail(kind: .drop)]],
+                       exerciseNotes: ["a": "elbows in"],
+                       pauseIntervals: [DateInterval(start: t0.addingTimeInterval(60), duration: 30)],
+                       pausedAt: pausedAt)
+    }
+
+    @Test func freshStartIgnoresAnotherWorkoutsSnapshot() {
+        let other = snapshot(workoutID: "other")
+        let ids = WorkoutSessionState.initialExerciseIDs(workoutID: "w", workoutExerciseIDs: ["x", "y"], resuming: other)
+        #expect(ids == ["x", "y"])
+        var state = WorkoutSessionState(exerciseIDs: ids, setCount: 3)
+        #expect(state.resumeSnapshot(workoutID: "w", workoutName: "Push") == nil, "no snapshot before the start")
+        let resumed = state.begin(workoutID: "w", resuming: other, isStraightSets: true, now: t0, savedSets: { _ in 3 })
+        #expect(!resumed)
+        #expect(state.startDate == t0)
+        #expect(state.loggedWeights.isEmpty)
+        #expect(state.setCount == 3)
+    }
+
+    /// A resumed session continues where it was, with its logs, plans and
+    /// pauses; a pause still running when the app was killed ends now.
+    @Test func resumeRestoresEverythingAndClosesARunningPause() {
+        let snap = snapshot(pausedAt: t0.addingTimeInterval(600))
+        let ids = WorkoutSessionState.initialExerciseIDs(workoutID: "w", workoutExerciseIDs: ["a"], resuming: snap)
+        #expect(ids == ["a", "b", "c"])
+        var state = WorkoutSessionState(exerciseIDs: ids, setCount: 5)
+        let now = t0.addingTimeInterval(900)
+        let resumed = state.begin(workoutID: "w", resuming: snap, isStraightSets: true, now: now, savedSets: { _ in 3 })
+        #expect(resumed)
+        #expect(state.exerciseIndex == 1)
+        #expect(state.setIndex == 1)
+        #expect(state.setCount == 2)
+        #expect(state.startDate == t0)
+        #expect(state.loggedReps == snap.loggedReps)
+        #expect(state.completedSets == ["a": 3, "b": 1])
+        #expect(state.skippedExerciseIDs == ["c"])
+        #expect(state.sessionPlans["b"]?.sets == 4)
+        #expect(state.exerciseNotes == ["a": "elbows in"])
+        #expect(state.pausedAt == nil)
+        #expect(state.pauseIntervals.count == 2)
+        #expect(state.pauseIntervals.last == DateInterval(start: t0.addingTimeInterval(600), end: now))
+    }
+
+    /// Snapshots from before per-exercise progress: the exercises before the
+    /// current one count as done, with the session's sets where it changed them.
+    @Test func resumeFromAnOldSnapshotRebuildsProgress() {
+        var snap = snapshot(completedSets: nil)
+        snap.exerciseIndex = 2
+        snap.sessionPlans = ["b": ExercisePlan(sets: 4, reps: 10)]
+        var state = WorkoutSessionState(exerciseIDs: ["a", "b", "c"], setCount: 1)
+        state.begin(workoutID: "w", resuming: snap, isStraightSets: true, now: t0, savedSets: { _ in 3 })
+        #expect(state.completedSets == ["a": 3, "b": 4, "c": 1])
+
+        var circuit = WorkoutSessionState(exerciseIDs: ["a", "b", "c"], setCount: 1)
+        circuit.begin(workoutID: "w", resuming: snap, isStraightSets: false, now: t0, savedSets: { _ in 3 })
+        #expect(circuit.completedSets.isEmpty)
+    }
+
+    /// The position is clamped when the snapshot points past the list.
+    @Test func resumeClampsThePosition() {
+        var snap = snapshot()
+        snap.exerciseIndex = 9
+        var state = WorkoutSessionState(exerciseIDs: ["a", "b", "c"], setCount: 1)
+        state.begin(workoutID: "w", resuming: snap, isStraightSets: true, now: t0, savedSets: { _ in 3 })
+        #expect(state.exerciseIndex == 2)
+    }
+
+    /// What is saved for the resume banner comes back unchanged.
+    @Test func snapshotRoundTrips() throws {
+        var state = WorkoutSessionState(exerciseIDs: ["a", "b"], setCount: 1)
+        state.begin(workoutID: "w", resuming: nil, isStraightSets: true, now: t0, savedSets: { _ in 3 })
+        state.record("a", kg: 60, reps: 5, detail: SetDetail(kind: .working, repsInReserve: 2))
+        state.completedSets["a"] = 1
+        state.exerciseIndex = 1
+        state.exerciseNotes["b"] = "slow"
+        state.sessionPlans["b"] = ExercisePlan(sets: 2, reps: 12)
+        state.setRunning(false, at: t0.addingTimeInterval(100))
+        state.setRunning(true, at: t0.addingTimeInterval(160))
+
+        let snap = try #require(state.resumeSnapshot(workoutID: "w", workoutName: "Pull"))
+        let decoded = try JSONDecoder().decode(ResumeSnapshot.self, from: JSONEncoder().encode(snap))
+        var restored = WorkoutSessionState(
+            exerciseIDs: WorkoutSessionState.initialExerciseIDs(workoutID: "w", workoutExerciseIDs: [], resuming: decoded),
+            setCount: 1)
+        restored.begin(workoutID: "w", resuming: decoded, isStraightSets: true, now: t0, savedSets: { _ in 3 })
+        #expect(restored == state)
+    }
+
+    @Test func pausesCountTheRunningOne() {
+        var state = WorkoutSessionState(exerciseIDs: ["a"], setCount: 1)
+        state.setRunning(false, at: t0)
+        state.setRunning(true, at: t0.addingTimeInterval(30))
+        state.setRunning(false, at: t0.addingTimeInterval(100))
+        let end = t0.addingTimeInterval(130)
+        #expect(state.pauses(until: end) == [DateInterval(start: t0, duration: 30),
+                                              DateInterval(start: t0.addingTimeInterval(100), end: end)])
+        // Ended before the running pause began: only the finished ones.
+        #expect(state.pauses(until: t0.addingTimeInterval(50)).count == 1)
+    }
+
+    /// Weights, reps and details stay index-aligned; undoing a working set
+    /// takes it off the completed count, undoing a drop set doesn't.
+    @Test func recordingAndUndoingSets() throws {
+        var state = WorkoutSessionState(exerciseIDs: ["a"], setCount: 1)
+        // An older snapshot's sets have no details.
+        state.loggedWeights["a"] = [40]
+        state.loggedReps["a"] = [10]
+        state.record("a", kg: 50, reps: 8, detail: SetDetail(kind: .working, repsInReserve: 1))
+        state.record("a", kg: 40, reps: 6, detail: SetDetail(kind: .drop))
+        state.completedSets["a"] = 2
+        #expect(state.loggedDetails["a"] == [SetDetail(), SetDetail(kind: .working, repsInReserve: 1), SetDetail(kind: .drop)])
+        #expect(state.lastWorkingSet("a")?.kg == 50, "the drop set isn't a working set")
+        #expect(state.loggedSetCount == 3)
+
+        let removedDrop = state.removeLastSet("a")
+        let drop = try #require(removedDrop)
+        #expect(drop.detail.kind == .drop)
+        #expect(drop.kg == 40)
+        #expect(state.completedSets["a"] == 2)
+        let removedWorking = state.removeLastSet("a")
+        let working = try #require(removedWorking)
+        #expect(working.detail.repsInReserve == 1)
+        #expect(state.completedSets["a"] == 1)
+        #expect(state.loggedWeights["a"] == [40])
+        #expect(state.loggedDetails["a"] == [SetDetail()])
+        #expect(state.hasLoggedSet("a"))
+        _ = state.removeLastSet("a")
+        #expect(!state.hasLoggedSet("a"))
+        let nothing = state.removeLastSet("a")
+        #expect(nothing == nil)
+    }
+
+    @Test func historyLogKeepsNotesAndBodyWeightOnlyWhereTheyBelong() {
+        var state = WorkoutSessionState(exerciseIDs: ["pushup", "bench"], setCount: 1)
+        state.exerciseNotes = ["pushup": "  slow  ", "bench": " \n"]
+        #expect(state.trimmedNotes == ["pushup": "slow"])
+        state.record("bench", kg: 60, reps: 5, detail: SetDetail())
+        let noBodyweight = state.sessionLog(notes: [:], bodyWeightKg: 80, isBodyweight: { $0 == "pushup" })
+        #expect(noBodyweight.bodyWeightKg == nil)
+        state.record("pushup", kg: 0, reps: 20, detail: SetDetail())
+        let log = state.sessionLog(notes: state.trimmedNotes, bodyWeightKg: 80, isBodyweight: { $0 == "pushup" })
+        #expect(log.bodyWeightKg == 80)
+        #expect(log.bodyweightExerciseIDs == ["pushup"])
+        #expect(log.exerciseNotes == ["pushup": "slow"])
+        #expect(log.setDetails["bench"]?.count == 1)
+    }
+}
+
+@Suite("Session ticker")
+@MainActor
+struct SessionTickerTests {
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func stepsAboutOnceASecond() {
+        let ticker = SessionTicker()
+        #expect(ticker.tick(at: t0, running: true) == .idle)
+        #expect(ticker.tick(at: t0.addingTimeInterval(0.5), running: true) == .idle)
+        #expect(ticker.tick(at: t0.addingTimeInterval(1.0), running: true) == .step)
+        #expect(ticker.tick(at: t0.addingTimeInterval(1.5), running: true) == .idle)
+        #expect(ticker.tick(at: t0.addingTimeInterval(2.0), running: true) == .step)
+    }
+
+    /// A gap means the phone was locked: the seconds are caught up instead of
+    /// stepped, and counting carries on from there.
+    @Test func gapsAreCaughtUp() {
+        let ticker = SessionTicker()
+        _ = ticker.tick(at: t0, running: true)
+        #expect(ticker.tick(at: t0.addingTimeInterval(7.4), running: true) == .catchUp(seconds: 7))
+        #expect(ticker.tick(at: t0.addingTimeInterval(8.4), running: true) == .step)
+    }
+
+    /// Paused, nothing counts — not even the time spent paused once it resumes.
+    @Test func pausedTimeIsNotCounted() {
+        let ticker = SessionTicker()
+        _ = ticker.tick(at: t0, running: true)
+        #expect(ticker.tick(at: t0.addingTimeInterval(0.9), running: false) == .idle)
+        #expect(ticker.tick(at: t0.addingTimeInterval(60), running: false) == .idle)
+        #expect(ticker.tick(at: t0.addingTimeInterval(61), running: true) == .idle)
+        #expect(ticker.tick(at: t0.addingTimeInterval(61.5), running: true) == .idle)
+        #expect(ticker.tick(at: t0.addingTimeInterval(62), running: true) == .step)
+    }
+
+    @Test func restartWaitsAFullSecond() {
+        let ticker = SessionTicker()
+        _ = ticker.tick(at: t0, running: true)
+        _ = ticker.tick(at: t0.addingTimeInterval(0.9), running: true)
+        ticker.restart()
+        #expect(ticker.tick(at: t0.addingTimeInterval(1.0), running: true) == .idle)
+        #expect(ticker.tick(at: t0.addingTimeInterval(2.0), running: true) == .step)
     }
 }

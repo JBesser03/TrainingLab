@@ -31,7 +31,7 @@ struct FeaturedWorkoutCard: View {
             Label(WorkoutCategory.getCategoryName(from: workout.muscleGroup),
                   systemImage: WorkoutCategory.getSymbolName(from: workout.muscleGroup))
             .font(.subheadline.weight(.medium))
-            .foregroundStyle(Color.secondary)
+            .foregroundStyle(Color.themeSecondary)
 
             Spacer(minLength: 12)
 
@@ -39,12 +39,12 @@ struct FeaturedWorkoutCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(workout.displayName)
                         .displayFont(.title2)
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(Color.themePrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     Text(workout.levelAndDuration)
                         .font(.subheadline)
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.themeSecondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -80,7 +80,7 @@ struct WorkoutCard: View {
                 Spacer()
                 Image(systemName: workout.isSaved ? "bookmark.fill" : "bookmark")
                     .font(.subheadline)
-                    .foregroundStyle(workout.isSaved ? Theme.accent : Color.secondary)
+                    .foregroundStyle(workout.isSaved ? Theme.accent : Color.themeSecondary)
                     .padding(6)
                     .contentShape(Rectangle())
                     .onTapGesture {
@@ -99,14 +99,14 @@ struct WorkoutCard: View {
 
             Text(workout.displayName)
                 .displayFont(.headline)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Color.themePrimary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text(workout.levelAndDuration)
                 .font(.caption)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.themeSecondary)
                 .lineLimit(1)
                 .padding(.top, 4)
         }

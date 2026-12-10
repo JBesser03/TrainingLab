@@ -53,7 +53,7 @@ struct EditFinishedWorkoutView: View {
                             Text(NSLocalizedString("Workout type", comment: ""))
                             Spacer()
                             Label(activityType.name, systemImage: activityType.symbolName)
-                                .foregroundStyle(Color.secondary)
+                                .foregroundStyle(Color.themeSecondary)
                         }
                     }
                     .accessibilityIdentifier("editWorkout.type")
@@ -278,7 +278,7 @@ private struct ActivityTypePicker: View {
             } label: {
                 HStack {
                     Label(type.name, systemImage: type.symbolName)
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(Color.themePrimary)
                     Spacer()
                     if type == selection {
                         Image(systemName: "checkmark")

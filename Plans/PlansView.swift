@@ -289,13 +289,13 @@ struct PlanListRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(plan.displayName)
                     .font(.headline)
-                    .foregroundColor(.primary)
+                    .foregroundColor(.themePrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 Text("\(plan.displayDifficulty) · \(PlanListRow.workoutCount(plan))")
                     .font(.caption.weight(.medium))
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.themeSecondary)
                     .lineLimit(1)
 
                 if !plan.finishedWorkoutsSequence.isEmpty {

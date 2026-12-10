@@ -44,10 +44,12 @@ func firstLaunch(modelContext: ModelContext) {
         deduplicatePlans(modelContext: modelContext)
         restoreMissingCatalogExercises(modelContext: modelContext)
     } else {
-        // Clean up any existing non-user-generated data to prevent duplicates
-        // (e.g., from CloudKit syncing old records back after a reset),
-        // then seed the preloaded library.
-        removePreloadedContent(modelContext: modelContext)
+        // Seed the preloaded library. Presets have stable ids, so whatever
+        // iCloud has already imported is reconciled rather than duplicated;
+        // nothing is deleted, since anything here came from the user's other
+        // devices (a saved plan with progress, a session still running).
+        // Legacy presets with random ids are hidden by `syncPresetCatalogV2`
+        // below, and same-id duplicates are merged on the next launch.
         seedDefaultContent(modelContext: modelContext)
         // Settings need nothing here: `SettingsManager` registers its defaults.
 
@@ -125,33 +127,28 @@ private func deleteFinishedSessionWorkouts(modelContext: ModelContext) {
     appLog("Deleted \(deleted) finished session workouts")
 }
 
-/// Deletes all preloaded (non-user-generated) workouts and plans, plus seed
-/// exercises that aren't attached to any user-generated workout. Used on first
-/// launch (to clear CloudKit re-imports) and by Settings → restore.
+/// Settings → Restore: puts the preloaded library back the way the app ships
+/// it — presets the user deleted come back, edited presets (a workout's
+/// exercises, a plan's sequence) return to their blueprint, hidden ones show
+/// again, and missing catalog exercises are re-inserted.
+///
+/// Deletes nothing. The old restore deleted every preset and seeded fresh
+/// copies, which (through CloudKit, on every device) threw away saved plans
+/// with their progress and reminders, broke custom plans that used a legacy
+/// preset, deleted the user's own exercises that no workout used yet, and
+/// deleted objects that open `@Query` views still held. Reconciling in place
+/// keeps `isSaved`, progress (`finishedWorkoutsSequence`), reminders and
+/// relationships, and an exercise's user-changed fields (`customizedFields`).
 @MainActor
-func removePreloadedContent(modelContext: ModelContext) {
-    let existingWorkouts = (try? modelContext.fetch(FetchDescriptor<Workout>())) ?? []
-    for workout in existingWorkouts where !workout.isUserGenerated {
-        modelContext.delete(workout)
+func restorePresetContent(modelContext: ModelContext) {
+    reconcileSeedExerciseCatalog(modelContext: modelContext)
+    seedTemplateCatalog(modelContext: modelContext, existingExercises: [], resetEditedPlans: true)
+    guard modelContext.hasChanges else { return }
+    do {
+        try modelContext.save()
+    } catch {
+        appLogError("Restoring preloaded content failed: \(error)")
     }
-    let existingPlans = (try? modelContext.fetch(FetchDescriptor<Plan>())) ?? []
-    for plan in existingPlans where !plan.isUserGenerated {
-        NotificationManager.shared.cancelReminders(for: plan)
-        modelContext.delete(plan)
-    }
-    let existingExercises = (try? modelContext.fetch(FetchDescriptor<Exercise>())) ?? []
-    for exercise in existingExercises {
-        // Only delete exercises not attached to any user-generated workout AND
-        // not referenced by a user's completed-workout history — that relationship
-        // is live (not a snapshot), so deleting one still in FinishedWorkout.exercises
-        // would blank part of the user's history display.
-        let isOnlyInSeedWorkouts = exercise.workouts?.allSatisfy { !$0.isUserGenerated } ?? true
-        let isUnusedInHistory = exercise.finishedWorkouts?.isEmpty ?? true
-        if isOnlyInSeedWorkouts && isUnusedInHistory {
-            modelContext.delete(exercise)
-        }
-    }
-    try? modelContext.save()
 }
 
 /// Deletes all user-created workouts and plans, plus custom exercises that are
@@ -183,7 +180,7 @@ func deleteCustomContent(modelContext: ModelContext) {
 }
 
 /// Inserts the full preloaded exercise / workout / plan library. Runs on
-/// first launch and from Settings → restore.
+/// first launch (Settings → restore uses `restorePresetContent`).
 func seedDefaultContent(modelContext: ModelContext) {
     seedTemplateCatalog(modelContext: modelContext, existingExercises: [])
 
@@ -208,8 +205,13 @@ func seedDefaultContent(modelContext: ModelContext) {
 /// seeded with forever, so a fixed workout only ever reached new users.
 /// Reconciliation is field-by-field and skips anything already correct, so
 /// repeat calls are cheap and produce no spurious CloudKit writes.
+///
+/// `resetEditedPlans` (Settings → Restore) also returns a preset plan whose
+/// sequence the user edited to the shipped one; otherwise an edited sequence
+/// stays.
 @discardableResult
-func seedTemplateCatalog(modelContext: ModelContext, existingExercises: [Exercise]) -> (workouts: [Workout], plans: [Plan]) {
+func seedTemplateCatalog(modelContext: ModelContext, existingExercises: [Exercise],
+                         resetEditedPlans: Bool = false) -> (workouts: [Workout], plans: [Plan]) {
     let existingWorkouts = (try? modelContext.fetch(FetchDescriptor<Workout>())) ?? []
     let existingPlans = (try? modelContext.fetch(FetchDescriptor<Plan>())) ?? []
     var workoutByID = Dictionary(existingWorkouts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -326,7 +328,7 @@ func seedTemplateCatalog(modelContext: ModelContext, existingExercises: [Exercis
             // with the workouts they added. Only the one the app shipped (the
             // bare cycle, before plans ran for weeks) or an empty one moves on.
             let current = plan.workoutsSequenceIDs
-            guard current == workoutIDs || current == cycle || current.isEmpty else {
+            guard resetEditedPlans || current == workoutIDs || current == cycle || current.isEmpty else {
                 if plan.isHidden { plan.isHidden = false; didChange = true }
                 return
             }
@@ -710,6 +712,16 @@ private func syncSeedExerciseCatalog(modelContext: ModelContext) {
     let currentVersion = 10
     guard UserDefaults.standard.integer(forKey: versionKey) < currentVersion else { return }
 
+    if reconcileSeedExerciseCatalog(modelContext: modelContext) {
+        appLog("Synced seed exercise catalog (inserts, field fixes, calorie rates)")
+    }
+    commitMigration(modelContext) { UserDefaults.standard.set(currentVersion, forKey: versionKey) }
+}
+
+/// The work of `syncSeedExerciseCatalog`, without its version gate or save;
+/// Settings → Restore runs it too. True when something changed.
+@discardableResult
+func reconcileSeedExerciseCatalog(modelContext: ModelContext) -> Bool {
     let existing = (try? modelContext.fetch(FetchDescriptor<Exercise>())) ?? []
     var byID = Dictionary(existing.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     var didChange = false
@@ -767,11 +779,7 @@ private func syncSeedExerciseCatalog(modelContext: ModelContext) {
             didChange = true
         }
     }
-
-    if didChange {
-        appLog("Synced seed exercise catalog (inserts, field fixes, calorie rates)")
-    }
-    commitMigration(modelContext) { UserDefaults.standard.set(currentVersion, forKey: versionKey) }
+    return didChange
 }
 
 /// Sessions saved while sled (26) and Smith-machine (27) exercises counted as

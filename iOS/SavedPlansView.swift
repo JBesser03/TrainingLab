@@ -87,12 +87,12 @@ private struct SavedPlanRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(plan.displayName)
                     .font(.headline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.themePrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text("\(plan.displayDifficulty) · \(PlanListRow.workoutCount(plan))")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.themeSecondary)
                     .lineLimit(1)
                 if !plan.finishedWorkoutsSequence.isEmpty {
                     ProgressView(value: progress)
@@ -105,7 +105,7 @@ private struct SavedPlanRow: View {
 
             Image(systemName: plan.isSaved ? "bookmark.fill" : "bookmark")
                 .font(.body)
-                .foregroundStyle(plan.isSaved ? Theme.accent : Color.secondary)
+                .foregroundStyle(plan.isSaved ? Theme.accent : Color.themeSecondary)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
                 .onTapGesture {

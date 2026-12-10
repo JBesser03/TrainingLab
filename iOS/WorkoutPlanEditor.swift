@@ -159,13 +159,13 @@ struct PlannedExercisesSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.wrappedValue.exercise.displayName)
                             .font(.body.weight(.medium))
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(Color.themePrimary)
                         HStack(spacing: 6) {
                             Text(WorkoutCategory.getCategoryName(from: item.wrappedValue.exercise.muscleGroup))
                             if inSuperset {
                                 Label(NSLocalizedString("Superset", comment: "Workout editor: exercise is part of a superset"),
                                       systemImage: "link")
-                                    .foregroundStyle(Color.accentColor)
+                                    .foregroundStyle(Color.themeAccent)
                             }
                         }
                         .font(.caption)

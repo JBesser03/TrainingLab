@@ -118,7 +118,7 @@ struct OnboardingView: View {
                          ? NSLocalizedString("No goal", comment: "Onboarding: sport without a weekly goal")
                          : String(format: NSLocalizedString("%d×/week", comment: "Weekly goal target"), value))
                         .font(.caption)
-                        .foregroundStyle(value == 0 ? Color.secondary : Theme.accent)
+                        .foregroundStyle(value == 0 ? Color.themeSecondary : Theme.accent)
                 }
             }
         }
@@ -147,7 +147,7 @@ struct OnboardingView: View {
                             }
                             Spacer()
                             Image(systemName: equipment == preset ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(equipment == preset ? Theme.accent : Color.secondary)
+                                .foregroundStyle(equipment == preset ? Theme.accent : Color.themeSecondary)
                         }
                         .card(padding: 14)
                         .contentShape(Rectangle())

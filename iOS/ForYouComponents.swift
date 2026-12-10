@@ -38,7 +38,7 @@ struct RecoveryScoreCard: View {
                             .padding(.horizontal, Spacing.s)
                             .padding(.vertical, 2)
                             .controlBackground(.inset)
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.themeSecondary)
                     }
                     Text(sourceNote)
                         .font(.caption)
@@ -71,7 +71,7 @@ struct RecoveryScoreCard: View {
                             if !recovery.isLowConfidence {
                                 Text(factor.impact >= 0 ? "+\(Int(factor.impact.rounded()))" : "\(Int(factor.impact.rounded()))")
                                     .font(.caption.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle(factor.impact >= 0 ? Theme.accent : Color.secondary)
+                                    .foregroundStyle(factor.impact >= 0 ? Theme.accent : Color.themeSecondary)
                             }
                         }
                     }
@@ -232,7 +232,7 @@ struct GeneratedWorkoutCard: View {
                       : NSLocalizedString("Save to my workouts", comment: ""),
                       systemImage: didSave ? "checkmark" : "square.and.arrow.down")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(didSave ? Color.secondary : Color.primary)
+                    .foregroundStyle(didSave ? Color.themeSecondary : Color.themePrimary)
                     .frame(maxWidth: .infinity)
                     .contentShape(Rectangle())
             }
@@ -320,7 +320,7 @@ struct GeneratedWorkoutCard: View {
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 7)
-                            .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
+                            .foregroundStyle(isSelected ? Theme.onAccent : Color.themePrimary)
                             .controlBackground(isSelected ? .accent : .inset)
                         }
                         .buttonStyle(.plain)
@@ -419,7 +419,7 @@ struct TodayChangeRow: View {
                     Button(action: apply) {
                         Image(systemName: "arrow.up.circle.fill")
                             .font(.title3)
-                            .foregroundStyle(trimmed.isEmpty ? Color.secondary : Theme.accent)
+                            .foregroundStyle(trimmed.isEmpty ? Color.themeSecondary : Theme.accent)
                     }
                     .buttonStyle(.plain)
                     .disabled(trimmed.isEmpty)
@@ -588,7 +588,7 @@ struct GoalSessionCard: View {
                         }
                     }
                     .pickerStyle(.menu)
-                    .tint(.secondary)
+                    .tint(.themeSecondary)
                 }
             }
 
@@ -655,16 +655,16 @@ struct SetGoalPromptCard: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(NSLocalizedString("Set a goal", comment: "Set-goal prompt title"))
                         .font(.headline)
-                        .foregroundColor(.primary)
+                        .foregroundColor(.themePrimary)
                     Text(NSLocalizedString("Set weekly targets like running or gym twice a week.", comment: "Set-goal prompt subtitle"))
                         .font(.subheadline)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.themeSecondary)
                         .lineLimit(2)
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
                     .font(.footnote)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.themeSecondary)
             }
             .card(padding: 14)
         }

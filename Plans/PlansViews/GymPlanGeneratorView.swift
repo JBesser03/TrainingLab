@@ -329,7 +329,7 @@ struct GymPlanGeneratorView: View {
                             Text(split.displayName)
                             Text("\(availableExercises(for: split).count) exercises available")
                                 .font(.caption)
-                                .foregroundColor(.secondary)
+                                .foregroundColor(.themeSecondary)
                         }
                         Spacer()
                         Text("\(splitFrequencies[split] ?? 0)×")
@@ -344,7 +344,7 @@ struct GymPlanGeneratorView: View {
                 Spacer()
                 Text("\(weeklySessionsTotal) total")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.themeSecondary)
             }
         } footer: {
             Text("Pick how often each split appears in a single week. They'll cycle through that pattern every week.")
@@ -376,13 +376,13 @@ struct GymPlanGeneratorView: View {
             } label: {
                 HStack {
                     Text("My gym equipment")
-                        .foregroundColor(.primary)
+                        .foregroundColor(.themePrimary)
                     Spacer()
                     Text("\(settings.availableGymEquipment.count)")
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.themeSecondary)
                     Image(systemName: "chevron.right")
                         .font(.footnote)
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.themeSecondary)
                 }
             }
         } header: {
@@ -639,9 +639,9 @@ struct GymEquipmentPickerView: View {
                                       : "circle")
                                     .foregroundStyle(settings.availableGymEquipment.contains(equipment.rawValue)
                                                      ? AnyShapeStyle(Theme.accent)
-                                                     : AnyShapeStyle(Color.secondary))
+                                                     : AnyShapeStyle(Color.themeSecondary))
                                 Text(equipment.displayName)
-                                    .foregroundColor(.primary)
+                                    .foregroundColor(.themePrimary)
                                 Spacer()
                             }
                         }

@@ -52,7 +52,7 @@ struct MuscleGroupCellView: View {
             Spacer(minLength: 8)
             Text(WorkoutCategory.getCategoryName(from: muscleGroup))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Color.themePrimary)
                 .lineLimit(2)
                 .minimumScaleFactor(0.8)
         }
@@ -76,11 +76,11 @@ struct MuscleGroupListView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(workout.displayName)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.themePrimary)
                     .lineLimit(1)
                 Text(workout.levelAndDuration)
                     .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.themeSecondary)
             }
 
             Spacer(minLength: 4)

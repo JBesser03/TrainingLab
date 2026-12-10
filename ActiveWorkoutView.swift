@@ -21,7 +21,6 @@ struct ActiveWorkoutView: View {
     
     @EnvironmentObject var workoutObserver: iOSWorkoutObserver
     
-    @Query var workouts: [Workout]
     @Query var exercises: [Exercise]
     /// Finished-workout history, newest first — used to prefill each exercise's
     /// weight with what the user lifted last time ("progression prefill").
@@ -40,44 +39,25 @@ struct ActiveWorkoutView: View {
     @ScaledMetric(relativeTo: .title) private var valueTileSize: CGFloat = 30
 
     @State private var workoutIsActive = false
-    @State private var currentExerciseIndex = 0
+
+    /// Position, logged sets, pauses and session changes: everything that is
+    /// saved, resumed and turned into the history entry.
+    @State private var session: WorkoutSessionState
+    /// Started once: `onAppear` can run again, and starting over would reset
+    /// the position and the start time.
+    @State private var sessionStarted = false
 
     @State private var timeRemaining: CGFloat = 0
-    @State private var setCount = 5
-    /// 0-based set within the current exercise (straight-set / strength mode).
-    @State private var currentSetIndex = 0
 
     @State private var pauseActive = false
 
     @State private var pauseTimeCounting = 0
-    
-    @State private var workoutStartDate: Date?
-    /// When the session was paused, so the elapsed clock stops there.
-    @State private var pausedAt: Date?
-    /// The session's finished pauses, so Health and the energy estimate only
-    /// count the time spent working out.
-    @State private var pauseIntervals: [DateInterval] = []
 
-    /// Per-set weights logged this session, keyed by exercise id (in kilograms).
-    @State private var loggedWeights: [String: [Double]] = [:]
-    /// Per-set reps logged this session, index-aligned with `loggedWeights`.
-    @State private var loggedReps: [String: [Int]] = [:]
     /// The weight (kg) the user is about to log for the current exercise's set.
     @State private var currentSetWeightKg: Double?
     /// The reps the user is about to log for the current exercise's set.
     @State private var currentSetReps: Int?
 
-    /// This session's changes to the workout's plans: a sets stepper tap, an
-    /// exercise added or swapped in. Everything else reads the workout's own
-    /// plan (see `plan(for:)`); the saved workout is never changed.
-    @State private var sessionPlans: [String: ExercisePlan] = [:]
-    /// Working sets finished per exercise — whether or not a weight or reps
-    /// entry was recorded for them (a timed plank set has none).
-    @State private var completedSets: [String: Int] = [:]
-    @State private var skippedExerciseIDs: Set<String> = []
-    /// Kind and reps in reserve of each logged set, index-aligned with `loggedWeights`.
-    @State private var loggedDetails: [String: [SetDetail]] = [:]
-    @State private var exerciseNotes: [String: String] = [:]
     /// What the next logged set is. A warm-up or drop set is extra: it doesn't
     /// count toward the exercise's sets.
     @State private var nextSetKind: SetKind = .working
@@ -152,15 +132,13 @@ struct ActiveWorkoutView: View {
         self.workout = workout
         self.plan = plan
         self.resumeSnapshot = resumeSnapshot
-        let resumedIDs = resumeSnapshot?.workoutID == workout.id ? resumeSnapshot?.exerciseIDs : nil
-        _exerciseIDs = State(initialValue: resumedIDs ?? workout.exercisesSequenceID)
+        // The exercise ids are decoded once: `exercisesSequenceID` decodes
+        // its JSON on every access, and the timer reads them every second.
+        let ids = WorkoutSessionState.initialExerciseIDs(workoutID: workout.id,
+                                                         workoutExerciseIDs: workout.exercisesSequenceID,
+                                                         resuming: resumeSnapshot)
+        _session = State(initialValue: WorkoutSessionState(exerciseIDs: ids, setCount: Int(workout.setLength)))
     }
-
-    /// The session's exercise ids in order. Starts as the workout's, decoded
-    /// once — `exercisesSequenceID` decodes its JSON on every access, and the
-    /// timer reads it every second. Swapping, adding, removing or reordering
-    /// during the session changes only this.
-    @State private var exerciseIDs: [String]
     
     /// Width used for screen-relative sizing of the timer ring and exercise
     /// artwork, capped so they don't balloon on a large iPad canvas
@@ -193,16 +171,20 @@ struct ActiveWorkoutView: View {
     /// relationship has no guaranteed order, so indexing into it directly
     /// causes the symbol/equipment to drift out of sync with the name.
     private var currentExercise: Exercise? {
-        guard let id = exerciseIDs[safe: currentExerciseIndex] else { return nil }
+        guard let id = session.exerciseIDs[safe: session.exerciseIndex] else { return nil }
         return getExercise(for: id)
     }
 
-    private var currentExerciseID: String? { exerciseIDs[safe: currentExerciseIndex] }
+    private var currentExerciseID: String? { session.exerciseIDs[safe: session.exerciseIndex] }
 
     /// An exercise's plan for this session: a change made during it, else
     /// the workout's plan with its pre-plan fallbacks.
     private func plan(for id: String) -> ExercisePlan {
-        if let plan = sessionPlans[id] { return plan }
+        session.sessionPlans[id] ?? savedPlan(for: id)
+    }
+
+    /// The saved workout's plan for an exercise, with its pre-plan fallbacks.
+    private func savedPlan(for id: String) -> ExercisePlan {
         if let exercise = getExercise(for: id) { return workout.plan(for: exercise) }
         return ExercisePlan(sets: max(Int(workout.setLength), 1), reps: 0)
     }
@@ -220,7 +202,7 @@ struct ActiveWorkoutView: View {
     /// Total training volume logged so far this session (Σ weight × reps across
     /// every set recorded so far), live — shown as a running stat during the workout.
     private var sessionVolumeKg: Double {
-        WorkoutStats.volumeKilograms(setWeights: loggedWeights, setReps: loggedReps,
+        WorkoutStats.volumeKilograms(setWeights: session.loggedWeights, setReps: session.loggedReps,
                                      log: sessionLog(notes: [:]))
     }
 
@@ -240,7 +222,7 @@ struct ActiveWorkoutView: View {
     /// countdown to animate the progress ring against, so it fills as sets finish
     /// instead — mirrors the "Set x / y" label above the ring.
     private var currentSetProgress: CGFloat {
-        totalSets > 0 ? CGFloat(currentSetIndex) / CGFloat(totalSets) : 0
+        totalSets > 0 ? CGFloat(session.setIndex) / CGFloat(totalSets) : 0
     }
 
     /// The watch's heart rate, with its zone once the watch reports one.
@@ -269,13 +251,13 @@ struct ActiveWorkoutView: View {
             return NSLocalizedString("Start set", comment: "Active workout: start the countdown of a timed set")
         }
         guard isStraightSets, let id = currentExerciseID,
-              (completedSets[id] ?? 0) + 1 >= plan(for: id).sets else {
+              (session.completedSets[id] ?? 0) + 1 >= plan(for: id).sets else {
             return NSLocalizedString("Set done", comment: "Active workout: complete current set")
         }
-        var done = completedSets
+        var done = session.completedSets
         done[id, default: 0] += 1
-        if StraightSetSequencer.next(after: currentExerciseIndex, entries: sequencerEntries,
-                                     done: done, skipped: skippedExerciseIDs) == .finish {
+        if StraightSetSequencer.next(after: session.exerciseIndex, entries: sequencerEntries,
+                                     done: done, skipped: session.skippedExerciseIDs) == .finish {
             return NSLocalizedString("Last set done", comment: "Active workout: complete the final set of the workout; Finish follows")
         }
         return NSLocalizedString("Exercise done", comment: "Active workout: complete final set of exercise")
@@ -291,8 +273,8 @@ struct ActiveWorkoutView: View {
     /// then waits for "Finish workout" rather than ending on the last set, so
     /// a drop set or an extra set can still follow.
     private var allWorkDone: Bool {
-        isStraightSets && !exerciseIDs.isEmpty && exerciseIDs.allSatisfy { id in
-            skippedExerciseIDs.contains(id) || (completedSets[id] ?? 0) >= max(plan(for: id).sets, 1)
+        isStraightSets && !session.exerciseIDs.isEmpty && session.exerciseIDs.allSatisfy { id in
+            session.skippedExerciseIDs.contains(id) || (session.completedSets[id] ?? 0) >= max(plan(for: id).sets, 1)
         }
     }
 
@@ -403,19 +385,6 @@ struct ActiveWorkoutView: View {
         return text.isEmpty ? nil : String(format: NSLocalizedString("Last time: %@", comment: "Active workout: previous set hint"), text)
     }
 
-    /// This session's last working set of `id`, if any.
-    private func lastWorkingSetThisSession(_ id: String) -> (kg: Double, reps: Int)? {
-        let weights = loggedWeights[id] ?? []
-        let reps = loggedReps[id] ?? []
-        guard let index = weights.indices.last(where: { detail(id, $0).kind == .working }) else { return nil }
-        return (weights[index], index < reps.count ? reps[index] : 0)
-    }
-
-    private func detail(_ id: String, _ index: Int) -> SetDetail {
-        guard let details = loggedDetails[id], details.indices.contains(index) else { return SetDetail() }
-        return details[index]
-    }
-
     /// Prefills the weight & reps controls when the active exercise changes.
     /// Priority: a working set already logged this session → last time → plan.
     private func prefillWeightForCurrentExercise() {
@@ -445,9 +414,9 @@ struct ActiveWorkoutView: View {
                 timeRemaining = CGFloat(currentSetSeconds ?? 0)
             }
         }
-        if let session = lastWorkingSetThisSession(id) {
-            currentSetWeightKg = session.kg
-            currentSetReps = session.reps
+        if let thisSession = session.lastWorkingSet(id) {
+            currentSetWeightKg = thisSession.kg
+            currentSetReps = thisSession.reps
             return
         }
         currentSetWeightKg = lastTimeSet?.kg ?? plan.targetWeightKg
@@ -493,26 +462,20 @@ struct ActiveWorkoutView: View {
         let reps = showsRepsInput ? effectiveSetReps : 0
         // A timed set keeps how long it was held.
         let seconds: Int? = isTimedStrengthSet
-            ? max(Int((workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining) - timeRemaining).rounded()), 0)
+            ? max(Int((workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining) - timeRemaining).rounded()), 0)
             : nil
         guard kg > 0 || reps > 0 || (seconds ?? 0) > 0 else { return }
         // Any set logged ends the offer to add a drop set to the last exercise.
         dropSetOfferID = nil
-        loggedWeights[id, default: []].append(kg)
-        loggedReps[id, default: []].append(reps)
-        // Index-aligned with the weights; sets restored from an older resume
-        // snapshot have no detail and are padded as working sets.
-        var details = loggedDetails[id] ?? []
-        while details.count < (loggedWeights[id]?.count ?? 1) - 1 { details.append(SetDetail()) }
-        details.append(SetDetail(kind: nextSetKind, repsInReserve: showsRepsInput ? currentSetRIR : nil, seconds: seconds))
-        loggedDetails[id] = details
+        session.record(id, kg: kg, reps: reps,
+                       detail: SetDetail(kind: nextSetKind, repsInReserve: showsRepsInput ? currentSetRIR : nil, seconds: seconds))
     }
 
     /// Whether there's a just-logged set of the *current* exercise that
     /// "Edit last set" can undo. Restricted to straight sets.
     private var canEditLastSet: Bool {
         guard isStraightSets, let id = currentExerciseID else { return false }
-        return !(loggedWeights[id]?.isEmpty ?? true) || !(loggedReps[id]?.isEmpty ?? true)
+        return session.hasLoggedSet(id)
     }
 
     /// Pops the most recently logged set for the current exercise and steps
@@ -520,21 +483,12 @@ struct ActiveWorkoutView: View {
     /// (rather than resetting to a target/last-session fallback) so the user
     /// can immediately see and adjust the mistake.
     private func editLastSet() {
-        guard let id = currentExerciseID else { return }
-        let index = (loggedWeights[id]?.count ?? 0) - 1
-        let popped = detail(id, index)
-        let poppedWeight = loggedWeights[id]?.popLast()
-        let poppedReps = loggedReps[id]?.popLast()
-        guard poppedWeight != nil || poppedReps != nil else { return }
-        if loggedDetails[id]?.indices.contains(index) == true { loggedDetails[id]?.remove(at: index) }
-        if popped.kind == .working {
-            completedSets[id] = max((completedSets[id] ?? 1) - 1, 0)
-        }
-        currentSetIndex = completedSets[id] ?? 0
-        nextSetKind = popped.kind
-        currentSetRIR = popped.repsInReserve
-        if let poppedWeight { currentSetWeightKg = poppedWeight }
-        if let poppedReps { currentSetReps = poppedReps }
+        guard let id = currentExerciseID, let popped = session.removeLastSet(id) else { return }
+        session.setIndex = session.completedSets[id] ?? 0
+        nextSetKind = popped.detail.kind
+        currentSetRIR = popped.detail.repsInReserve
+        if let kg = popped.kg { currentSetWeightKg = kg }
+        if let reps = popped.reps { currentSetReps = reps }
         Haptics.tap()
     }
 
@@ -542,7 +496,7 @@ struct ActiveWorkoutView: View {
     /// starts about 20 % lighter than the last working set.
     private func toggleSetKind(_ kind: SetKind) {
         nextSetKind = nextSetKind == kind ? .working : kind
-        if nextSetKind == .drop, let id = currentExerciseID, let last = lastWorkingSetThisSession(id), last.kg > 0 {
+        if nextSetKind == .drop, let id = currentExerciseID, let last = session.lastWorkingSet(id), last.kg > 0 {
             currentSetWeightKg = roundedToWeightStep(last.kg * 0.8)
         }
         Haptics.select()
@@ -600,7 +554,7 @@ struct ActiveWorkoutView: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.body.weight(.bold))
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Color.themePrimary)
                 .frame(width: 40, height: 40)
                 .background(Theme.inset, in: Circle())
         }
@@ -611,7 +565,7 @@ struct ActiveWorkoutView: View {
     /// A logged set's feel: crisper for an exercise's last working set.
     private func setHaptic() {
         if nextSetKind == .working, isStraightSets, let id = currentExerciseID,
-           (completedSets[id] ?? 0) + 1 >= max(plan(for: id).sets, 1) {
+           (session.completedSets[id] ?? 0) + 1 >= max(plan(for: id).sets, 1) {
             Haptics.exerciseDone()
         } else {
             Haptics.setDone()
@@ -625,9 +579,9 @@ struct ActiveWorkoutView: View {
 
     /// "Exercise 2 of 6", in a session of more than one.
     private var exercisePositionText: String? {
-        guard !isOpenEnded, !pauseActive, exerciseIDs.count > 1, currentExerciseID != nil else { return nil }
+        guard !isOpenEnded, !pauseActive, session.exerciseIDs.count > 1, currentExerciseID != nil else { return nil }
         return String(format: NSLocalizedString("Exercise %d of %d", comment: "Active workout: the current exercise's place in the session"),
-                      currentExerciseIndex + 1, exerciseIDs.count)
+                      session.exerciseIndex + 1, session.exerciseIDs.count)
     }
 
     /// "Next: Overhead Press" in a strength workout: where `StraightSetSequencer`
@@ -635,16 +589,16 @@ struct ActiveWorkoutView: View {
     /// exercise. Nil on the last one.
     private var upNextText: String? {
         guard isStraightSets, !pauseActive, !allWorkDone, let id = currentExerciseID else { return nil }
-        var done = completedSets
+        var done = session.completedSets
         done[id, default: 0] += 1
-        var step = StraightSetSequencer.next(after: currentExerciseIndex, entries: sequencerEntries,
-                                             done: done, skipped: skippedExerciseIDs)
+        var step = StraightSetSequencer.next(after: session.exerciseIndex, entries: sequencerEntries,
+                                             done: done, skipped: session.skippedExerciseIDs)
         if step == .stay {
             done[id] = max(plan(for: id).sets, 1)
-            step = StraightSetSequencer.next(after: currentExerciseIndex, entries: sequencerEntries,
-                                             done: done, skipped: skippedExerciseIDs)
+            step = StraightSetSequencer.next(after: session.exerciseIndex, entries: sequencerEntries,
+                                             done: done, skipped: session.skippedExerciseIDs)
         }
-        guard case .move(to: let index) = step, let nextID = exerciseIDs[safe: index],
+        guard case .move(to: let index) = step, let nextID = session.exerciseIDs[safe: index],
               let name = getExercise(for: nextID)?.displayName else { return nil }
         return String(format: NSLocalizedString("Next: %@", comment: "Rest timer notification: the exercise to do now"), name)
     }
@@ -653,7 +607,7 @@ struct ActiveWorkoutView: View {
     /// the one coming up.
     @ViewBuilder
     private var setDots: some View {
-        let done = currentExerciseID.flatMap { completedSets[$0] } ?? 0
+        let done = currentExerciseID.flatMap { session.completedSets[$0] } ?? 0
         if isStraightSets, totalSets <= 12 {
             HStack(spacing: 6) {
                 ForEach(0..<totalSets, id: \.self) { index in
@@ -682,9 +636,9 @@ struct ActiveWorkoutView: View {
         timeRemaining = CGFloat(seconds)
         var plan = plan(for: id)
         plan.seconds = seconds
-        sessionPlans[id] = plan
+        session.sessionPlans[id] = plan
         saveResumeSnapshot()
-        sendCurrentExerciseToWatch(currentExerciseIndex)
+        sendCurrentExerciseToWatch(session.exerciseIndex)
     }
 
     private func adjustHold(by delta: Int) {
@@ -724,7 +678,7 @@ struct ActiveWorkoutView: View {
     }
 
     private var sequencerEntries: [StraightSetSequencer.Entry] {
-        exerciseIDs.map { id in
+        session.exerciseIDs.map { id in
             let plan = plan(for: id)
             return StraightSetSequencer.Entry(id: id, sets: max(plan.sets, 1), supersetGroup: plan.supersetGroup)
         }
@@ -736,7 +690,7 @@ struct ActiveWorkoutView: View {
     /// delivering it — counting that (with a fallback of 1) ended a
     /// multi-exercise workout after its first exercise.
     private var exerciseCount: Int {
-        exerciseIDs.isEmpty ? (workout.exercises?.count ?? 0) : exerciseIDs.count
+        session.exerciseIDs.isEmpty ? (workout.exercises?.count ?? 0) : session.exerciseIDs.count
     }
 
     /// A session with no exercises to step through, like the runs from For
@@ -751,7 +705,7 @@ struct ActiveWorkoutView: View {
     private var ringProgress: CGFloat {
         if isOpenEnded { return 1 }
         if currentExerciseIsRepBased { return currentSetProgress }
-        return CGFloat(timeRemaining) / CGFloat(max(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining), 1))
+        return CGFloat(timeRemaining) / CGFloat(max(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining), 1))
     }
 
     /// The session's exercises, each once, resolved through `exerciseIDs` —
@@ -759,7 +713,7 @@ struct ActiveWorkoutView: View {
     /// delivering it.
     private var sessionExercises: [Exercise] {
         var seen = Set<String>()
-        return exerciseIDs.compactMap { id in
+        return session.exerciseIDs.compactMap { id in
             seen.insert(id).inserted ? getExercise(for: id) : nil
         }
     }
@@ -769,8 +723,7 @@ struct ActiveWorkoutView: View {
     /// next member of its superset, the next unfinished exercise, or the end.
     /// A warm-up or drop set is extra and never advances.
     private func advanceStraightSet(defaultTimeRemaining: Double) {
-        ticks.accumulated = 0
-        ticks.last = nil
+        ticks.restart()
         guard let id = currentExerciseID else {
             endWorkout()
             return
@@ -780,53 +733,53 @@ struct ActiveWorkoutView: View {
         nextSetKind = .working
         currentSetRIR = nil
         timedSetRunning = false
-        timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
+        timeRemaining = CGFloat(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining))
         endRest(finished: false)
-        let exerciseFinished = (completedSets[id] ?? 0) >= max(plan(for: id).sets, 1)
+        let exerciseFinished = (session.completedSets[id] ?? 0) >= max(plan(for: id).sets, 1)
         guard kind == .working else {
             if exerciseFinished {
                 // A drop set after the last working set: carry on to whatever
                 // is left, resting first as after any finished exercise.
-                let step = StraightSetSequencer.next(after: currentExerciseIndex, entries: sequencerEntries,
-                                                     done: completedSets, skipped: skippedExerciseIDs)
-                if RestRule.restsAfter(kind: .working, current: currentExerciseIndex, next: step, entries: sequencerEntries) {
+                let step = StraightSetSequencer.next(after: session.exerciseIndex, entries: sequencerEntries,
+                                                     done: session.completedSets, skipped: session.skippedExerciseIDs)
+                if RestRule.restsAfter(kind: .working, current: session.exerciseIndex, next: step, entries: sequencerEntries) {
                     startRest()
                 }
                 if case .move(let index) = step {
                     moveToExercise(index, defaultTimeRemaining: defaultTimeRemaining)
                 }
-            } else if RestRule.restsAfter(kind: kind, current: currentExerciseIndex, next: .stay, entries: sequencerEntries) {
+            } else if RestRule.restsAfter(kind: kind, current: session.exerciseIndex, next: .stay, entries: sequencerEntries) {
                 startRest()
             }
             return
         }
 
-        completedSets[id, default: 0] += 1
-        let step = StraightSetSequencer.next(after: currentExerciseIndex, entries: sequencerEntries,
-                                             done: completedSets, skipped: skippedExerciseIDs)
-        if RestRule.restsAfter(kind: kind, current: currentExerciseIndex, next: step, entries: sequencerEntries) {
+        session.completedSets[id, default: 0] += 1
+        let step = StraightSetSequencer.next(after: session.exerciseIndex, entries: sequencerEntries,
+                                             done: session.completedSets, skipped: session.skippedExerciseIDs)
+        if RestRule.restsAfter(kind: kind, current: session.exerciseIndex, next: step, entries: sequencerEntries) {
             startRest()
         }
         switch step {
         case .stay:
-            currentSetIndex = completedSets[id] ?? 0
+            session.setIndex = session.completedSets[id] ?? 0
         case .move(let index):
             // Drop sets are for rep-based exercises, as the set-type chips are.
-            if currentExerciseIsRepBased && (completedSets[id] ?? 0) >= max(plan(for: id).sets, 1) {
+            if currentExerciseIsRepBased && (session.completedSets[id] ?? 0) >= max(plan(for: id).sets, 1) {
                 dropSetOfferID = id
             }
             moveToExercise(index, defaultTimeRemaining: defaultTimeRemaining)
         case .finish:
             // Nothing left: "Finish workout" takes over (see `allWorkDone`),
             // so a last drop set or an extra set can still follow.
-            currentSetIndex = completedSets[id] ?? 0
+            session.setIndex = session.completedSets[id] ?? 0
         }
     }
 
     /// Goes back to the exercise just finished for a drop set; logging it
     /// returns to the workout's next exercise.
     private func addDropSet(to id: String) {
-        guard let index = exerciseIDs.firstIndex(of: id) else { return }
+        guard let index = session.exerciseIDs.firstIndex(of: id) else { return }
         dropSetOfferID = nil
         pendingDropSet = true
         jumpToExercise(index)
@@ -836,11 +789,10 @@ struct ActiveWorkoutView: View {
     /// running, like logging a set does.
     private func startTimedSet() {
         endRest(finished: false)
-        timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
-        ticks.accumulated = 0
-        ticks.last = nil
+        timeRemaining = CGFloat(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining))
+        ticks.restart()
         timedSetRunning = true
-        sendCurrentExerciseToWatch(currentExerciseIndex)
+        sendCurrentExerciseToWatch(session.exerciseIndex)
         updateLiveActivity()
     }
 
@@ -878,7 +830,7 @@ struct ActiveWorkoutView: View {
             Haptics.restOver()
         }
         // Clears the watch's rest countdown.
-        sendCurrentExerciseToWatch(currentExerciseIndex)
+        sendCurrentExerciseToWatch(session.exerciseIndex)
     }
 
     /// Locked or in another app, the rest ends with a notification; on screen,
@@ -929,15 +881,14 @@ struct ActiveWorkoutView: View {
 
     /// Makes `index` the current exercise, at its next unfinished set.
     private func moveToExercise(_ index: Int, defaultTimeRemaining: Double) {
-        guard exerciseIDs.indices.contains(index) else { return }
-        currentExerciseIndex = index
-        currentSetIndex = completedSets[exerciseIDs[index]] ?? 0
+        guard session.exerciseIDs.indices.contains(index) else { return }
+        session.exerciseIndex = index
+        session.setIndex = session.completedSets[session.exerciseIDs[index]] ?? 0
         pauseActive = false
         pauseTimeCounting = 0
         currentSetSeconds = nil
         timeRemaining = CGFloat(workSeconds(at: index, fallback: defaultTimeRemaining))
-        ticks.accumulated = 0
-        ticks.last = nil
+        ticks.restart()
         nextSetKind = .working
         currentSetRIR = nil
         timedSetRunning = false
@@ -946,46 +897,46 @@ struct ActiveWorkoutView: View {
     // MARK: Session changes (overview)
 
     private var overviewRows: [SessionOverviewRow] {
-        exerciseIDs.enumerated().map { index, id in
+        session.exerciseIDs.enumerated().map { index, id in
             let exercise = getExercise(for: id)
             let plan = plan(for: id)
             return SessionOverviewRow(id: id,
                                       name: exercise?.displayName ?? NSLocalizedString("Exercise not found", comment: "Active workout: missing exercise"),
                                       symbol: exercise?.symbol ?? "",
-                                      done: completedSets[id] ?? 0,
+                                      done: session.completedSets[id] ?? 0,
                                       planned: max(plan.sets, 1),
-                                      isCurrent: index == currentExerciseIndex,
-                                      isSkipped: skippedExerciseIDs.contains(id),
-                                      hasLoggedSets: !(loggedWeights[id]?.isEmpty ?? true) || (completedSets[id] ?? 0) > 0,
+                                      isCurrent: index == session.exerciseIndex,
+                                      isSkipped: session.skippedExerciseIDs.contains(id),
+                                      hasLoggedSets: !(session.loggedWeights[id]?.isEmpty ?? true) || (session.completedSets[id] ?? 0) > 0,
                                       supersetGroup: plan.supersetGroup)
         }
     }
 
     private func jumpToExercise(_ index: Int) {
-        guard let id = exerciseIDs[safe: index] else { return }
+        guard let id = session.exerciseIDs[safe: index] else { return }
         // Going back to a skipped exercise picks it up again.
-        skippedExerciseIDs.remove(id)
+        session.skippedExerciseIDs.remove(id)
         moveToExercise(index, defaultTimeRemaining: defaultTimeRemaining)
     }
 
     private func moveExercises(from source: IndexSet, to destination: Int) {
         let currentID = currentExerciseID
-        exerciseIDs.move(fromOffsets: source, toOffset: destination)
-        if let currentID, let index = exerciseIDs.firstIndex(of: currentID) {
-            currentExerciseIndex = index
+        session.exerciseIDs.move(fromOffsets: source, toOffset: destination)
+        if let currentID, let index = session.exerciseIDs.firstIndex(of: currentID) {
+            session.exerciseIndex = index
         }
         saveResumeSnapshot()
     }
 
     /// Only an exercise nothing was logged for yet.
     private func removeExercise(at index: Int) {
-        guard exerciseIDs.count > 1, let id = exerciseIDs[safe: index] else { return }
-        let wasCurrent = index == currentExerciseIndex
-        exerciseIDs.remove(at: index)
-        sessionPlans[id] = nil
-        if index < currentExerciseIndex { currentExerciseIndex -= 1 }
+        guard session.exerciseIDs.count > 1, let id = session.exerciseIDs[safe: index] else { return }
+        let wasCurrent = index == session.exerciseIndex
+        session.exerciseIDs.remove(at: index)
+        session.sessionPlans[id] = nil
+        if index < session.exerciseIndex { session.exerciseIndex -= 1 }
         if wasCurrent {
-            moveToExercise(min(index, exerciseIDs.count - 1), defaultTimeRemaining: defaultTimeRemaining)
+            moveToExercise(min(index, session.exerciseIDs.count - 1), defaultTimeRemaining: defaultTimeRemaining)
         }
         saveResumeSnapshot()
     }
@@ -993,13 +944,13 @@ struct ActiveWorkoutView: View {
     /// Replaces an exercise nothing was logged for yet, keeping its place,
     /// sets and superset.
     private func swapExercise(at index: Int, with exercise: Exercise) {
-        guard let oldID = exerciseIDs[safe: index], !exerciseIDs.contains(exercise.id) else { return }
+        guard let oldID = session.exerciseIDs[safe: index], !session.exerciseIDs.contains(exercise.id) else { return }
         let old = plan(for: oldID)
-        sessionPlans[oldID] = nil
-        sessionPlans[exercise.id] = ExercisePlan(sets: old.sets, reps: exercise.repCount,
+        session.sessionPlans[oldID] = nil
+        session.sessionPlans[exercise.id] = ExercisePlan(sets: old.sets, reps: exercise.repCount,
                                                  targetWeightKg: exercise.targetWeightKg, supersetGroup: old.supersetGroup)
-        exerciseIDs[index] = exercise.id
-        if index == currentExerciseIndex {
+        session.exerciseIDs[index] = exercise.id
+        if index == session.exerciseIndex {
             // Same index, so `onChange(of: currentExerciseIndex)` won't fire.
             moveToExercise(index, defaultTimeRemaining: defaultTimeRemaining)
             prefillWeightForCurrentExercise()
@@ -1010,17 +961,17 @@ struct ActiveWorkoutView: View {
     }
 
     private func addExercise(_ exercise: Exercise) {
-        guard !exerciseIDs.contains(exercise.id) else { return }
-        exerciseIDs.append(exercise.id)
-        sessionPlans[exercise.id] = ExercisePlan(sets: 3, reps: exercise.repCount, targetWeightKg: exercise.targetWeightKg)
+        guard !session.exerciseIDs.contains(exercise.id) else { return }
+        session.exerciseIDs.append(exercise.id)
+        session.sessionPlans[exercise.id] = ExercisePlan(sets: 3, reps: exercise.repCount, targetWeightKg: exercise.targetWeightKg)
         saveResumeSnapshot()
     }
 
     private func swapCandidates(at index: Int) -> [Exercise] {
-        guard let id = exerciseIDs[safe: index], let exercise = getExercise(for: id) else { return [] }
+        guard let id = session.exerciseIDs[safe: index], let exercise = getExercise(for: id) else { return [] }
         return SwapSuggestions.candidates(for: exercise, library: exercises,
                                           availableEquipment: SettingsManager.shared.availableGymEquipment,
-                                          excluded: Set(exerciseIDs))
+                                          excluded: Set(session.exerciseIDs))
     }
 
     /// Tells the watch which exercise is current, from the session's own list
@@ -1029,8 +980,8 @@ struct ActiveWorkoutView: View {
         guard SettingsManager.shared.appleWatchUsage else { return }
         workoutObserver.updateCurrentExercise(workout: workout, index: index,
                                               remainingSeconds: watchCountdownSeconds(at: index),
-                                              sessionExerciseIDs: exerciseIDs,
-                                              reps: exerciseIDs[safe: index].map { plan(for: $0).reps })
+                                              sessionExerciseIDs: session.exerciseIDs,
+                                              reps: session.exerciseIDs[safe: index].map { plan(for: $0).reps })
         // The next exercise is shown while resting before it.
         if let restEnd, restEnd > .now {
             workoutObserver.updateRestState(isResting: true, remaining: restEnd.timeIntervalSinceNow)
@@ -1082,10 +1033,8 @@ struct ActiveWorkoutView: View {
     /// effectively unused for them.
     private var pauseTime: Int { workout.restSeconds }
     
-    let timerPublisher = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
-    /// Bookkeeping of the 0.1 s timer. Not view state: it changes ten times a
-    /// second and nothing shows it, so it mustn't redraw the screen.
-    @State private var ticks = TimerTicks()
+    /// The 0.1 s timer and its bookkeeping, made once per session.
+    @State private var ticks = SessionTicker()
         
     /// Fallback work length for one set, derived purely from the workout's own
     /// duration, exercise count and set count.
@@ -1124,7 +1073,7 @@ struct ActiveWorkoutView: View {
                         if pauseActive {
                             return NSLocalizedString("Pause", comment: "Active workout: rest period title")
                         }
-                        if let id = exerciseIDs[safe: currentExerciseIndex] {
+                        if let id = session.exerciseIDs[safe: session.exerciseIndex] {
                             return getExercise(for: id)?.displayName ?? NSLocalizedString("Exercise not found", comment: "Active workout: missing exercise")
                         }
                         // Workouts without an exercise list (e.g. generated runs)
@@ -1189,9 +1138,9 @@ struct ActiveWorkoutView: View {
                         } else if isOpenEnded {
                             // Counts up from the start, like the Lock Screen's
                             // clock, and stops while paused.
-                            let start = workoutStartDate ?? .now
+                            let start = session.startDate ?? .now
                             Text(timerInterval: start...start.addingTimeInterval(24 * 60 * 60),
-                                 pauseTime: pausedAt,
+                                 pauseTime: session.pausedAt,
                                  countsDown: false)
                                 .displayNumberFont(size: bigTimerSize)
                                 .monospacedDigit()
@@ -1203,7 +1152,7 @@ struct ActiveWorkoutView: View {
                                 .monospacedDigit()
                                 .contentTransition(.numericText(countsDown: !pauseActive))
                                 .animation(.snappy, value: pauseActive ? CGFloat(pauseTimeCounting) : timeRemaining)
-                                .foregroundStyle(pauseActive ? Color.secondary : Color.primary)
+                                .foregroundStyle(pauseActive ? Color.themeSecondary : Color.themePrimary)
                                 .accessibilityLabel(pauseActive
                                     ? Text("Rest \(pauseTimeCounting) seconds")
                                     : Text("Remaining \(Int(timeRemaining)) seconds"))
@@ -1221,7 +1170,7 @@ struct ActiveWorkoutView: View {
                     if !workoutIsActive {
                         Text(NSLocalizedString("Paused", comment: "Active workout: paused indicator"))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.themeSecondary)
                             .textCase(.uppercase)
                             .transition(.opacity)
                     }
@@ -1250,7 +1199,7 @@ struct ActiveWorkoutView: View {
                                 }
                                 if let sessionVolumeText {
                                     Label(sessionVolumeText, systemImage: "scalemass")
-                                        .foregroundStyle(Color.secondary)
+                                        .foregroundStyle(Color.themeSecondary)
                                 }
                             }
                             .font(.footnote.monospacedDigit())
@@ -1283,7 +1232,7 @@ struct ActiveWorkoutView: View {
                                     } else {
                                         Circle()
                                             .trim(from: 0, to: pauseTime > 0 ? CGFloat(pauseTimeCounting) / CGFloat(pauseTime) : 1)
-                                            .stroke(Color.secondary, style: StrokeStyle(lineWidth: ringLineWidth, lineCap: .round))
+                                            .stroke(Color.themeSecondary, style: StrokeStyle(lineWidth: ringLineWidth, lineCap: .round))
                                             .rotationEffect(.degrees(-90))
                                             .animation(.easeInOut, value: pauseTimeCounting)
                                             .frame(width: ringDiameter, height: ringDiameter)
@@ -1297,46 +1246,20 @@ struct ActiveWorkoutView: View {
                                         .frame(width: ringDiameter * 0.44,
                                                height: ringDiameter * 0.44)
                                 }
-                                .onReceive(timerPublisher, perform: { currentTime in
-                                    // Track elapsed time precisely
-                                    if let lastTick = ticks.last {
-                                        let elapsedTime = currentTime.timeIntervalSince(lastTick)
-                                        // Ticks arrive every 0.1 s; a longer gap means iOS
-                                        // suspended the app (phone locked).
-                                        if elapsedTime > 2 && workoutIsActive {
-                                            catchUpMissedSeconds(Int(elapsedTime))
-                                            ticks.last = currentTime
-                                            return
-                                        }
-                                        ticks.accumulated += CGFloat(elapsedTime)
-                                    
-                                        // Process logic approximately once per second
-                                        if ticks.accumulated >= 1.0 {
-                                            ticks.processDue = true
-                                            ticks.accumulated = 0.0
-                                        }
+                                .onReceive(ticks.publisher, perform: { currentTime in
+                                    let tick = ticks.tick(at: currentTime, running: workoutIsActive)
+                                    // The phone was locked: count the missed seconds off
+                                    // first, which needs to know a rest was still running.
+                                    if case .catchUp(let missed) = tick {
+                                        catchUpMissedSeconds(missed)
+                                        return
                                     }
-                                    ticks.last = currentTime
-
-                                    // After the catch-up above, which needs to know a
-                                    // rest was still running while the phone was locked.
                                     if let restEnd, currentTime >= restEnd {
                                         endRest(finished: true)
                                     }
-
-                                    // Skip if workout is not active
-                                    guard workoutIsActive && ticks.processDue else {
-                                        if !workoutIsActive {
-                                            // Reset accumulated time when paused
-                                            ticks.accumulated = 0.0
-                                            ticks.last = nil
-                                        }
-                                        ticks.processDue = false
-                                        return
+                                    if tick == .step {
+                                        timerStep(broadcast: true)
                                     }
-                                    ticks.processDue = false
-                                
-                                    timerStep(broadcast: true)
                                 })
                                 .padding()
 
@@ -1360,7 +1283,7 @@ struct ActiveWorkoutView: View {
                                                                 comment: "Active workout: location permission hint"),
                                               systemImage: "location.slash")
                                             .font(.footnote)
-                                            .foregroundColor(.secondary)
+                                            .foregroundColor(.themeSecondary)
                                             .padding(.horizontal)
                                     }
                                 }
@@ -1368,6 +1291,8 @@ struct ActiveWorkoutView: View {
                         }
                     }
                     .onAppear(perform: {
+                        guard !sessionStarted else { return }
+                        sessionStarted = true
                         // Outdoor run/ride/walk/hike: record the GPS route
                         // (asks for location permission on first use).
                         if tracksRoute {
@@ -1378,47 +1303,16 @@ struct ActiveWorkoutView: View {
                         RoutineUpdateOffer.clear()
                         Task { sessionBodyWeightKg = await BodyWeight.current() }
 
-                        setCount = Int(workout.setLength)
-                        currentSetIndex = 0
-
-                        // Resume an interrupted session: restore the exercise/set
-                        // position, logged sets, and original start time so duration
-                        // and history stay correct. Otherwise start fresh.
-                        if let snapshot = resumeSnapshot, snapshot.workoutID == workout.id {
-                            currentExerciseIndex = min(snapshot.exerciseIndex, max(exerciseIDs.count - 1, 0))
-                            currentSetIndex = snapshot.setIndex
-                            setCount = snapshot.setCount
-                            loggedWeights = snapshot.loggedWeights
-                            loggedReps = snapshot.loggedReps
-                            sessionPlans = snapshot.sessionPlans ?? [:]
-                            skippedExerciseIDs = snapshot.skippedExerciseIDs ?? []
-                            loggedDetails = snapshot.loggedDetails ?? [:]
-                            exerciseNotes = snapshot.exerciseNotes ?? [:]
-                            pauseIntervals = snapshot.pauseIntervals ?? []
-                            // Closed while paused: it stayed paused until now,
-                            // when the resumed session starts running again.
-                            if let pausedAt = snapshot.pausedAt {
-                                pauseIntervals.append(DateInterval(start: pausedAt, end: max(pausedAt, .now)))
-                            }
-                            if let completed = snapshot.completedSets {
-                                completedSets = completed
-                            } else if isStraightSets, let id = currentExerciseID {
-                                // A snapshot from before per-exercise progress: the
-                                // exercises before the current one were done.
-                                for earlier in exerciseIDs.prefix(currentExerciseIndex) {
-                                    completedSets[earlier] = plan(for: earlier).sets
-                                }
-                                completedSets[id] = snapshot.setIndex
-                            }
-                            workoutStartDate = snapshot.startDate
-                        } else {
-                            workoutStartDate = .now
+                        let resumed = session.begin(
+                            workoutID: workout.id, resuming: resumeSnapshot, isStraightSets: isStraightSets,
+                            savedSets: { savedPlan(for: $0).sets })
+                        if !resumed {
                             // The last watch session's heart rate and calories would
                             // otherwise show at start and end up in this workout's record.
                             WatchConnectivityManager.shared.latestHealthMetrics = HealthMetrics()
                         }
                         // Seed the countdown from the (possibly resumed) current exercise.
-                        timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
+                        timeRemaining = CGFloat(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining))
                         prefillWeightForCurrentExercise()
 
                         workoutObserver.currentWorkout?.workoutName = workout.displayName
@@ -1429,7 +1323,7 @@ struct ActiveWorkoutView: View {
                         // leaves a resumable snapshot.
                         saveResumeSnapshot()
 
-                        sendCurrentExerciseToWatch(currentExerciseIndex)
+                        sendCurrentExerciseToWatch(session.exerciseIndex)
 
                         // Live Activities can only be requested from the
                         // foreground, which `onAppear` guarantees.
@@ -1439,34 +1333,27 @@ struct ActiveWorkoutView: View {
                         // the record changed and exports it to iCloud again.
                         if workout.isNew { workout.isNew = false }
                     })
-                    .onChange(of: currentExerciseIndex) {
+                    .onChange(of: session.exerciseIndex) {
                         prefillWeightForCurrentExercise()
                         workoutObserver.currentWorkout?.workoutName = workout.displayName
 
-                        sendCurrentExerciseToWatch(currentExerciseIndex)
+                        sendCurrentExerciseToWatch(session.exerciseIndex)
                         saveResumeSnapshot()
                         updateLiveActivity()
                     }
                     // Keep the resume snapshot current as progress is made, and
                     // flush it when the app leaves the foreground (the kill case).
-                    .onChange(of: currentSetIndex) {
+                    .onChange(of: session.setIndex) {
                         saveResumeSnapshot()
                         updateLiveActivity()
                     }
-                    .onChange(of: loggedWeights) { saveResumeSnapshot() }
-                    .onChange(of: loggedReps) { saveResumeSnapshot() }
+                    .onChange(of: session.loggedWeights) { saveResumeSnapshot() }
+                    .onChange(of: session.loggedReps) { saveResumeSnapshot() }
                     // Rest start/end and pause are the other two moments the Lock
                     // Screen has to re-anchor its countdown on.
                     .onChange(of: pauseActive) { updateLiveActivity() }
                     .onChange(of: workoutIsActive) {
-                        if workoutIsActive {
-                            if let pausedAt {
-                                pauseIntervals.append(DateInterval(start: pausedAt, end: max(pausedAt, .now)))
-                            }
-                            pausedAt = nil
-                        } else {
-                            pausedAt = .now
-                        }
+                        session.setRunning(workoutIsActive)
                         saveResumeSnapshot()
                         updateLiveActivity()
                     }
@@ -1512,11 +1399,10 @@ struct ActiveWorkoutView: View {
                         case .skip:
                             skipExercise(defaultTimeRemaining: defaultTimeRemaining)
                         case .restart:
-                            timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
+                            timeRemaining = CGFloat(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining))
                             pauseActive = false
                             pauseTimeCounting = 0
-                            ticks.accumulated = 0
-                            ticks.last = nil
+                            ticks.restart()
                         }
                         WatchConnectivityManager.shared.lastExerciseControl = nil
                     }
@@ -1528,11 +1414,11 @@ struct ActiveWorkoutView: View {
                         Text(allWorkDone
                              ? NSLocalizedString("All sets done", comment: "Active workout: every planned set is logged")
                              : String(format: NSLocalizedString("Set %d / %d", comment: "Active workout: current set of total"),
-                                      min(currentSetIndex + 1, totalSets), totalSets))
+                                      min(session.setIndex + 1, totalSets), totalSets))
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .contentTransition(.numericText())
-                            .animation(.snappy, value: currentSetIndex)
+                            .animation(.snappy, value: session.setIndex)
                         setDots
                             .padding(.bottom, 4)
                     }
@@ -1668,7 +1554,7 @@ struct ActiveWorkoutView: View {
                                 .buttonStyle(.plain)
                                 .accessibilityHint(Text(NSLocalizedString("Shows your last sessions of this exercise", comment: "Active workout: last-time hint a11y")))
                             }
-                            if let progressionHint, (currentExerciseID.flatMap { completedSets[$0] } ?? 0) == 0 {
+                            if let progressionHint, (currentExerciseID.flatMap { session.completedSets[$0] } ?? 0) == 0 {
                                 Label(progressionHint, systemImage: progressionLowers ? "arrow.down.right" : "arrow.up.right")
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(Theme.accent)
@@ -1800,7 +1686,7 @@ struct ActiveWorkoutView: View {
                                 Haptics.tap()
                                 previousOrRestart(defaultTimeRemaining: defaultTimeRemaining)
                             } label: {
-                                Label(currentExerciseIndex > 0
+                                Label(session.exerciseIndex > 0
                                         ? NSLocalizedString("Previous exercise", comment: "Active workout: go to previous exercise")
                                         : NSLocalizedString("Restart exercise", comment: "Active workout: restart current exercise"),
                                       systemImage: "arrow.uturn.backward")
@@ -1817,7 +1703,7 @@ struct ActiveWorkoutView: View {
                             }
 
                             if isStraightSets, currentExerciseID != nil {
-                                let hasNote = !(currentExerciseID.flatMap { exerciseNotes[$0] } ?? "").isEmpty
+                                let hasNote = !(currentExerciseID.flatMap { session.exerciseNotes[$0] } ?? "").isEmpty
                                 Button {
                                     showNoteEditor = true
                                 } label: {
@@ -1894,7 +1780,7 @@ struct ActiveWorkoutView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.themePrimary)
                     .frame(width: 44, height: 44)
                     .background(Theme.surface, in: Circle())
             }
@@ -1923,7 +1809,7 @@ struct ActiveWorkoutView: View {
                 } label: {
                     Image(systemName: "list.bullet")
                         .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(Color.themePrimary)
                         .frame(width: 44, height: 44)
                         .background(Theme.surface, in: Circle())
                 }
@@ -1960,8 +1846,8 @@ struct ActiveWorkoutView: View {
             if let id = currentExerciseID {
                 ExerciseNoteSheet(exerciseName: currentExercise?.displayName ?? "",
                                   previousNote: lastTimeNote,
-                                  note: Binding(get: { exerciseNotes[id] ?? "" },
-                                                set: { exerciseNotes[id] = $0 }))
+                                  note: Binding(get: { session.exerciseNotes[id] ?? "" },
+                                                set: { session.exerciseNotes[id] = $0 }))
             }
         }
         .alert(NSLocalizedString("Weight", comment: "Active workout: type the set's weight, alert title"), isPresented: $showWeightEntry) {
@@ -1986,8 +1872,8 @@ struct ActiveWorkoutView: View {
             }
             Button(NSLocalizedString("Cancel", comment: "Cancel"), role: .cancel) {}
         }
-        .onChange(of: exerciseNotes) { saveResumeSnapshot() }
-        .onChange(of: completedSets) { saveResumeSnapshot() }
+        .onChange(of: session.exerciseNotes) { saveResumeSnapshot() }
+        .onChange(of: session.completedSets) { saveResumeSnapshot() }
     }
 
     /// A barbell exercise, where the plate calculator helps.
@@ -1998,7 +1884,7 @@ struct ActiveWorkoutView: View {
     /// "Warm-up" before the first working set, "Drop set" after one, the
     /// reps-in-reserve menu and, for a barbell, the plates.
     private var setDetailControls: some View {
-        let done = currentExerciseID.flatMap { completedSets[$0] } ?? 0
+        let done = currentExerciseID.flatMap { session.completedSets[$0] } ?? 0
         let kind: SetKind = done == 0 ? .warmup : .drop
         let isOn = nextSetKind == kind
         return HStack(spacing: 8) {
@@ -2011,7 +1897,7 @@ struct ActiveWorkoutView: View {
                       systemImage: kind == .warmup ? "flame" : "arrow.down.right")
                     .padding(.vertical, 5)
                     .padding(.horizontal, 10)
-                    .foregroundStyle(isOn ? Theme.onAccent : Color.secondary)
+                    .foregroundStyle(isOn ? Theme.onAccent : Color.themeSecondary)
                     .controlBackground(isOn ? .accent : .surface)
             }
             .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -2033,7 +1919,7 @@ struct ActiveWorkoutView: View {
                       systemImage: "gauge.with.dots.needle.50percent")
                     .padding(.vertical, 5)
                     .padding(.horizontal, 10)
-                    .foregroundStyle(currentSetRIR != nil ? Theme.onAccent : Color.secondary)
+                    .foregroundStyle(currentSetRIR != nil ? Theme.onAccent : Color.themeSecondary)
                     .controlBackground(currentSetRIR != nil ? .accent : .surface)
             }
             .accessibilityIdentifier("activeWorkout.rir")
@@ -2093,12 +1979,11 @@ struct ActiveWorkoutView: View {
         // Strength: the previous exercise keeps the sets already logged for
         // it, and picks up where it left off.
         if isStraightSets {
-            if currentExerciseIndex > 0 {
-                jumpToExercise(currentExerciseIndex - 1)
+            if session.exerciseIndex > 0 {
+                jumpToExercise(session.exerciseIndex - 1)
             } else {
-                timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
-                ticks.accumulated = 0
-                ticks.last = nil
+                timeRemaining = CGFloat(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining))
+                ticks.restart()
             }
             if workoutObserver.isWorkoutPaused {
                 workoutObserver.resumeWorkout()
@@ -2106,17 +1991,16 @@ struct ActiveWorkoutView: View {
             workoutIsActive = true
             return
         }
-        if currentExerciseIndex > 0 {
-            currentExerciseIndex -= 1
+        if session.exerciseIndex > 0 {
+            session.exerciseIndex -= 1
         }
         // Restart the exercise's sets from the top.
-        currentSetIndex = 0
+        session.setIndex = 0
         // (If already on the first exercise, fall through — same effect as Restart.)
         pauseActive = false
         pauseTimeCounting = 0
-        timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
-        ticks.accumulated = 0
-        ticks.last = nil
+        timeRemaining = CGFloat(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining))
+        ticks.restart()
         if workoutObserver.isWorkoutPaused {
             workoutObserver.resumeWorkout()
         }
@@ -2187,7 +2071,7 @@ struct ActiveWorkoutView: View {
         }
 
         // Case 2 (cardio/HIIT): Time up, more exercises → rest, then next.
-        if timeRemaining < 1 && currentExerciseIndex < (workoutUebArrCount - 1) && !pauseActive {
+        if timeRemaining < 1 && session.exerciseIndex < (workoutUebArrCount - 1) && !pauseActive {
             if broadcast { Haptics.setDone() }
             recordCurrentSet()
             pauseActive = true
@@ -2202,7 +2086,7 @@ struct ActiveWorkoutView: View {
         // Case 3 (cardio/HIIT): Time up, more rounds → rest, then next set.
         // `setCount` counts the remaining rounds including the current one,
         // so the last round is `setCount == 1` (same as `skipExercise`).
-        if timeRemaining < 1 && setCount > 1 && !pauseActive {
+        if timeRemaining < 1 && session.setCount > 1 && !pauseActive {
             if broadcast { Haptics.setDone() }
             recordCurrentSet()
             pauseActive = true
@@ -2221,25 +2105,25 @@ struct ActiveWorkoutView: View {
         }
         
         // Case 5: End of pause, new exercise
-        if currentExerciseIndex < (workoutUebArrCount - 1) && pauseActive && pauseTime == pauseTimeCounting {
+        if session.exerciseIndex < (workoutUebArrCount - 1) && pauseActive && pauseTime == pauseTimeCounting {
             if broadcast { Haptics.restOver() }
             pauseActive = false
             
-            guard currentExerciseIndex + 1 < workoutUebArrCount else { return false }
-            currentExerciseIndex += 1
-            timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
+            guard session.exerciseIndex + 1 < workoutUebArrCount else { return false }
+            session.exerciseIndex += 1
+            timeRemaining = CGFloat(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining))
             pauseTimeCounting = 0
             appLog("next Exercise")
             return true
         }
         
         // Case 6: End of pause, new set
-        if setCount > 1 && pauseActive && pauseTime == pauseTimeCounting {
+        if session.setCount > 1 && pauseActive && pauseTime == pauseTimeCounting {
             if broadcast { Haptics.restOver() }
             pauseActive = false
-            setCount -= 1
+            session.setCount -= 1
             guard workoutUebArrCount > 0 else { return false }
-            currentExerciseIndex = 0
+            session.exerciseIndex = 0
             timeRemaining = CGFloat(workSeconds(at: 0, fallback: defaultTimeRemaining))
             pauseTimeCounting = 0
             // Clear the watch rest state + seed the next countdown.
@@ -2251,9 +2135,8 @@ struct ActiveWorkoutView: View {
         }
         
         // Case 7: End of workout
-        if timeRemaining < 1 && currentExerciseIndex >= (workoutUebArrCount - 1) && setCount <= 1 {
+        if timeRemaining < 1 && session.exerciseIndex >= (workoutUebArrCount - 1) && session.setCount <= 1 {
             if broadcast { Haptics.success() }
-            timerPublisher.upstream.connect().cancel()
             appLog("Congrats!")
             endWorkout()
             return false
@@ -2300,8 +2183,7 @@ struct ActiveWorkoutView: View {
             timeRemaining = 0
             pauseActive = true
             pauseTimeCounting = 0
-            ticks.accumulated = 0
-            ticks.last = nil
+            ticks.restart()
             if SettingsManager.shared.appleWatchUsage && pauseTime > 0 {
                 workoutObserver.updateRestState(isResting: true, remaining: Double(pauseTime))
             }
@@ -2326,9 +2208,8 @@ struct ActiveWorkoutView: View {
         func startFresh() {
             pauseActive = false
             pauseTimeCounting = 0
-            timeRemaining = CGFloat(workSeconds(at: currentExerciseIndex, fallback: defaultTimeRemaining))
-            ticks.accumulated = 0
-            ticks.last = nil
+            timeRemaining = CGFloat(workSeconds(at: session.exerciseIndex, fallback: defaultTimeRemaining))
+            ticks.restart()
         }
 
         if isStraightSets {
@@ -2339,9 +2220,9 @@ struct ActiveWorkoutView: View {
                 endWorkout(recordsInProgressSet: false)
                 return
             }
-            skippedExerciseIDs.insert(id)
-            switch StraightSetSequencer.next(after: currentExerciseIndex, entries: sequencerEntries,
-                                             done: completedSets, skipped: skippedExerciseIDs) {
+            session.skippedExerciseIDs.insert(id)
+            switch StraightSetSequencer.next(after: session.exerciseIndex, entries: sequencerEntries,
+                                             done: session.completedSets, skipped: session.skippedExerciseIDs) {
             case .move(let index):
                 moveToExercise(index, defaultTimeRemaining: defaultTimeRemaining)
             case .stay, .finish:
@@ -2351,18 +2232,18 @@ struct ActiveWorkoutView: View {
         }
 
         // Cardio/HIIT circuit skip.
-        if currentExerciseIndex >= totalExercises - 1 {
-            if setCount > 1 {
+        if session.exerciseIndex >= totalExercises - 1 {
+            if session.setCount > 1 {
                 if !pauseActive { recordCurrentSet() }
-                setCount -= 1
-                currentExerciseIndex = 0
+                session.setCount -= 1
+                session.exerciseIndex = 0
                 startFresh()
             } else {
                 endWorkout()   // records the final set itself
             }
         } else {
             if !pauseActive { recordCurrentSet() }
-            currentExerciseIndex += 1
+            session.exerciseIndex += 1
             startFresh()
         }
     }
@@ -2376,18 +2257,18 @@ struct ActiveWorkoutView: View {
             var plan = plan(for: id)
             // Not below the set the user is on — or, back on a finished
             // exercise, below the sets already done.
-            let completed = completedSets[id] ?? 0
+            let completed = session.completedSets[id] ?? 0
             let lowerBound = max(completed < plan.sets ? completed + 1 : completed, 1)
             let new = min(10, max(lowerBound, plan.sets + delta))
             guard new != plan.sets else { return }
             plan.sets = new
-            sessionPlans[id] = plan
+            session.sessionPlans[id] = plan
         } else {
             let current = totalSets
             let new = min(8, max(1, current + delta))
             guard new != current else { return }
             sessionRounds = new
-            setCount = max(1, setCount + (new - current))
+            session.setCount = max(1, session.setCount + (new - current))
         }
         Haptics.tap()
         saveResumeSnapshot()
@@ -2404,25 +2285,8 @@ struct ActiveWorkoutView: View {
     /// `saveResumeSnapshot` without the check for an ending session: also
     /// used when ending couldn't save the workout, to keep it resumable.
     private func writeResumeSnapshot() {
-        guard let startDate = workoutStartDate else { return }
-        SettingsManager.shared.resumeSnapshot = ResumeSnapshot(
-            workoutID: workout.id,
-            workoutName: workout.displayName,
-            exerciseIndex: currentExerciseIndex,
-            setIndex: currentSetIndex,
-            setCount: setCount,
-            startDate: startDate,
-            loggedWeights: loggedWeights,
-            loggedReps: loggedReps,
-            exerciseIDs: exerciseIDs,
-            sessionPlans: sessionPlans,
-            completedSets: completedSets,
-            skippedExerciseIDs: skippedExerciseIDs,
-            loggedDetails: loggedDetails,
-            exerciseNotes: exerciseNotes,
-            pauseIntervals: pauseIntervals,
-            pausedAt: pausedAt
-        )
+        guard let snapshot = session.resumeSnapshot(workoutID: workout.id, workoutName: workout.displayName) else { return }
+        SettingsManager.shared.resumeSnapshot = snapshot
     }
 
     /// Ends the session. `save: false` (X → "End without saving") skips the
@@ -2457,7 +2321,7 @@ struct ActiveWorkoutView: View {
             recordCurrentSet()
         }
 
-        if workoutStartDate?.timeIntervalSinceNow ?? 2 < 1 {
+        if session.startDate?.timeIntervalSinceNow ?? 2 < 1 {
             appLog("Short Workout")
         }
 
@@ -2475,7 +2339,7 @@ struct ActiveWorkoutView: View {
         if tracksRoute {
             if save, let activityType = HKWorkoutActivityType(rawValue: UInt(workout.workoutActivityType)) {
                 let routeSaved = runLocation.finish(activityType: activityType,
-                                                    start: workoutStartDate ?? end,
+                                                    start: session.startDate ?? end,
                                                     end: end,
                                                     watchRecorded: watchRecorded)
                 healthWorkoutHandled = healthWorkoutHandled || routeSaved
@@ -2485,7 +2349,7 @@ struct ActiveWorkoutView: View {
         }
 
         if save {
-            let pauses = sessionPauses(until: end)
+            let pauses = session.pauses(until: end)
             let estimatedEnergy = watchRecorded ? nil : phoneEnergyEstimate(until: end, pauses: pauses)
             guard createFinishedWorkout(watchRecorded: watchRecorded, estimatedEnergy: estimatedEnergy) else {
                 // Nothing was saved, and the snapshot was cleared above, so
@@ -2507,7 +2371,7 @@ struct ActiveWorkoutView: View {
             offerRoutineUpdate()
 
             // Phone-only session: write it to Apple Health ourselves.
-            if !healthWorkoutHandled, let start = workoutStartDate {
+            if !healthWorkoutHandled, let start = session.startDate {
                 PhoneWorkoutHealthWriter.save(
                     activityType: HKWorkoutActivityType(rawValue: UInt(workout.workoutActivityType)) ?? .other,
                     locationType: HKWorkoutSessionLocationType(rawValue: workout.workoutSessionLocation) ?? .unknown,
@@ -2522,17 +2386,11 @@ struct ActiveWorkoutView: View {
         dismiss()
     }
 
-    /// The session's pauses up to `end`, including one still running.
-    private func sessionPauses(until end: Date) -> [DateInterval] {
-        guard let pausedAt, pausedAt < end else { return pauseIntervals }
-        return pauseIntervals + [DateInterval(start: pausedAt, end: end)]
-    }
-
     /// Estimated active energy for a phone-only session, from the exercises'
     /// catalog burn rates over the unpaused time (see
     /// `PhoneWorkoutHealthWriter.estimatedEnergy`).
     private func phoneEnergyEstimate(until end: Date, pauses: [DateInterval]) -> Double? {
-        guard let start = workoutStartDate else { return nil }
+        guard let start = session.startDate else { return nil }
         let rates = sessionExercises.compactMap(\.caloriesPerSecond)
         let active = PhoneWorkoutHealthWriter.activeDuration(start: start, end: end, pauses: pauses)
         return PhoneWorkoutHealthWriter.estimatedEnergy(caloriesPerSecond: rates, duration: active)
@@ -2570,13 +2428,13 @@ struct ActiveWorkoutView: View {
             name: workout.displayName.isEmpty
                 ? (workoutObserver.currentWorkout?.workoutName ?? NSLocalizedString("Unnamed workout", comment: "Finished workout: missing name fallback"))
                 : workout.displayName,
-            startDate: workoutStartDate ?? .now,
+            startDate: session.startDate ?? .now,
             muscleGroup: workout.muscleGroup,
             workoutLocation: workout.workoutSessionLocation,
             workoutType: workout.workoutActivityType,
             caloriesBurned: calories,
             additionalData: .none,
-            exercisesSequenceID: exerciseIDs
+            exercisesSequenceID: session.exerciseIDs
         )
 
         // Set only the inverse side once — SwiftData will fill in the
@@ -2590,12 +2448,9 @@ struct ActiveWorkoutView: View {
         }
 
         // Persist the per-set weights and reps logged during the session.
-        finishedWorkout.setWeights = loggedWeights
-        finishedWorkout.setReps = loggedReps
-        let notes = exerciseNotes
-            .mapValues { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.value.isEmpty }
-        let log = sessionLog(notes: notes)
+        finishedWorkout.setWeights = session.loggedWeights
+        finishedWorkout.setReps = session.loggedReps
+        let log = sessionLog(notes: session.trimmedNotes)
         if log != SessionLog() {
             finishedWorkout.loggingDetails = log
         }
@@ -2623,15 +2478,8 @@ struct ActiveWorkoutView: View {
     /// What was logged beyond weights and reps. The body weight only comes
     /// along when a bodyweight exercise was logged, which is all it's for.
     private func sessionLog(notes: [String: String]) -> SessionLog {
-        var log = SessionLog(setDetails: loggedDetails, exerciseNotes: notes)
-        if let sessionBodyWeightKg {
-            let bodyweightIDs = Set(loggedReps.keys.filter { getExercise(for: $0)?.isBodyweight == true })
-            if !bodyweightIDs.isEmpty {
-                log.bodyWeightKg = sessionBodyWeightKg
-                log.bodyweightExerciseIDs = bodyweightIDs
-            }
-        }
-        return log
+        session.sessionLog(notes: notes, bodyWeightKg: sessionBodyWeightKg,
+                           isBodyweight: { getExercise(for: $0)?.isBodyweight == true })
     }
 
     /// Exercises swapped, added, removed or reordered, or sets changed: the
@@ -2639,11 +2487,11 @@ struct ActiveWorkoutView: View {
     private func offerRoutineUpdate() {
         let savedIDs = workout.exercisesSequenceID
         var savedPlans: [String: ExercisePlan] = [:]
-        for id in Set(savedIDs + exerciseIDs) {
+        for id in Set(savedIDs + session.exerciseIDs) {
             if let exercise = getExercise(for: id) { savedPlans[id] = workout.plan(for: exercise) }
         }
         if let changes = RoutineChanges.detect(savedIDs: savedIDs, savedPlans: savedPlans,
-                                               sessionIDs: exerciseIDs, sessionPlans: sessionPlans) {
+                                               sessionIDs: session.exerciseIDs, sessionPlans: session.sessionPlans) {
             RoutineUpdateOffer.offer(changes, forWorkoutID: workout.id)
         }
     }
@@ -2652,11 +2500,11 @@ struct ActiveWorkoutView: View {
     /// duration (seconds) when set, otherwise the workout-derived slice. Rep-based
     /// exercises don't use the countdown, so `fallback` is fine for them.
     private func workSeconds(at index: Int, fallback: Double) -> Double {
-        guard let id = exerciseIDs[safe: index], plan(for: id).reps == 0 else { return fallback }
+        guard let id = session.exerciseIDs[safe: index], plan(for: id).reps == 0 else { return fallback }
         // A strength workout's hold: what the stepper says for the current
         // exercise, else its plan — never the workout-length slice.
         if timedSetsStartOnTap {
-            if index == currentExerciseIndex, let currentSetSeconds { return Double(currentSetSeconds) }
+            if index == session.exerciseIndex, let currentSetSeconds { return Double(currentSetSeconds) }
             return Double(plannedSeconds(for: id))
         }
         guard let seconds = getExercise(for: id)?.duration, seconds > 0 else { return fallback }
@@ -2676,9 +2524,9 @@ struct ActiveWorkoutView: View {
     /// exercise or an open-ended session). With 0 the watch shows no countdown.
     private func watchCountdownSeconds(at index: Int) -> Double {
         if isOpenEnded { return 0 }
-        if let id = exerciseIDs[safe: index], plan(for: id).reps > 0 { return 0 }
+        if let id = session.exerciseIDs[safe: index], plan(for: id).reps > 0 { return 0 }
         // A timed strength set that hasn't started yet.
-        if timedSetsStartOnTap && index == currentExerciseIndex && !timedSetRunning { return 0 }
+        if timedSetsStartOnTap && index == session.exerciseIndex && !timedSetRunning { return 0 }
         return workSeconds(at: index, fallback: defaultTimeRemaining)
     }
 
@@ -2692,7 +2540,7 @@ struct ActiveWorkoutView: View {
     /// is being looked at. An end date lets `Text(timerInterval:)` keep
     /// counting down on its own.
     private func liveActivityState() -> WorkoutActivityAttributes.ContentState {
-        let nextName = exerciseIDs[safe: currentExerciseIndex + 1]
+        let nextName = session.exerciseIDs[safe: session.exerciseIndex + 1]
             .flatMap { getExercise(for: $0)?.displayName }
 
         let phaseEnd: Date?
@@ -2712,16 +2560,16 @@ struct ActiveWorkoutView: View {
             currentExerciseName: currentExercise?.displayName
                 ?? NSLocalizedString("Workout in progress", comment: "Resume banner: fallback title"),
             nextExerciseName: nextName,
-            exerciseIndex: currentExerciseIndex,
+            exerciseIndex: session.exerciseIndex,
             totalExercises: max(exerciseCount, 1),
-            setIndex: currentSetIndex,
+            setIndex: session.setIndex,
             totalSets: totalSets,
             isResting: pauseActive || isResting,
             isPaused: !workoutIsActive,
             pausedAt: workoutIsActive ? nil : Date(),
             phaseEndDate: phaseEnd,
             canCompleteSet: currentExerciseIsRepBased && !pauseActive && workoutIsActive && !allWorkDone,
-            loggedSetCount: loggedReps.values.reduce(0) { $0 + $1.count },
+            loggedSetCount: session.loggedSetCount,
             symbolName: activitySymbolName)
     }
 
@@ -2742,7 +2590,7 @@ struct ActiveWorkoutView: View {
         }
         WorkoutLiveActivityController.shared.start(
             workoutName: workout.displayName,
-            startDate: workoutStartDate ?? .now,
+            startDate: session.startDate ?? .now,
             state: liveActivityState())
     }
 
@@ -2759,17 +2607,6 @@ struct ActiveWorkoutView: View {
         return nil
     }
 
-}
-/// See `ActiveWorkoutView.ticks`. A class, so its changes don't invalidate
-/// the view the way `@State` values do.
-@MainActor
-private final class TimerTicks {
-    /// When the timer last fired; nil while the workout is paused.
-    var last: Date?
-    /// Seconds since the last step, which runs about once a second.
-    var accumulated: CGFloat = 0
-    /// A step is due on this tick.
-    var processDue = false
 }
 
 extension Collection {
@@ -2834,7 +2671,7 @@ struct WorkoutControlButton: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: size * 0.4, weight: .semibold))
-                .foregroundStyle(prominent ? Theme.onAccent : Color.primary)
+                .foregroundStyle(prominent ? Theme.onAccent : Color.themePrimary)
                 .frame(width: size, height: size)
                 .background(prominent ? AnyShapeStyle(Theme.accentFillGradient) : AnyShapeStyle(Theme.surface), in: Circle())
         }

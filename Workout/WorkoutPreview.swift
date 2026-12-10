@@ -179,7 +179,7 @@ struct WorkoutPreviewiOS: View {
                             // Only when there's a description — an empty one left a blank card.
                             if !workout.displayInfoText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                                 Text(workout.displayInfoText)
-                                    .foregroundStyle(Color.secondary)
+                                    .foregroundStyle(Color.themeSecondary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.horizontal)
                             }
@@ -204,7 +204,7 @@ struct WorkoutPreviewiOS: View {
                                                 
                                                 Text(equipment.displayName.replacingOccurrences(of: "-", with: " "))
                                                     .font(.caption)
-                                                    .foregroundStyle(Color.secondary)
+                                                    .foregroundStyle(Color.themeSecondary)
                                             }
                                         }
                                     }
@@ -219,7 +219,7 @@ struct WorkoutPreviewiOS: View {
                                     .displayFont(.title3)
                                 Text("\(exercisesInWorkout.count)")
                                     .displayFont(.title3)
-                                    .foregroundStyle(Color.secondary)
+                                    .foregroundStyle(Color.themeSecondary)
                                 Spacer()
                                 if exercisesInWorkout.count > 1 {
                                     Button {
@@ -328,7 +328,7 @@ struct WorkoutPreviewiOS: View {
                         Haptics.bookmark(saved: workout.isSaved)
                     } label: {
                         Image(systemName: workout.isSaved ? "bookmark.fill" : "bookmark")
-                            .foregroundStyle(workout.isSaved ? Theme.accent : Color.primary)
+                            .foregroundStyle(workout.isSaved ? Theme.accent : Color.themePrimary)
                     }
                     .accessibilityLabel(Text(workout.isSaved
                                              ? NSLocalizedString("Remove bookmark", comment: "Workout card: unsave")
@@ -452,7 +452,7 @@ struct ExerciseRowCard: View {
                 HStack(spacing: 6) {
                     Text(exercise.displayName)
                         .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.primary)
+                        .foregroundStyle(Color.themePrimary)
                     if plan?.supersetGroup != nil {
                         Image(systemName: "link")
                             .font(.caption.weight(.semibold))
@@ -462,7 +462,7 @@ struct ExerciseRowCard: View {
                 }
                 Text(detail)
                     .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.themeSecondary)
                     .lineLimit(2)
             }
 

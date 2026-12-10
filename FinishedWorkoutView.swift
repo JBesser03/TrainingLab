@@ -369,7 +369,7 @@ struct FinishedWorkoutView: View {
                         routineOffer = nil
                     }
                     .buttonStyle(.bordered)
-                    .tint(Color.primary)
+                    .tint(Color.themePrimary)
                 }
                 .controlSize(.small)
             }
@@ -686,7 +686,7 @@ struct EffortRatingCard: View {
                             .font(.subheadline.monospacedDigit().weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .background(Circle().fill(value == effort ? AnyShapeStyle(Theme.accentFillGradient) : AnyShapeStyle(Theme.inset)))
-                            .foregroundStyle(value == effort ? Theme.onAccent : Color.primary)
+                            .foregroundStyle(value == effort ? Theme.onAccent : Color.themePrimary)
                             // The whole 44 pt-tall column is tappable, not just the circle.
                             .contentShape(Rectangle())
                     }

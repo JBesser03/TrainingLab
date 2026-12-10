@@ -162,7 +162,7 @@ struct SessionOverviewSheet: View {
         return HStack(spacing: 12) {
             // A bar joining the members of a superset.
             Capsule()
-                .fill(row.supersetGroup != nil ? Color.accentColor : Color.clear)
+                .fill(row.supersetGroup != nil ? Color.themeAccent : Color.clear)
                 .frame(width: 3)
                 .padding(.top, linkedAbove ? -12 : 4)
                 .padding(.bottom, linkedBelow ? -12 : 4)
@@ -171,7 +171,7 @@ struct SessionOverviewSheet: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(row.name)
                     .font(.body.weight(row.isCurrent ? .semibold : .regular))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.themePrimary)
                 Text(row.isSkipped
                      ? NSLocalizedString("Skipped", comment: "Session overview: exercise was skipped")
                      : String(format: NSLocalizedString("%d of %d sets", comment: "Session overview: sets done of planned"), row.done, row.planned))
@@ -184,7 +184,7 @@ struct SessionOverviewSheet: View {
                     .font(.caption.weight(.semibold))
                     .padding(.vertical, 3)
                     .padding(.horizontal, 8)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.2)))
+                    .background(Capsule().fill(Color.themeAccent.opacity(0.2)))
             } else if !row.isSkipped && row.done >= row.planned {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Theme.success)
@@ -334,7 +334,7 @@ struct PlateCalculatorSheet: View {
                                 plateView(plate)
                             }
                             Capsule()
-                                .fill(Color.secondary.opacity(0.5))
+                                .fill(Color.themeSecondary.opacity(0.5))
                                 .frame(width: 36, height: 8)
                         }
                         Text(loading.plates.map(number).joined(separator: " + "))
@@ -379,7 +379,7 @@ struct PlateCalculatorSheet: View {
     private func plateView(_ plate: Double) -> some View {
         let heaviest = PlateCalculator.availablePlates(for: unit).first ?? plate
         return RoundedRectangle(cornerRadius: 3)
-            .fill(Color.accentColor.opacity(0.35 + 0.65 * plate / heaviest))
+            .fill(Color.themeAccent.opacity(0.35 + 0.65 * plate / heaviest))
             .frame(width: 12, height: 30 + 70 * plate / heaviest)
             .accessibilityHidden(true)
     }

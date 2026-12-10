@@ -23,7 +23,7 @@ struct PlanCard: View {
                 } label: {
                     Image(systemName: plan.isSaved ? "bookmark.fill" : "bookmark")
                         .font(.subheadline)
-                        .foregroundStyle(plan.isSaved ? Theme.accent : Color.secondary)
+                        .foregroundStyle(plan.isSaved ? Theme.accent : Color.themeSecondary)
                         .padding(6)
                 }
                 .buttonStyle(.plain)
@@ -36,14 +36,14 @@ struct PlanCard: View {
 
             Text(plan.displayName)
                 .displayFont(.headline)
-                .foregroundStyle(Color.primary)
+                .foregroundStyle(Color.themePrimary)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
 
             Text("\(plan.displayDifficulty) · \(PlanListRow.workoutCount(plan))")
                 .font(.caption)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.themeSecondary)
                 .lineLimit(1)
                 .padding(.top, 4)
         }

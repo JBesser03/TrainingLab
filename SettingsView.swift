@@ -197,13 +197,13 @@ struct SettingsView: View {
                 } label: {
                     HStack {
                         Text("My gym equipment")
-                            .foregroundColor(.primary)
+                            .foregroundColor(.themePrimary)
                         Spacer()
                         Text("\(settings.availableGymEquipment.count)")
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.themeSecondary)
                         Image(systemName: "chevron.right")
                             .font(.footnote)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.themeSecondary)
                     }
                 }
 
@@ -220,10 +220,10 @@ struct SettingsView: View {
                 } label: {
                     HStack {
                         Text(NSLocalizedString("Body weight", comment: "Settings: the user's body weight"))
-                            .foregroundColor(.primary)
+                            .foregroundColor(.themePrimary)
                         Spacer()
                         Text(bodyWeightSummary)
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.themeSecondary)
                     }
                 }
                 .accessibilityIdentifier("settings.bodyWeight")
@@ -240,7 +240,7 @@ struct SettingsView: View {
                 } label: {
                     Label(NSLocalizedString("Export workout history", comment: "Settings row: save the history as a CSV file"),
                           systemImage: "square.and.arrow.up")
-                        .foregroundColor(.primary)
+                        .foregroundColor(.themePrimary)
                 }
                 .accessibilityIdentifier("settings.export")
                 Button {
@@ -248,7 +248,7 @@ struct SettingsView: View {
                 } label: {
                     Label(NSLocalizedString("Restore preloaded workouts & plans", comment: "Settings row"),
                           systemImage: "arrow.counterclockwise")
-                        .foregroundColor(.primary)
+                        .foregroundColor(.themePrimary)
                 }
                 Button(role: .destructive) {
                     showDeleteCustomConfirm = true
@@ -269,7 +269,7 @@ struct SettingsView: View {
                 } label: {
                     Label(NSLocalizedString("Health & fitness disclaimer", comment: "Settings row"),
                           systemImage: "heart.text.square")
-                        .foregroundColor(.primary)
+                        .foregroundColor(.themePrimary)
                 }
                 Link(destination: Legal.privacyPolicy) {
                     Label(NSLocalizedString("Privacy Policy", comment: "Settings row"),
@@ -319,8 +319,7 @@ struct SettingsView: View {
         .confirmationDialog(NSLocalizedString("Restore preloaded content?", comment: "Settings: restore dialog title"),
                             isPresented: $showRestoreConfirm, titleVisibility: .visible) {
             Button(NSLocalizedString("Restore", comment: "Settings: restore confirm")) {
-                removePreloadedContent(modelContext: modelContext)
-                seedDefaultContent(modelContext: modelContext)
+                restorePresetContent(modelContext: modelContext)
             }
             Button(NSLocalizedString("Cancel", comment: "Cancel"), role: .cancel) {}
         } message: {
@@ -389,12 +388,12 @@ struct SettingsView: View {
                     }
                 Text(theme.name)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .foregroundStyle(isSelected ? Color.themePrimary : Color.themeSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 Text(theme.character)
                     .font(.caption)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.themeSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -418,7 +417,7 @@ struct SettingsView: View {
                         .displayFont(.headline)
                     Text(String(format: NSLocalizedString("%d min", comment: "Workout card: duration in minutes"), 45))
                         .font(.caption)
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.themeSecondary)
                 }
                 Spacer(minLength: 0)
                 HStack(alignment: .firstTextBaseline, spacing: 3) {
@@ -426,7 +425,7 @@ struct SettingsView: View {
                         .displayNumberFont(size: 30)
                     Text("reps")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.themeSecondary)
                 }
             }
             HStack(spacing: 10) {

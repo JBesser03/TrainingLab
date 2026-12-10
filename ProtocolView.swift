@@ -53,9 +53,9 @@ struct ProtocolView: View {
                 return $0.startDate > $1.startDate
             }
         case .nameAscending:
-            return searchResults.sorted { $0.name > $1.name }
+            return searchResults.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         case .nameDescending:
-            return searchResults.sorted { $0.name < $1.name }
+            return searchResults.sorted { $0.name.localizedStandardCompare($1.name) == .orderedDescending }
         }
     }
 
@@ -404,17 +404,20 @@ struct ProtocolCellView: View {
         return f
     }
     
-    private var weekdayFormatter: DateFormatter {
+    // Built once, not on every row render.
+    private static let weekdayFormatter: DateFormatter = {
         let f = DateFormatter()
         f.dateFormat = "EEE"
         return f
-    }
-    
-    private var timeFormatter: DateFormatter {
+    }()
+
+    /// The locale's own hour cycle ("14:05" or "2:05 PM"); a fixed "HH:mm"
+    /// forced 24-hour time on 12-hour locales.
+    private static let timeFormatter: DateFormatter = {
         let f = DateFormatter()
-        f.dateFormat = "HH:mm"
+        f.setLocalizedDateFormatFromTemplate("jmm")
         return f
-    }
+    }()
     
     var body: some View {
         HStack(spacing: 14) {
@@ -422,7 +425,7 @@ struct ProtocolCellView: View {
             VStack(spacing: 2) {
                 Text(dayFormatter.string(from: workout.startDate))
                     .displayFont(.title2)
-                Text(weekdayFormatter.string(from: workout.startDate))
+                Text(Self.weekdayFormatter.string(from: workout.startDate))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
@@ -446,7 +449,7 @@ struct ProtocolCellView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     
-                    Label(timeFormatter.string(from: workout.startDate), systemImage: "sun.horizon")
+                    Label(Self.timeFormatter.string(from: workout.startDate), systemImage: "sun.horizon")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     
@@ -495,9 +498,10 @@ struct ExternalWorkoutCellView: View {
         return formatter
     }()
 
+    /// The locale's own hour cycle; see `ProtocolCellView.timeFormatter`.
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
-        formatter.dateFormat = "HH:mm"
+        formatter.setLocalizedDateFormatFromTemplate("jmm")
         return formatter
     }()
 

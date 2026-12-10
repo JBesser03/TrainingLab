@@ -102,7 +102,7 @@ struct PlanPreview: View {
                     .padding()
 
                     Text(plan.displayInfoText)
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.themeSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal)
 
@@ -122,7 +122,7 @@ struct PlanPreview: View {
                             Spacer()
                             Text("\(plan.finishedWorkoutsSequence.count)/\(plan.workoutsSequenceIDs.count)")
                                 .font(.subheadline.weight(.medium))
-                                .foregroundColor(.secondary)
+                                .foregroundColor(.themeSecondary)
                         }
                         .padding(.horizontal)
                         .padding(.top)
@@ -152,7 +152,7 @@ struct PlanPreview: View {
                             .padding(.bottom, 8)
                         } else {
                             Text("No workouts in this Plan")
-                                .foregroundColor(.secondary)
+                                .foregroundColor(.themeSecondary)
                                 .padding()
                         }
                     }
@@ -251,7 +251,7 @@ struct PlanPreview: View {
                             Haptics.bookmark(saved: plan.isSaved)
                         } label: {
                             Image(systemName: plan.isSaved ? "bookmark.fill" : "bookmark")
-                                .foregroundStyle(plan.isSaved ? Theme.accent : Color.primary)
+                                .foregroundStyle(plan.isSaved ? Theme.accent : Color.themePrimary)
                         }
                         .accessibilityLabel(Text(plan.isSaved
                                                  ? NSLocalizedString("Remove bookmark", comment: "Workout card: unsave")
@@ -768,7 +768,7 @@ struct CircularProgressView: View {
                 
                 Text("Complete")
                     .font(.caption)
-                    .foregroundColor(.secondary)
+                    .foregroundColor(.themeSecondary)
             }
         }
         .frame(width: 100, height: 100)
@@ -820,7 +820,7 @@ struct PlanWorkoutTimelineRow: View {
                             .stroke(Theme.hairline, lineWidth: 1.5)
                         Text("\(position)")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.themeSecondary)
                     }
                 }
                 .frame(width: 36, height: 36)
@@ -838,7 +838,7 @@ struct PlanWorkoutTimelineRow: View {
                 HStack {
                     Text(caption)
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(Color.themeSecondary)
                     Spacer()
                     if state == .current {
                         Text("Up next")
@@ -850,19 +850,19 @@ struct PlanWorkoutTimelineRow: View {
                     } else if state == .completed {
                         Text("Done")
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.themeSecondary)
                     }
                 }
 
                 Text(workout.displayName)
                     .font(.headline)
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.themePrimary)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
                 Text("\(workout.duration) min · \(WorkoutCategory.getCategoryName(from: workout.muscleGroup))")
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.themeSecondary)
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

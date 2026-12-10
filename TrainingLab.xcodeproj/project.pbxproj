@@ -72,7 +72,6 @@
 		87B29199279C52D900E321E1 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B29197279C52D900E321E1 /* SettingsView.swift */; };
 		87B291A7279C537700E321E1 /* ItemManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B291A6279C537700E321E1 /* ItemManager.swift */; };
 		87B291AA279C538C00E321E1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 87B291A9279C538C00E321E1 /* Assets.xcassets */; };
-		87C23B302AF6EE9F00501D82 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 879168852A99FC6500026079 /* Preview Assets.xcassets */; };
 		87C23B9E2AF6EF6100501D82 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 87C23B9D2AF6EF6100501D82 /* Assets.xcassets */; };
 		87CC905B3007E29B00CC5268 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 87CC905A3007E29B00CC5268 /* PrivacyInfo.xcprivacy */; };
 		87CC905C3007E29B00CC5268 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 87CC905A3007E29B00CC5268 /* PrivacyInfo.xcprivacy */; };
@@ -778,7 +777,6 @@
 		87B29122279C4C3900E321E1 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
-				87C23B302AF6EE9F00501D82 /* Preview Assets.xcassets in Resources */,
 				870E16042AF6A897007AC855 /* Localizable.xcstrings in Resources */,
 				87AA20023100000000000002 /* InfoPlist.xcstrings in Resources */,
 				87B291AA279C538C00E321E1 /* Assets.xcassets in Resources */,
@@ -968,7 +966,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.1;
+				MARKETING_VERSION = 1.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.TrainingLabWidget-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1008,7 +1006,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.1;
+				MARKETING_VERSION = 1.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.TrainingLabWidget-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1050,7 +1048,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.1;
+				MARKETING_VERSION = 1.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1090,7 +1088,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.1;
+				MARKETING_VERSION = 1.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1362,7 +1360,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.1;
+				MARKETING_VERSION = 1.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus";
 				PRODUCT_NAME = "Workout Multiplatform";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1410,7 +1408,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.1;
+				MARKETING_VERSION = 1.3.2;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus";
 				PRODUCT_NAME = "Workout Multiplatform";
 				PROVISIONING_PROFILE_SPECIFIER = "";

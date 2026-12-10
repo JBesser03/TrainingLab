@@ -85,18 +85,18 @@ private struct SavedWorkoutRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(workout.displayName)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.themePrimary)
                     .lineLimit(1)
                 Text(workout.levelAndDuration)
                     .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.themeSecondary)
             }
 
             Spacer(minLength: 4)
 
             Image(systemName: workout.isSaved ? "bookmark.fill" : "bookmark")
                 .font(.body)
-                .foregroundStyle(workout.isSaved ? Theme.accent : Color.secondary)
+                .foregroundStyle(workout.isSaved ? Theme.accent : Color.themeSecondary)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
                 .onTapGesture {

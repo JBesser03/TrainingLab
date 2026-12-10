@@ -255,11 +255,11 @@ struct ExerciseListRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(exercise.displayName)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(Color.primary)
+                    .foregroundStyle(Color.themePrimary)
                     .lineLimit(1)
                 Text("\(WorkoutCategory.getCategoryName(from: exercise.muscleGroup)) · \(exercise.displayDifficulty)")
                     .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.themeSecondary)
                     .lineLimit(1)
             }
 

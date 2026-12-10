@@ -304,7 +304,7 @@ struct WorkoutSelectionTileAddPlan: View {
                 Spacer(minLength: 0)
                 
                 Text(workout.displayName)
-                    .foregroundColor(.primary)
+                    .foregroundColor(.themePrimary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .padding(.horizontal, 7)
@@ -361,7 +361,7 @@ struct WorkoutSelectionTileEditPlan: View {
                 Spacer(minLength: 0)
                 
                 Text(workout.displayName)
-                    .foregroundColor(.primary)
+                    .foregroundColor(.themePrimary)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .padding(.horizontal, 7)
@@ -404,7 +404,7 @@ struct ChooseIntervalView: View {
                             Image(systemName: selectedIntervalType == .fixedDates ? "checkmark.circle" : "circle")
                             Spacer()
                             Text("Select fixed dates and times to get reminded")
-                                .foregroundColor(.primary)
+                                .foregroundColor(.themePrimary)
                         }
                         .padding(5)
                         
@@ -426,10 +426,10 @@ struct ChooseIntervalView: View {
                                             Circle()
                                                 .fill(.blue.opacity(0.7))
                                             Text(PlanWeekday.displayName(for: day).prefix(2))
-                                                .foregroundColor(.primary)
+                                                .foregroundColor(.themePrimary)
                                         } else {
                                             Text(PlanWeekday.displayName(for: day).prefix(2))
-                                                .foregroundColor(.primary)
+                                                .foregroundColor(.themePrimary)
                                         }
                                     }
                                 }
@@ -478,13 +478,13 @@ struct ChooseIntervalView: View {
                             Image(systemName: selectedIntervalType == .afterFinishedWorkout ? "checkmark.circle" : "circle")
                             Spacer()
                             Text("Set reminder after you finished a workout")
-                                .foregroundColor(.primary)
+                                .foregroundColor(.themePrimary)
                         }
                         .padding(5)
                         
                         if selectedIntervalType == .afterFinishedWorkout {
                             DatePicker("Select next reminder", selection: $selectedDate)
-                                .foregroundColor(.primary)
+                                .foregroundColor(.themePrimary)
                         }
                     }
                 }

@@ -146,10 +146,13 @@ struct Workout_App: App {
 
 
 // MARK: - Color Extensions
-// The chosen style's text colors and accent (see `Theme`), so
-// `Color.primary`, `Color.secondary` and `Color.accentColor` use them.
+// The chosen style's text colors and accent (see `Theme`). Named apart from
+// SwiftUI's own `Color.primary`/`.secondary`/`.accentColor`: overriding those
+// made `Color.secondary` (the theme) and `.foregroundStyle(.secondary)` (the
+// system style) look different, and the widget, which doesn't compile this
+// file, got the system colors under the same names.
 extension Color {
-    static var primary: Color { Theme.primaryText }
-    static var secondary: Color { Theme.secondaryText }
-    static var accentColor: Color { Theme.accent }
+    static var themePrimary: Color { Theme.primaryText }
+    static var themeSecondary: Color { Theme.secondaryText }
+    static var themeAccent: Color { Theme.accent }
 }

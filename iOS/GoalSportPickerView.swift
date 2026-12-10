@@ -92,7 +92,7 @@ struct GoalSportPickerView: View {
             } label: {
                 SportLabel(sport: sport)
             }
-            .tint(.primary)
+            .tint(.themePrimary)
         }
     }
 }
@@ -175,7 +175,7 @@ struct GoalGroupEditorView: View {
                     }
                 }
             }
-            .tint(.primary)
+            .tint(.themePrimary)
         }
     }
 

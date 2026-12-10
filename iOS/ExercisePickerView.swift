@@ -116,7 +116,7 @@ struct ExercisePickerView: View {
                 .padding(.vertical, 6)
                 .padding(.horizontal, 12)
                 .controlBackground(isOn ? .accent : .surface)
-                .foregroundStyle(isOn ? Theme.onAccent : Color.primary)
+                .foregroundStyle(isOn ? Theme.onAccent : Color.themePrimary)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -135,19 +135,19 @@ struct ExercisePickerView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(exercise.displayName)
                             .font(.body.weight(.medium))
-                            .foregroundStyle(Color.primary)
+                            .foregroundStyle(Color.themePrimary)
                         Text("\(WorkoutCategory.getCategoryName(from: exercise.muscleGroup)) · \(exercise.displayDifficulty)")
                             .font(.caption)
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.themeSecondary)
                     }
                     Spacer()
                     if isIncluded {
                         Text(NSLocalizedString("Added", comment: "Exercise picker: already in the workout"))
                             .font(.caption)
-                            .foregroundStyle(Color.secondary)
+                            .foregroundStyle(Color.themeSecondary)
                     } else if mode == .multiple {
                         Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(isSelected ? Theme.accent : Color.secondary)
+                            .foregroundStyle(isSelected ? Theme.accent : Color.themeSecondary)
                     }
                 }
             }

@@ -137,7 +137,7 @@ struct WorkoutProgressView: View {
                              start.formatted(.dateTime.month(.abbreviated).day())),
                       systemImage: change > 0 ? "arrow.up.right" : change < 0 ? "arrow.down.right" : "arrow.right")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(change > 0 ? Theme.success : Color.secondary)
+                    .foregroundStyle(change > 0 ? Theme.success : Color.themeSecondary)
             } else {
                 Text(NSLocalizedString("Last session", comment: "Progress: the headline value is the latest session's"))
                     .font(.caption)

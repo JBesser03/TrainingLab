@@ -27,7 +27,7 @@ struct DetailWorkoutView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .accessibilityLabel(Text(NSLocalizedString("Close", comment: "")))
-                            .foregroundColor(.primary)
+                            .foregroundColor(.themePrimary)
                             .padding(.horizontal)
                             .padding(.top)
                     }
@@ -134,7 +134,7 @@ struct EditPlanDetailWorkoutView: View {
                     } label: {
                         Image(systemName: "xmark")
                             .accessibilityLabel(Text(NSLocalizedString("Close", comment: "")))
-                            .foregroundColor(.primary)
+                            .foregroundColor(.themePrimary)
                             .padding(.horizontal)
                             .padding(.top)
                     }

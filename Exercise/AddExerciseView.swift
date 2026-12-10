@@ -110,14 +110,14 @@ struct AddExerciseView: View {
                 } label: {
                     HStack {
                         Text("Equipment")
-                            .foregroundColor(.primary)
+                            .foregroundColor(.themePrimary)
                         Spacer()
                         HStack {
                             Text(gearPreview)
                             
                             Image(systemName: "chevron.up.chevron.down")
                         }
-                        .foregroundColor(.secondary)
+                        .foregroundColor(.themeSecondary)
                     }
                 }
                 .onChange(of: addExerciseDummy.equipment) {
@@ -130,7 +130,7 @@ struct AddExerciseView: View {
                 }, label: {
                     HStack {
                         Text("Symbol")
-                            .foregroundColor(.primary)
+                            .foregroundColor(.themePrimary)
                         Spacer()
                         
                         ExerciseSymbolImage(name: addExerciseDummy.symbol)
@@ -138,7 +138,7 @@ struct AddExerciseView: View {
                             .opacity(0.6)
                         
                         Image(systemName: "chevron.up.chevron.down")
-                            .foregroundColor(.secondary)
+                            .foregroundColor(.themeSecondary)
                             .font(.subheadline)
                     }
                 })
@@ -243,7 +243,7 @@ struct ChangeExerciseView: View {
                             } else {
                                 Image(systemName: symbol?.systemName ?? WorkoutCategory.getSymbolName(from: exercise.muscleGroup))
                                     .font(.title3.weight(.semibold))
-                                    .foregroundStyle(Color.primary)
+                                    .foregroundStyle(Color.themePrimary)
                             }
                         }
 
@@ -255,7 +255,7 @@ struct ChangeExerciseView: View {
                             Label("\(exercise.displayDifficulty) · \(WorkoutCategory.getCategoryName(from: exercise.muscleGroup))",
                                   systemImage: difficultySymbol)
                                 .font(.subheadline)
-                                .foregroundStyle(Color.secondary)
+                                .foregroundStyle(Color.themeSecondary)
                         }
 
                         Spacer()
@@ -310,7 +310,7 @@ struct ChangeExerciseView: View {
                                 }
                             }
                             .pickerStyle(.menu)
-                            .tint(.primary)
+                            .tint(.themePrimary)
                             .labelsHidden()
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -331,11 +331,11 @@ struct ChangeExerciseView: View {
                             } label: {
                                 HStack {
                                     Text(equipmentPreview)
-                                        .foregroundColor(.primary)
+                                        .foregroundColor(.themePrimary)
                                         .lineLimit(1)
                                     Spacer()
                                     Image(systemName: "chevron.up.chevron.down")
-                                        .foregroundColor(.secondary)
+                                        .foregroundColor(.themeSecondary)
                                         .font(.subheadline)
                                 }
                             }
@@ -354,14 +354,14 @@ struct ChangeExerciseView: View {
                                     } else if let system = symbol?.systemName {
                                         Image(systemName: system)
                                             .font(.title3.weight(.semibold))
-                                            .foregroundStyle(Color.primary)
+                                            .foregroundStyle(Color.themePrimary)
                                     } else {
                                         Text(NSLocalizedString("None", comment: "None"))
-                                            .foregroundColor(.secondary)
+                                            .foregroundColor(.themeSecondary)
                                     }
                                     Spacer()
                                     Image(systemName: "chevron.up.chevron.down")
-                                        .foregroundColor(.secondary)
+                                        .foregroundColor(.themeSecondary)
                                         .font(.subheadline)
                                 }
                             }
@@ -452,7 +452,7 @@ struct WeightEntryField: View {
                 Image(systemName: "minus.circle.fill")
                     .accessibilityLabel(Text(NSLocalizedString("Decrease weight", comment: "Accessibility: weight stepper")))
                     .font(.title3)
-                    .foregroundStyle(hasValue ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.secondary.opacity(0.4)))
+                    .foregroundStyle(hasValue ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.themeSecondary.opacity(0.4)))
             }
             .buttonStyle(.borderless)
             .disabled(!hasValue)

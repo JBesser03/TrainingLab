@@ -262,7 +262,7 @@ struct WorkoutSearchListView: View {
             // Results mix categories, so this one names it too.
             Text(workout.levelAndDuration + " · " + WorkoutCategory.getCategoryName(from: workout.muscleGroup))
                 .font(.subheadline)
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.themeSecondary)
         }
         .padding(.vertical, 2)
     }

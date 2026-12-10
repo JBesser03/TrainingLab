@@ -37,8 +37,8 @@ enum Theme {
     /// Not the page color, which made white boxes on a light card and black
     /// holes in a dark one.
     static let inset = Color(uiColor: AppTheme.themed(.inset))
-    /// Body text, and the quieter text beside it. Also what `Color.primary`
-    /// and `Color.secondary` mean in this app (see `Workout_App.swift`).
+    /// Body text, and the quieter text beside it: `Color.themePrimary` and
+    /// `Color.themeSecondary` (see `Workout_App.swift`).
     static let primaryText = Color(uiColor: AppTheme.themed(.primaryText))
     static let secondaryText = Color(uiColor: AppTheme.themed(.secondaryText))
     /// Status: done or a record, caution, an error or the heart rate. The
@@ -49,9 +49,9 @@ enum Theme {
     /// The page itself: white, or black in dark mode.
     static let background = Color(uiColor: .systemBackground)
     /// The rare edge a control needs, like an unselected chip on a card.
-    static let hairline = Color.primary.opacity(0.1)
+    static let hairline = Color.themePrimary.opacity(0.1)
     /// The line around a button or chip in an outlined style (Graphite).
-    static let outline = Color.primary.opacity(0.22)
+    static let outline = Color.themePrimary.opacity(0.22)
 
     /// A shade of the accent for a category or a list's rows (`AppTheme.tone`):
     /// variety without a second color. 0 is the accent.
@@ -286,7 +286,7 @@ struct SecondaryActionButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .displayFont(.headline, weight: .semibold)
-            .foregroundStyle(Color.primary)
+            .foregroundStyle(Color.themePrimary)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .padding(.horizontal, 20)
@@ -338,7 +338,7 @@ struct Chip: View {
         .font(.subheadline.weight(.medium))
         .padding(.vertical, 7)
         .padding(.horizontal, 14)
-        .foregroundStyle(isSelected ? Theme.onAccent : Color.primary)
+        .foregroundStyle(isSelected ? Theme.onAccent : Color.themePrimary)
         .controlBackground(isSelected ? .accent : .surface)
     }
 }
