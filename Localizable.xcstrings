@@ -2174,6 +2174,7 @@
     },
     "A clearer workout screen" : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -2383,6 +2384,7 @@
     },
     "A new look" : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4523,6 +4525,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Développé Arnold"
+          }
+        }
+      }
+    },
+    "Ask Siri what to train today, or start, pause and resume a workout by voice, from Spotlight or with the Action button." : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frag Siri, was du heute trainieren sollst, oder starte, pausiere und setze ein Workout per Sprache fort – auch über Spotlight oder die Aktionstaste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pregunta a Siri qué entrenar hoy, o inicia, pausa y reanuda un entrenamiento con la voz, desde Spotlight o con el botón de acción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demande à Siri quoi faire aujourd’hui, ou lance, mets en pause et reprends une séance à la voix, depuis Spotlight ou avec le bouton Action."
           }
         }
       }
@@ -17185,6 +17210,29 @@
         }
       }
     },
+    "Español and Français" : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Español und Français"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Español y Français"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Español et Français"
+          }
+        }
+      }
+    },
     "Est. 1RM" : {
       "comment" : "Progress: chart of the estimated one-rep max",
       "localizations" : {
@@ -17256,6 +17304,7 @@
     },
     "Every workout ends with your results and records. Progress shows your best weight or estimated one-rep max over time." : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17425,6 +17474,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Exercice terminé"
+          }
+        }
+      }
+    },
+    "Exercise guides" : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übungsanleitungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guías de ejercicios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guides d’exercices"
           }
         }
       }
@@ -24745,6 +24817,7 @@
     },
     "Large weight and reps controls, your sets at a glance and what comes next, with a tap of the Taptic Engine for every set." : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -27032,6 +27105,7 @@
     },
     "Log it your way" : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32099,6 +32173,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Record personnel"
+          }
+        }
+      }
+    },
+    "Pick a photo of a whiteboard or a printed plan, and Apple Intelligence turns it into a workout, on your device." : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähl ein Foto von einer Tafel oder einem gedruckten Plan, und Apple Intelligence macht daraus ein Workout – direkt auf deinem Gerät."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una foto de una pizarra o de un plan impreso y Apple Intelligence la convierte en un entrenamiento, en tu dispositivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisis la photo d’un tableau ou d’un programme imprimé, et Apple Intelligence en fait une séance, sur ton appareil."
           }
         }
       }
@@ -38514,6 +38611,29 @@
         }
       }
     },
+    "See how long each workout spent in each zone, using your zones from Apple Health." : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieh, wie lange du bei jedem Workout in welcher Zone warst – mit deinen Zonen aus Apple Health."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mira cuánto tiempo pasó cada entrenamiento en cada zona, con tus zonas de Apple Health."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vois combien de temps chaque séance a passé dans chaque zone, avec tes zones d’Apple Health."
+          }
+        }
+      }
+    },
     "Select all" : {
       "comment" : "A button that selects all available gym equipment.",
       "isCommentAutoGenerated" : true,
@@ -39460,6 +39580,7 @@
     },
     "Sets and reps for each exercise, supersets, warm-up and drop sets, reps left and notes. Swap, add or reorder exercises during a workout." : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -40143,6 +40264,29 @@
         }
       }
     },
+    "Siri and Shortcuts" : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri und Kurzbefehle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri y Atajos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siri et Raccourcis"
+          }
+        }
+      }
+    },
     "Sit and lean back slightly with a straight back, feet off the floor." : {
       "comment" : "Exercise guide: Boat Pose",
       "localizations" : {
@@ -40629,6 +40773,7 @@
     },
     "Six styles with their own colors, fonts and shapes, subtle or vivid color, and a matching app icon — in Settings → Appearance." : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -43259,6 +43404,29 @@
         }
       }
     },
+    "Start a swim on your Apple Watch, which counts lengths, distance and pace, or log one afterwards." : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starte das Schwimmen auf deiner Apple Watch, die Bahnen, Distanz und Tempo zählt, oder trag es danach ein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza a nadar en tu Apple Watch, que cuenta largos, distancia y ritmo, o regístralo después."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lance une séance de natation sur ton Apple Watch, qui compte les longueurs, la distance et l’allure, ou enregistre-la après coup."
+          }
+        }
+      }
+    },
     "Start by walking, then raise the speed gradually." : {
       "comment" : "Exercise guide: Treadmill Run",
       "localizations" : {
@@ -43719,6 +43887,7 @@
     },
     "Starts after each set, also on your Lock Screen and Apple Watch." : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -45516,6 +45685,29 @@
         }
       }
     },
+    "Tap ⓘ on any exercise to see the muscles it trains, how to do it and the mistake to avoid." : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tipp bei einer Übung auf ⓘ, um die trainierten Muskeln, die Ausführung und den häufigsten Fehler zu sehen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca ⓘ en cualquier ejercicio para ver los músculos que trabaja, cómo hacerlo y el error que debes evitar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touche ⓘ sur un exercice pour voir les muscles travaillés, la bonne exécution et l’erreur à éviter."
+          }
+        }
+      }
+    },
     "Tap one hand to the opposite shoulder, then switch sides." : {
       "comment" : "Exercise guide: Plank Shoulder Taps",
       "localizations" : {
@@ -46156,6 +46348,29 @@
         }
       }
     },
+    "The swim couldn't be saved. Please try again." : {
+      "comment" : "Swim log: saving failed",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Schwimmen konnte nicht gesichert werden. Bitte versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar la natación. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La séance de natation n’a pas pu être enregistrée. Réessaie."
+          }
+        }
+      }
+    },
     "The weight you could lift once, estimated from your best working set (Epley)." : {
       "comment" : "Last sessions: what the estimated 1RM is",
       "localizations" : {
@@ -46175,6 +46390,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La charge que tu pourrais soulever une fois, estimée à partir de ta meilleure série de travail (Epley)."
+          }
+        }
+      }
+    },
+    "The workout couldn't be saved to Apple Health." : {
+      "comment" : "Watch error: ending the HealthKit workout failed",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Workout konnte nicht in Apple Health gesichert werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el entrenamiento en Apple Health."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’enregistrer la séance dans Apple Health."
           }
         }
       }
@@ -46677,6 +46915,7 @@
     },
     "This week's goals on your Home Screen and Lock Screen." : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -47296,6 +47535,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TrainingLab fonctionne sans enregistrer. Tout ce que tu ajoutes maintenant sera perdu à la fermeture de l’app. Redémarre l’app ou libère de l’espace, puis réessaie."
+          }
+        }
+      }
+    },
+    "TrainingLab now speaks Spanish and French." : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab spricht jetzt Spanisch und Französisch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab ahora habla español y francés."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TrainingLab parle maintenant espagnol et français."
           }
         }
       }
@@ -49371,6 +49633,7 @@
     },
     "Weekly goals widget" : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -49978,6 +50241,29 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Séance terminée"
+          }
+        }
+      }
+    },
+    "Workout from a photo" : {
+      "comment" : "What's New in 1.4",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workout von einem Foto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrenamiento desde una foto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séance depuis une photo"
           }
         }
       }
@@ -50754,6 +51040,7 @@
     },
     "Your progress" : {
       "comment" : "What's New in 1.3",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50868,6 +51155,29 @@
         }
       }
     },
+    "Your workout couldn't be saved. Resume it to try again." : {
+      "comment" : "Notice after ending a workout failed to save it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Workout konnte nicht gesichert werden. Setze es fort, um es erneut zu versuchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar tu entrenamiento. Reanúdalo para intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta séance n’a pas pu être enregistrée. Reprends-la pour réessayer."
+          }
+        }
+      }
+    },
     "Z%lld" : {
       "comment" : "A label displaying a heart rate zone number. The argument is the zone number.",
       "isCommentAutoGenerated" : true,
@@ -50911,305 +51221,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zone %1$d : %2$d minutes"
-          }
-        }
-      }
-    },
-    "The workout couldn't be saved to Apple Health." : {
-      "comment" : "Watch error: ending the HealthKit workout failed",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Workout konnte nicht in Apple Health gesichert werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo guardar el entrenamiento en Apple Health."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible d’enregistrer la séance dans Apple Health."
-          }
-        }
-      }
-    },
-    "Your workout couldn't be saved. Resume it to try again." : {
-      "comment" : "Notice after ending a workout failed to save it",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Workout konnte nicht gesichert werden. Setze es fort, um es erneut zu versuchen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo guardar tu entrenamiento. Reanúdalo para intentarlo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ta séance n’a pas pu être enregistrée. Reprends-la pour réessayer."
-          }
-        }
-      }
-    },
-    "The swim couldn't be saved. Please try again." : {
-      "comment" : "Swim log: saving failed",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Schwimmen konnte nicht gesichert werden. Bitte versuche es erneut."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo guardar la natación. Inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La séance de natation n’a pas pu être enregistrée. Réessaie."
-          }
-        }
-      }
-    },
-    "Siri and Shortcuts" : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri und Kurzbefehle"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri y Atajos"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Siri et Raccourcis"
-          }
-        }
-      }
-    },
-    "Ask Siri what to train today, or start, pause and resume a workout by voice, from Spotlight or with the Action button." : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Frag Siri, was du heute trainieren sollst, oder starte, pausiere und setze ein Workout per Sprache fort – auch über Spotlight oder die Aktionstaste."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pregunta a Siri qué entrenar hoy, o inicia, pausa y reanuda un entrenamiento con la voz, desde Spotlight o con el botón de acción."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demande à Siri quoi faire aujourd’hui, ou lance, mets en pause et reprends une séance à la voix, depuis Spotlight ou avec le bouton Action."
-          }
-        }
-      }
-    },
-    "See how long each workout spent in each zone, using your zones from Apple Health." : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sieh, wie lange du bei jedem Workout in welcher Zone warst – mit deinen Zonen aus Apple Health."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mira cuánto tiempo pasó cada entrenamiento en cada zona, con tus zonas de Apple Health."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vois combien de temps chaque séance a passé dans chaque zone, avec tes zones d’Apple Health."
-          }
-        }
-      }
-    },
-    "Start a swim on your Apple Watch, which counts lengths, distance and pace, or log one afterwards." : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starte das Schwimmen auf deiner Apple Watch, die Bahnen, Distanz und Tempo zählt, oder trag es danach ein."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empieza a nadar en tu Apple Watch, que cuenta largos, distancia y ritmo, o regístralo después."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lance une séance de natation sur ton Apple Watch, qui compte les longueurs, la distance et l’allure, ou enregistre-la après coup."
-          }
-        }
-      }
-    },
-    "Workout from a photo" : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Workout von einem Foto"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entrenamiento desde una foto"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Séance depuis une photo"
-          }
-        }
-      }
-    },
-    "Pick a photo of a whiteboard or a printed plan, and Apple Intelligence turns it into a workout, on your device." : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wähl ein Foto von einer Tafel oder einem gedruckten Plan, und Apple Intelligence macht daraus ein Workout – direkt auf deinem Gerät."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige una foto de una pizarra o de un plan impreso y Apple Intelligence la convierte en un entrenamiento, en tu dispositivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choisis la photo d’un tableau ou d’un programme imprimé, et Apple Intelligence en fait une séance, sur ton appareil."
-          }
-        }
-      }
-    },
-    "Exercise guides" : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Übungsanleitungen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guías de ejercicios"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Guides d’exercices"
-          }
-        }
-      }
-    },
-    "Tap ⓘ on any exercise to see the muscles it trains, how to do it and the mistake to avoid." : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tipp bei einer Übung auf ⓘ, um die trainierten Muskeln, die Ausführung und den häufigsten Fehler zu sehen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca ⓘ en cualquier ejercicio para ver los músculos que trabaja, cómo hacerlo y el error que debes evitar."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Touche ⓘ sur un exercice pour voir les muscles travaillés, la bonne exécution et l’erreur à éviter."
-          }
-        }
-      }
-    },
-    "Español and Français" : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Español und Français"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Español y Français"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Español et Français"
-          }
-        }
-      }
-    },
-    "TrainingLab now speaks Spanish and French." : {
-      "comment" : "What's New in 1.4",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TrainingLab spricht jetzt Spanisch und Französisch."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TrainingLab ahora habla español y francés."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "TrainingLab parle maintenant espagnol et français."
           }
         }
       }

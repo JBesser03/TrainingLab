@@ -5905,3 +5905,22 @@ struct SessionTickerTests {
         #expect(ticker.tick(at: t0.addingTimeInterval(2.0), running: true) == .step)
     }
 }
+
+@Suite("What's New")
+@MainActor
+struct WhatsNewTests {
+    /// The sheet leaves out what this device can't use: the photo reader
+    /// needs Apple Intelligence with vision, heart-rate zones iOS 27.
+    @Test func itemsMatchWhatTheDeviceCanUse() {
+        let symbols = Set(WhatsNew.items.map(\.symbol))
+        #expect(symbols.contains("camera.viewfinder") == PhotoWorkoutReader.isAvailable)
+        if #available(iOS 27, *) {
+            #expect(symbols.contains("heart.text.square"))
+        } else {
+            #expect(!symbols.contains("heart.text.square"))
+        }
+        // Everything else is shown everywhere.
+        #expect(symbols.isSuperset(of: ["waveform", "figure.pool.swim", "info.circle", "globe"]))
+        #expect(symbols.count == WhatsNew.items.count, "Item ids must stay unique")
+    }
+}

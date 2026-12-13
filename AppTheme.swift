@@ -437,16 +437,16 @@ extension AppTheme.Spec {
         neutrals: .tinted(hue: 290, chroma: 0.028),
         tint: Tint(colors: .wheel(hue: 288, shift: -20, chroma: 0.10)))
 
-    /// Dusty rose: greyed, vintage rose buttons with dark text (white can't
-    /// be read on them), a deep rose accent and a quiet rose page.
+    /// Bright rose: clear, vibrant rose buttons with dark text (white can't
+    /// be read on them), a deep raspberry-rose accent and a rose page.
     static let pink = Self(
         name: NSLocalizedString("Pink", comment: "Style name"),
         character: NSLocalizedString("Rounded", comment: "Style: its font, SF Pro Rounded"),
         typography: Typography(design: .rounded, width: .standard, titleWeight: .heavy, numberWeight: .black),
         geometry: Geometry(cardRadius: 28, controlRadius: 100, outlinedControls: false),
-        accent: Pair(0x8D4558, 0xEEA7B6), fill: Pair(0xC78B98, 0xC78B98), onFill: Pair(0x330816, 0x330816),
-        neutrals: .tinted(hue: 5, chroma: 0.026),
-        tint: Tint(colors: .wheel(hue: 11, shift: 38, chroma: 0.088)))
+        accent: Pair(0xA71954, 0xFE9CB6), fill: Pair(0xE27896, 0xE27896), onFill: Pair(0x330817, 0x330817),
+        neutrals: .tinted(hue: 3, chroma: 0.034),
+        tint: Tint(colors: .wheel(hue: 9, shift: 38, chroma: 0.125)))
 
     /// Soft apricot terracotta with dark button text, in New York serif: the
     /// editorial one. The default.

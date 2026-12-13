@@ -32,29 +32,43 @@ enum WhatsNew {
         let symbol: String
         let title: LocalizedStringKey
         let detail: LocalizedStringKey
+        /// False on a device that can't use the feature: the sheet leaves it
+        /// out rather than announce something the person can't find.
+        var isAvailable = true
         var id: String { symbol }
     }
 
-    static let items: [Item] = [
+    /// The items this device can use, checked when the sheet is shown.
+    static var items: [Item] { allItems.filter(\.isAvailable) }
+
+    /// Heart-rate zones are read from Health on iOS 27 only
+    /// (`HeartRateZoneReader`).
+    private static var readsHeartRateZones: Bool {
+        if #available(iOS 27, *) { true } else { false }
+    }
+
+    private static var allItems: [Item] { [
         Item(symbol: "waveform",
              title: "Siri and Shortcuts",
              detail: "Ask Siri what to train today, or start, pause and resume a workout by voice, from Spotlight or with the Action button."),
         Item(symbol: "heart.text.square",
              title: "Heart rate zones",
-             detail: "See how long each workout spent in each zone, using your zones from Apple Health."),
+             detail: "See how long each workout spent in each zone, using your zones from Apple Health.",
+             isAvailable: readsHeartRateZones),
         Item(symbol: "figure.pool.swim",
              title: "Swimming",
              detail: "Start a swim on your Apple Watch, which counts lengths, distance and pace, or log one afterwards."),
         Item(symbol: "camera.viewfinder",
              title: "Workout from a photo",
-             detail: "Pick a photo of a whiteboard or a printed plan, and Apple Intelligence turns it into a workout, on your device."),
+             detail: "Pick a photo of a whiteboard or a printed plan, and Apple Intelligence turns it into a workout, on your device.",
+             isAvailable: PhotoWorkoutReader.isAvailable),
         Item(symbol: "info.circle",
              title: "Exercise guides",
              detail: "Tap ⓘ on any exercise to see the muscles it trains, how to do it and the mistake to avoid."),
         Item(symbol: "globe",
              title: "Español and Français",
              detail: "TrainingLab now speaks Spanish and French."),
-    ]
+    ] }
 }
 
 struct WhatsNewView: View {
