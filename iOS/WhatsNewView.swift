@@ -12,7 +12,7 @@ import SwiftUI
 @MainActor
 enum WhatsNew {
     /// Bump together with `items` to show the sheet again after a release.
-    static let version = "1.3"
+    static let version = "1.4"
 
     private static let seenKey = "whatsNewSeenVersion"
 
@@ -36,24 +36,24 @@ enum WhatsNew {
     }
 
     static let items: [Item] = [
-        Item(symbol: "paintpalette",
-             title: "A new look",
-             detail: "Six styles with their own colors, fonts and shapes, subtle or vivid color, and a matching app icon — in Settings → Appearance."),
-        Item(symbol: "figure.strengthtraining.traditional",
-             title: "A clearer workout screen",
-             detail: "Large weight and reps controls, your sets at a glance and what comes next, with a tap of the Taptic Engine for every set."),
-        Item(symbol: "list.bullet.clipboard",
-             title: "Log it your way",
-             detail: "Sets and reps for each exercise, supersets, warm-up and drop sets, reps left and notes. Swap, add or reorder exercises during a workout."),
-        Item(symbol: "timer",
-             title: "Rest timer",
-             detail: "Starts after each set, also on your Lock Screen and Apple Watch."),
-        Item(symbol: "chart.line.uptrend.xyaxis",
-             title: "Your progress",
-             detail: "Every workout ends with your results and records. Progress shows your best weight or estimated one-rep max over time."),
-        Item(symbol: "square.grid.2x2",
-             title: "Weekly goals widget",
-             detail: "This week's goals on your Home Screen and Lock Screen."),
+        Item(symbol: "waveform",
+             title: "Siri and Shortcuts",
+             detail: "Ask Siri what to train today, or start, pause and resume a workout by voice, from Spotlight or with the Action button."),
+        Item(symbol: "heart.text.square",
+             title: "Heart rate zones",
+             detail: "See how long each workout spent in each zone, using your zones from Apple Health."),
+        Item(symbol: "figure.pool.swim",
+             title: "Swimming",
+             detail: "Start a swim on your Apple Watch, which counts lengths, distance and pace, or log one afterwards."),
+        Item(symbol: "camera.viewfinder",
+             title: "Workout from a photo",
+             detail: "Pick a photo of a whiteboard or a printed plan, and Apple Intelligence turns it into a workout, on your device."),
+        Item(symbol: "info.circle",
+             title: "Exercise guides",
+             detail: "Tap ⓘ on any exercise to see the muscles it trains, how to do it and the mistake to avoid."),
+        Item(symbol: "globe",
+             title: "Español and Français",
+             detail: "TrainingLab now speaks Spanish and French."),
     ]
 }
 

@@ -32,25 +32,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TrainingLab liest während deines Workouts Herzfrequenz und Energie, um Live-Werte anzuzeigen und die Einheit aufzuzeichnen."
+            "value" : "TrainingLab liest während deines Workouts Herzfrequenz, Energie, Distanz und Schwimmzüge, um Live-Werte anzuzeigen und die Einheit aufzuzeichnen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "TrainingLab reads heart rate and energy during your workout to show live stats and record the session."
+            "value" : "TrainingLab reads heart rate, energy, distance and swim strokes during your workout to show live stats and record the session."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TrainingLab lee la frecuencia cardiaca y la energía durante tu entrenamiento para mostrar datos en directo y registrar la sesión."
+            "value" : "TrainingLab lee la frecuencia cardiaca, la energía, la distancia y las brazadas durante tu entrenamiento para mostrar datos en directo y registrar la sesión."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TrainingLab lit la fréquence cardiaque et l’énergie pendant ta séance pour afficher les données en direct et enregistrer la séance."
+            "value" : "TrainingLab lit la fréquence cardiaque, l’énergie, la distance et les mouvements de nage pendant ta séance pour afficher les données en direct et enregistrer la séance."
           }
         }
       }

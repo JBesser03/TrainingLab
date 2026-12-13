@@ -1,19 +1,6 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "${applicationName} workout for today" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
-              "${applicationName} Workout für heute"
-            ]
-          }
-        }
-      }
-    },
     "Pause my workout in ${applicationName}" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -95,7 +82,8 @@
           "stringSet" : {
             "state" : "needs_review",
             "values" : [
-              "Starte ${workout} in ${applicationName}"
+              "Starte ${workout} in ${applicationName}",
+              "Starte ein Workout in ${applicationName}"
             ]
           }
         },
@@ -123,19 +111,6 @@
             "values" : [
               "Lance ${workout} dans ${applicationName}",
               "Lance une séance dans ${applicationName}"
-            ]
-          }
-        }
-      }
-    },
-    "Start a workout in ${applicationName}" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringSet" : {
-            "state" : "translated",
-            "values" : [
-              "Starte ein Workout in ${applicationName}"
             ]
           }
         }

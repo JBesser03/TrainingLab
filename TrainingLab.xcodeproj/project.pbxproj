@@ -966,7 +966,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.2;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.TrainingLabWidget-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1006,7 +1006,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.2;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.TrainingLabWidget-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1038,7 +1038,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Workout-Watch-App-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = TrainingLab;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrainingLab reads heart rate and energy during your workout to show live stats and record the session.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrainingLab reads heart rate, energy, distance and swim strokes during your workout to show live stats and record the session.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "TrainingLab saves your workout, heart rate, energy and distance to Apple Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "Besser.Workout-Justus";
@@ -1048,7 +1048,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.2;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1078,7 +1078,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Workout-Watch-App-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = TrainingLab;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrainingLab reads heart rate and energy during your workout to show live stats and record the session.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "TrainingLab reads heart rate, energy, distance and swim strokes during your workout to show live stats and record the session.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "TrainingLab saves your workout, heart rate, energy and distance to Apple Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "Besser.Workout-Justus";
@@ -1088,7 +1088,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.2;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1360,7 +1360,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.2;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus";
 				PRODUCT_NAME = "Workout Multiplatform";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1408,7 +1408,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.3.2;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus";
 				PRODUCT_NAME = "Workout Multiplatform";
 				PROVISIONING_PROFILE_SPECIFIER = "";
