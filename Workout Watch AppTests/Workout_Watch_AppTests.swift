@@ -11,6 +11,7 @@
 
 import Testing
 import Foundation
+import HealthKit
 @testable import Workout_Watch_App
 
 // MARK: - WatchMessage delivery classification
@@ -48,7 +49,9 @@ struct WatchMessageDeliveryTests {
             .exerciseControl,
             // Queues its own transfer and cancels older ones
             // (`sendWorkoutLibrary`), so stale lists don't pile up.
-            .workoutLibrary
+            .workoutLibrary,
+            // The same for the goals (`sendWeeklyGoals`).
+            .weeklyGoals
         ]
         for message in continuous {
             #expect(
@@ -67,11 +70,68 @@ struct WatchMessageDeliveryTests {
         // to think about whether it needs guaranteed delivery and to add
         // it to the corresponding delivery-classification test above.
         let allRaw = WatchMessage.allCases.map(\.rawValue)
-        #expect(allRaw.count == 12, "Wire-message count drifted — update tests")
+        #expect(allRaw.count == 13, "Wire-message count drifted — update tests")
         // Sanity: all raw values are non-empty (would break message dispatch).
         for raw in allRaw {
             #expect(!raw.isEmpty)
         }
+    }
+}
+
+// MARK: - Watch widgets
+
+@Suite("Watch widget data")
+struct WatchWidgetDataTests {
+
+    private func temporaryURL() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("WatchPlanProgress-\(UUID().uuidString).json")
+    }
+
+    private let plan = WatchPlanProgress(id: "p1", planName: "Push Pull Legs", workoutName: "Push",
+                                         done: 4, total: 12, symbolName: "dumbbell.fill")
+
+    /// The watch app writes, the widget reads; an unchanged list isn't
+    /// written again, so the widget isn't reloaded for nothing.
+    @Test func plansRoundTripAndSkipUnchangedWrites() throws {
+        let url = temporaryURL()
+        defer { try? FileManager.default.removeItem(at: url) }
+        #expect(WatchPlanProgress.load(from: url) == nil, "Nothing received yet")
+        #expect(WatchPlanProgress.save([plan], to: url))
+        #expect(WatchPlanProgress.load(from: url) == [plan])
+        #expect(!WatchPlanProgress.save([plan], to: url), "Same list: no write, no reload")
+        // No plan in progress any more: an empty list, not "nothing received".
+        #expect(WatchPlanProgress.save([], to: url))
+        #expect(WatchPlanProgress.load(from: url) == [])
+    }
+
+    @Test func progressStaysWithinTheGauge() {
+        #expect(plan.fraction == 4.0 / 12.0)
+        var done = plan
+        done.done = 13
+        #expect(done.fraction == 1)
+        var empty = plan
+        empty.total = 0
+        #expect(empty.fraction == 0)
+    }
+
+    @Test func sportsHaveTheirSymbols() {
+        #expect(WatchPlanProgress.symbolName(activityType: HKWorkoutActivityType.running.rawValue) == "figure.run")
+        #expect(WatchPlanProgress.symbolName(activityType: HKWorkoutActivityType.traditionalStrengthTraining.rawValue) == "dumbbell.fill")
+        #expect(WatchPlanProgress.symbolName(activityType: 9_999) == "figure.mixed.cardio")
+    }
+
+    /// The goals cross from the iPhone as JSON in the `weekly_goals` message;
+    /// the watch saves exactly what arrived.
+    @Test func goalsSurviveTheTrip() throws {
+        let weekEnd = Date(timeIntervalSince1970: 1_800_000_000)
+        let goals = WeeklyGoalsSnapshot(
+            goals: [.init(id: "gym", title: "Gym", symbolName: "dumbbell.fill", completed: 1, target: 3)],
+            weekEnd: weekEnd)
+        let decoded = try JSONDecoder().decode(WeeklyGoalsSnapshot.self, from: JSONEncoder().encode(goals))
+        #expect(decoded == goals)
+        // After the week the counts start again; the targets stay.
+        #expect(decoded.goals(at: weekEnd.addingTimeInterval(1)).first?.completed == 0)
+        #expect(decoded.goals(at: weekEnd.addingTimeInterval(1)).first?.target == 3)
     }
 }
 

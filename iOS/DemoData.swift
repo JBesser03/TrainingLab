@@ -47,7 +47,7 @@ enum DemoData {
 
     private static func seedSettings() {
         let settings = SettingsManager.shared
-        settings.weeklyGoals = [WeeklyGoal(category: .gym, targetPerWeek: 3),
+        settings.weeklyGoals = [WeeklyGoal(category: .gym, targetPerWeek: gymGoal),
                                 WeeklyGoal(category: .running, targetPerWeek: 1)]
         settings.bodyWeightKg = 78
         settings.appleWatchUsage = false
@@ -58,6 +58,23 @@ enum DemoData {
     }
 
     // MARK: - History
+
+    /// Three gym days and a run a week, six weeks back; today is a gym day.
+    private static let gymDaysAgo = (0..<42).filter { [0, 2, 4].contains($0 % 7) }.sorted(by: >)
+    private static let runDaysAgo = (0..<42).filter { $0 % 7 == 5 }
+
+    /// One above this week's demo gym sessions (at least 3): a goal that's
+    /// already met leaves For You without a workout card, which happened
+    /// late in the week.
+    private static var gymGoal: Int {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        guard let week = calendar.dateInterval(of: .weekOfYear, for: today) else { return 3 }
+        let thisWeek = gymDaysAgo.filter { daysAgo in
+            calendar.date(byAdding: .day, value: -daysAgo, to: today).map(week.contains) ?? false
+        }.count
+        return max(3, thisWeek + 1)
+    }
 
     /// Top working weights (kg) reached in the latest session. Earlier
     /// sessions climb toward them, so Progress shows a rising curve and the
@@ -96,9 +113,6 @@ enum DemoData {
             return
         }
 
-        // Three gym days and a run a week, six weeks back; today is a gym day.
-        let gymDaysAgo = (0..<42).filter { [0, 2, 4].contains($0 % 7) }.sorted(by: >)
-        let runDaysAgo = (0..<42).filter { $0 % 7 == 5 }
         // Newest first: Push today, Legs before it, then Pull, and so on.
         let rotation = [push, legs, pull]
         let sessions = gymDaysAgo.enumerated().map { index, daysAgo in

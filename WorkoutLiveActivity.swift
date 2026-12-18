@@ -9,11 +9,15 @@
 //  has no business carrying the model layer.
 //
 //  Membership: "WorkoutApp (iOS)" AND "TrainingLabWidget-iOSExtension".
+//  Also home to the Control Center controls' intents and state, for the same
+//  reason: the widget shows them, the app runs them.
 //
 
 import Foundation
 import ActivityKit
 import AppIntents
+import Combine
+import WidgetKit
 
 // MARK: - Activity attributes
 
@@ -57,6 +61,12 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         /// SF Symbol for the workout's activity type. Must stay an SF Symbol:
         /// the widget has its own asset catalog and cannot see the app's.
         var symbolName: String
+
+        /// The heart-rate zone the watch reports (1 = easiest), nil without
+        /// a watch or before watchOS 27. Updated when the zone changes, not
+        /// with every heart rate, so the Live Activity isn't redrawn every
+        /// few seconds.
+        var heartRateZone: Int? = nil
     }
 
     var workoutName: String
@@ -104,7 +114,96 @@ final class WorkoutLiveSession {
         onSkipExercise = nil
         onPause = nil
         onResume = nil
+        WorkoutControlState.publish(.none)
     }
+}
+
+// MARK: - Control Center
+
+/// What the Control Center's pause/resume switch shows. The app writes it
+/// to the App Group whenever its workout starts, pauses, resumes or ends;
+/// the widget extension reads it for the switch.
+enum WorkoutControlState: String, Sendable {
+    /// No workout running in the app.
+    case none
+    case running
+    case paused
+
+    static let kind = "WorkoutPauseControl"
+    private static let defaultsKey = "workoutControlState"
+
+    private static var defaults: UserDefaults? { UserDefaults(suiteName: WeeklyGoalsSnapshot.appGroup) }
+
+    static var current: WorkoutControlState {
+        defaults?.string(forKey: defaultsKey).flatMap(WorkoutControlState.init(rawValue:)) ?? .none
+    }
+
+    /// Saves `state` and refreshes the switch; nothing when it's unchanged,
+    /// since the view calls this on every Lock Screen update.
+    static func publish(_ state: WorkoutControlState) {
+        guard state != current else { return }
+        defaults?.set(state.rawValue, forKey: defaultsKey)
+        ControlCenter.shared.reloadControls(ofKind: kind)
+    }
+}
+
+/// Pauses or resumes the running workout from Control Center: the switch is
+/// on while it runs. A `LiveActivityIntent` like the Lock Screen buttons, so
+/// it runs in the app's process, where `WorkoutLiveSession` has the view's
+/// actions.
+struct ToggleWorkoutPauseIntent: SetValueIntent, LiveActivityIntent {
+    static var title: LocalizedStringResource { "Pause or Resume Workout" }
+    static var description: IntentDescription {
+        IntentDescription("Pauses the running workout, or resumes the paused one.")
+    }
+    /// Control Center only: Shortcuts already has Pause and Resume.
+    static let isDiscoverable = false
+
+    /// On: the workout runs.
+    @Parameter(title: "Running")
+    var value: Bool
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        let session = WorkoutLiveSession.shared
+        if !(value ? session.resume() : session.pause()) {
+            // Nothing installed the actions, so nothing runs here (the app was
+            // closed mid-workout): the switch shouldn't claim otherwise.
+            WorkoutControlState.publish(.none)
+            ControlCenter.shared.reloadControls(ofKind: WorkoutControlState.kind)
+        }
+        return .result()
+    }
+}
+
+/// Opens the app on For You, where today's workouts wait with their Start
+/// buttons — the Control Center button's action.
+struct OpenTodaysWorkoutIntent: AppIntent {
+    static var title: LocalizedStringResource { "Open Today's Workout" }
+    static var description: IntentDescription {
+        IntentDescription("Opens TrainingLab on today's suggested workouts.")
+    }
+    static let supportedModes: IntentModes = .foreground
+    static let isDiscoverable = false
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        AppOpenRequest.shared.showsToday = true
+        return .result()
+    }
+}
+
+/// Hands "show For You" from an intent to `TabBarView`. Compiled into the
+/// widget too, where nothing observes it.
+@MainActor
+final class AppOpenRequest: ObservableObject {
+    static let shared = AppOpenRequest()
+    @Published var showsToday = false
+    private init() {}
 }
 
 // MARK: - Intents

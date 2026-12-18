@@ -143,8 +143,8 @@ enum WorkoutCoach {
                                                      options: GenerationOptions(temperature: 0.5))
             let title = response.content.title.trimmingCharacters(in: .whitespacesAndNewlines)
             let summary = response.content.summary.trimmingCharacters(in: .whitespacesAndNewlines)
-            let titleOK = !title.isEmpty && title.count <= 40 && usesOnlyKnownNumbers(title, facts: facts)
-            let summaryOK = !summary.isEmpty && usesOnlyKnownNumbers(summary, facts: facts)
+            let titleOK = isAcceptable(title, facts: facts, maxLength: maxTitleLength)
+            let summaryOK = isAcceptable(summary, facts: facts, maxLength: maxSummaryLength)
             return CoachNarrative(title: titleOK ? title : fallback.title,
                                   summary: summaryOK ? summary : fallback.summary)
         } catch {
@@ -191,6 +191,18 @@ enum WorkoutCoach {
         }
         lines.append("Predicted difficulty: \(plan.prediction.label) — \(plan.prediction.rationale)")
         return lines.joined(separator: "\n")
+    }
+
+    /// The longest title and summary taken from the model: a few words, and
+    /// one or two sentences with room for German. Longer text means the
+    /// model ignored the instructions, so the fallback is shown instead.
+    static let maxTitleLength = 40
+    static let maxSummaryLength = 400
+
+    /// True when the model's `text` can be shown: not empty, not longer than
+    /// `maxLength`, and with no number that isn't in `facts`.
+    static func isAcceptable(_ text: String, facts: String, maxLength: Int) -> Bool {
+        !text.isEmpty && text.count <= maxLength && usesOnlyKnownNumbers(text, facts: facts)
     }
 
     /// True when every number in `text` also appears in `facts` — a cheap

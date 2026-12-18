@@ -402,7 +402,7 @@ struct WorkoutPreviewiOS: View {
         let new = min(180, max(0, workout.restSeconds + delta))
         guard new != workout.restSeconds else { return }
         workout.restSeconds = new
-        try? modelContext.save()
+        modelContext.saveOrAlert("the rest time")
         Haptics.tap()
     }
 

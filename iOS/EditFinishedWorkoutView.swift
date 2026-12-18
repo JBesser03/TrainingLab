@@ -229,7 +229,8 @@ struct EditFinishedWorkoutView: View {
         var log = workout.loggingDetails
         log.setDetails = details
         workout.loggingDetails = log
-        try? modelContext.save()
+        // Failed, the editor stays open so nothing typed is lost.
+        guard modelContext.saveOrAlert("the edited workout") else { return }
         // Another sport may now have met its weekly goal, or this one not.
         if typeChanged {
             Task { await GoalReminderScheduler.shared.refresh(context: modelContext) }

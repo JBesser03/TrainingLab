@@ -166,7 +166,7 @@ struct ProtocolView: View {
                                     .contextMenu {
                                         Button(role: .destructive) {
                                             modelContext.delete(workout)
-                                            try? modelContext.save()
+                                            modelContext.saveOrAlert("the deleted workout")
                                             Task { await GoalReminderScheduler.shared.refresh(context: modelContext) }
                                         } label: {
                                             Label(NSLocalizedString("Delete workout", comment: "History: delete workout"), systemImage: "trash")

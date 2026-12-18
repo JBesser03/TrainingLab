@@ -282,7 +282,8 @@ struct SwimLogForm: View {
         if let id = await SwimHealthWriter.save(start: begin, end: end, distanceMeters: meters,
                                                 pool: pool, energyKcal: energy) {
             finished.healthKitWorkoutUUID = id
-            try? modelContext.save()
+            // Failed, the link is found again when the swim is next shown.
+            modelContext.saveOrLog("the swim's Health link")
         }
         await GoalReminderScheduler.shared.refresh(context: modelContext)
         Haptics.success()
@@ -543,7 +544,7 @@ struct SwimSummaryCard: View {
             workout.additionalData = .swimming(swimmingDistance: found.distanceMeters)
             changed = true
         }
-        if changed { try? context.save() }
+        if changed { context.saveOrLog("the swim details from Health") }
         return found
     }
 }

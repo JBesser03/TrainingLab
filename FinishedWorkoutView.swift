@@ -8,6 +8,7 @@
 import SwiftUI
 import HealthKitUI
 import SwiftData
+import StoreKit
 import UIKit
 
 struct FinishedWorkoutView: View {
@@ -20,6 +21,7 @@ struct FinishedWorkoutView: View {
     @EnvironmentObject var activityManager: ActivityManager
     @Environment(\.dismiss) var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.requestReview) private var requestReview
 
     @ObservedObject private var settings = SettingsManager.shared
 
@@ -415,7 +417,7 @@ struct FinishedWorkoutView: View {
         }
         target.exercises = exercises
         target.exercisePlans = changes.plans
-        try? modelContext.save()
+        modelContext.saveOrAlert("the workout copied from the session")
         WatchConnectivityManager.shared.sendWorkoutLibrary(context: modelContext)
         return target.displayName
     }
@@ -435,7 +437,7 @@ struct FinishedWorkoutView: View {
     private func undoPlanCredit(_ plans: [Plan]) {
         guard let credit = PlanCredit.latest else { return }
         for plan in plans { plan.undoCompletion(ofWorkoutID: credit.workoutID) }
-        try? modelContext.save()
+        modelContext.saveOrAlert("the undone plan credit")
         WatchConnectivityManager.shared.sendWorkoutLibrary(context: modelContext)
         PlanCredit.latest = nil
         planCreditUndone = true
@@ -448,7 +450,7 @@ struct FinishedWorkoutView: View {
         if workout !== FinishedWorkout.notFoundFinishedWorkout {
             EffortRatingCard(effort: workout.perceivedEffort) { effort in
                 workout.perceivedEffort = effort
-                try? modelContext.save()
+                modelContext.saveOrAlert("the effort rating")
             }
             .padding(.horizontal)
 
@@ -457,7 +459,7 @@ struct FinishedWorkoutView: View {
                 guard log.sessionNote != note else { return }
                 log.sessionNote = note
                 workout.loggingDetails = log
-                try? modelContext.save()
+                modelContext.saveOrAlert("the session note")
             }
             .padding(.horizontal)
         }
@@ -579,6 +581,7 @@ struct FinishedWorkoutView: View {
                     title = NSLocalizedString("No Recent Workouts", comment: "Summary: no workouts yet")
                 }
             }
+            .task { await askForReview() }
         }
         // Confetti for the summary right after the session.
         .overlay(alignment: .top) {
@@ -613,10 +616,23 @@ struct FinishedWorkoutView: View {
         }
     }
 
+    /// The App Store rating prompt, on the summary right after a session
+    /// (`ReviewPrompt` has the rules). Closing the summary within the delay
+    /// cancels the task, so nothing is asked.
+    private func askForReview() async {
+        guard specificWorkout == nil else { return }
+        try? await Task.sleep(for: ReviewPrompt.delay)
+        guard !Task.isCancelled, !showEditSheet, !showDeleteConfirm,
+              !iOSWorkoutObserver.isWorkoutActive,
+              ReviewPrompt.take(context: modelContext) else { return }
+        requestReview()
+    }
+
     /// Deletes the currently shown finished workout and dismisses.
     private func deleteWorkout() {
         modelContext.delete(workout)
-        try? modelContext.save()
+        // Failed, the screen stays: the alert shows above it.
+        guard modelContext.saveOrAlert("the deleted workout") else { return }
         // Goal progress (reminders and widget) may have dropped below target.
         Task { await GoalReminderScheduler.shared.refresh(context: modelContext) }
         dismiss()

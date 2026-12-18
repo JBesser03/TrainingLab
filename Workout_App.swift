@@ -74,6 +74,8 @@ struct Workout_App: App {
         #if DEBUG
         DemoData.seedIfRequested(into: Self.sharedContainer.mainContext)
         #endif
+        // A history export left behind by 1.4, which never deleted it.
+        ExportFile.discardExports()
         Theme.applyNavigationBarFonts(.current)
         _showTemporaryStoreAlert = State(initialValue: Self.isUsingTemporaryStore)
 

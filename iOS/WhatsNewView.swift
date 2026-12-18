@@ -12,7 +12,7 @@ import SwiftUI
 @MainActor
 enum WhatsNew {
     /// Bump together with `items` to show the sheet again after a release.
-    static let version = "1.4"
+    static let version = "1.5"
 
     private static let seenKey = "whatsNewSeenVersion"
 
@@ -41,33 +41,27 @@ enum WhatsNew {
     /// The items this device can use, checked when the sheet is shown.
     static var items: [Item] { allItems.filter(\.isAvailable) }
 
-    /// Heart-rate zones are read from Health on iOS 27 only
-    /// (`HeartRateZoneReader`).
-    private static var readsHeartRateZones: Bool {
+    /// Zone alerts need watchOS 27, which pairs with iOS 27. The phone
+    /// can't see the watch's version before a workout, so this goes by its
+    /// own.
+    private static var hasZoneAlerts: Bool {
         if #available(iOS 27, *) { true } else { false }
     }
 
     private static var allItems: [Item] { [
-        Item(symbol: "waveform",
-             title: "Siri and Shortcuts",
-             detail: "Ask Siri what to train today, or start, pause and resume a workout by voice, from Spotlight or with the Action button."),
-        Item(symbol: "heart.text.square",
-             title: "Heart rate zones",
-             detail: "See how long each workout spent in each zone, using your zones from Apple Health.",
-             isAvailable: readsHeartRateZones),
-        Item(symbol: "figure.pool.swim",
-             title: "Swimming",
-             detail: "Start a swim on your Apple Watch, which counts lengths, distance and pace, or log one afterwards."),
-        Item(symbol: "camera.viewfinder",
-             title: "Workout from a photo",
-             detail: "Pick a photo of a whiteboard or a printed plan, and Apple Intelligence turns it into a workout, on your device.",
-             isAvailable: PhotoWorkoutReader.isAvailable),
-        Item(symbol: "info.circle",
-             title: "Exercise guides",
-             detail: "Tap ⓘ on any exercise to see the muscles it trains, how to do it and the mistake to avoid."),
-        Item(symbol: "globe",
-             title: "Español and Français",
-             detail: "TrainingLab now speaks Spanish and French."),
+        Item(symbol: "applewatch.watchface",
+             title: "Widgets on your watch face",
+             detail: "See this week's goals and your plan's next workout on your watch face and in the Smart Stack."),
+        Item(symbol: "heart.circle",
+             title: "Zone alerts on your watch",
+             detail: "With watchOS 27, your watch taps your wrist when a run, ride or swim moves into another heart rate zone, and the heart shows the zone's color.",
+             isAvailable: hasZoneAlerts),
+        Item(symbol: "switch.2",
+             title: "Control Center",
+             detail: "Open today's workout, or pause and resume a running workout, from Control Center, the Lock Screen or the Action button."),
+        Item(symbol: "externaldrive.badge.checkmark",
+             title: "Backup and restore",
+             detail: "Save all your workouts, plans and history in one file, and bring them back on any iPhone. In Settings, under Data."),
     ] }
 }
 

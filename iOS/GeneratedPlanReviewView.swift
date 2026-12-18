@@ -92,7 +92,7 @@ struct GeneratedPlanReviewView: View {
         }
         NotificationManager.shared.cancelReminders(for: plan)
         modelContext.delete(plan)
-        try? modelContext.save()
+        guard modelContext.saveOrAlert("the discarded plan") else { return }
         dismiss()
     }
 }

@@ -212,11 +212,7 @@ struct RunningPlanGeneratorView: View {
         }
         modelContext.insert(newPlan)
 
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving generated running plan: \(error)")
-        }
+        guard modelContext.saveOrAlert("the generated running plan") else { return }
 
         dismiss()
     }

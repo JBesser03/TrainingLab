@@ -42,6 +42,12 @@ struct Workout_Watch_App: App {
                 .environmentObject(Self.healthKitManager)
                 .modelContainer(Self.sharedContainer)
                 .task {
+                    // Screenshots and UI tests pass -UITestSkipHealthKit, as on
+                    // iOS: the system sheet can't be answered from the command
+                    // line and covers the app.
+                    #if DEBUG
+                    guard !ProcessInfo.processInfo.arguments.contains("-UITestSkipHealthKit") else { return }
+                    #endif
                     await requestHealthKitAuthorization()
                 }
         }
@@ -76,10 +82,16 @@ struct Workout_Watch_App: App {
     /// Previously the fallback used `try!`, turning a store-load failure into a
     /// launch crash.
     private static func makeCloudModelContainer() -> ModelContainer {
+        // `groupContainer: .none` on both stores: the default (`.automatic`)
+        // moves the store into the App Group container once the app has one,
+        // and the watch got one for its widgets (1.5). The store would then
+        // open empty there, and everything in the old one would be stranded.
+        // `.none` is where it always was: the app's own container.
         // 1. Preferred: CloudKit private database.
         do {
             let config = ModelConfiguration(
                 "iCloudModel",
+                groupContainer: .none,
                 cloudKitDatabase: .private("iCloud.com.traininglab")
             )
             return try ModelContainer.trainingLab(config)
@@ -91,7 +103,7 @@ struct Workout_Watch_App: App {
         //    as above, so whatever is saved here is still there once CloudKit
         //    works again (the unnamed default store would be orphaned).
         do {
-            let local = ModelConfiguration("iCloudModel", cloudKitDatabase: .none)
+            let local = ModelConfiguration("iCloudModel", groupContainer: .none, cloudKitDatabase: .none)
             return try ModelContainer.trainingLab(local)
         } catch {
             appLog("Local model container failed, falling back to in-memory: \(error)")
@@ -119,6 +131,10 @@ class WatchAppDelegate: NSObject, WKApplicationDelegate {
         // HKWorkoutSession against an unauthorized HealthStore. Log the
         // outcome instead of swallowing — when the prompt fails to appear,
         // this is the most useful signal we have.
+        #if DEBUG
+        // As in the scene's `.task`: screenshots and UI tests skip the sheet.
+        guard !ProcessInfo.processInfo.arguments.contains("-UITestSkipHealthKit") else { return }
+        #endif
         Task { @MainActor in
             do {
                 try await WatchWorkoutManager.shared.requestHealthKitAuthorization()

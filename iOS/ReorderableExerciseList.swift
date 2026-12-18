@@ -104,6 +104,6 @@ struct ReorderExercisesSheet: View {
     private func save() {
         workout.exercises = ordered
         workout.exercisesSequenceID = ordered.map { $0.id }
-        try? modelContext.save()
+        modelContext.saveOrAlert("the exercise order")
     }
 }

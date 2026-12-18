@@ -13,5 +13,7 @@ struct TrainingLabWidget_iOSBundle: WidgetBundle {
     var body: some Widget {
         WorkoutLiveActivityWidget()
         WeeklyGoalsWidget()
+        TodaysWorkoutControl()
+        WorkoutPauseControl()
     }
 }

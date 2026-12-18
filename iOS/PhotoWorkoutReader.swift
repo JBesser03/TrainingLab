@@ -37,16 +37,50 @@ enum PhotoWorkoutReader {
     @available(iOS 27, *)
     static func exercises(in image: CGImage, catalog: [GymExerciseDefinition]) async throws -> [GymExerciseDefinition] {
         let choices = choices(for: catalog)
+        return await exercises(fromLines: try await lines(in: image), choices: choices) { line in
+            await modelMatch(line, choices: choices)
+        }
+    }
+
+    // MARK: Limits
+
+    // A whiteboard workout lists about a dozen exercises. Without limits, a
+    // page of text (or an image made to flood the app) meant one model call
+    // per line and a workout holding the whole catalog.
+
+    /// The lines of one photo that are read; the rest are dropped.
+    static let maxLines = 30
+    /// A line is cut to this many characters before it's matched or sent
+    /// back to the model.
+    static let maxLineLength = 80
+    /// The most exercises one photo adds to a workout.
+    static let maxExercises = 20
+
+    /// The model's lines, trimmed, cut to `maxLineLength`, empty ones left
+    /// out, at most `maxLines`.
+    static func usableLines(_ lines: [String]) -> [String] {
+        Array(lines.lazy
+            .map { String($0.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxLineLength)) }
+            .filter { !$0.isEmpty }
+            .prefix(maxLines))
+    }
+
+    /// The catalog exercises `lines` name, in order, each once, at most
+    /// `maxExercises`. A line the words don't settle goes to `fallback` (the
+    /// model); once the workout is full, no more lines are matched.
+    static func exercises(fromLines lines: [String], choices: [String: GymExerciseDefinition],
+                          fallback: (String) async -> GymExerciseDefinition?) async -> [GymExerciseDefinition] {
         var matched: [GymExerciseDefinition] = []
-        for line in try await lines(in: image) {
-            if let exercise = match(line, choices: choices) {
-                matched.append(exercise)
-            } else if let exercise = await modelMatch(line, choices: choices) {
+        var seen = Set<String>()
+        for line in usableLines(lines) {
+            guard matched.count < maxExercises else { break }
+            var exercise = match(line, choices: choices)
+            if exercise == nil { exercise = await fallback(line) }
+            if let exercise, seen.insert(exercise.id).inserted {
                 matched.append(exercise)
             }
         }
-        var seen = Set<String>()
-        return matched.filter { seen.insert($0.id).inserted }
+        return matched
     }
 
     // MARK: Reading
@@ -92,8 +126,6 @@ enum PhotoWorkoutReader {
         let response = try await session.respond(to: prompt, generating: PhotoWorkoutLines.self,
                                                  options: GenerationOptions(samplingMode: .greedy))
         return response.content.exercises
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
     }
 
     // MARK: Matching

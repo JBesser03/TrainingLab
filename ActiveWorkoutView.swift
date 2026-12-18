@@ -1352,6 +1352,7 @@ struct ActiveWorkoutView: View {
                     // Rest start/end and pause are the other two moments the Lock
                     // Screen has to re-anchor its countdown on.
                     .onChange(of: pauseActive) { updateLiveActivity() }
+                    .onChange(of: workoutObserver.currentHeartRateZone) { updateLiveActivity() }
                     .onChange(of: workoutIsActive) {
                         session.setRunning(workoutIsActive)
                         saveResumeSnapshot()
@@ -2570,7 +2571,8 @@ struct ActiveWorkoutView: View {
             phaseEndDate: phaseEnd,
             canCompleteSet: currentExerciseIsRepBased && !pauseActive && workoutIsActive && !allWorkDone,
             loggedSetCount: session.loggedSetCount,
-            symbolName: activitySymbolName)
+            symbolName: activitySymbolName,
+            heartRateZone: workoutObserver.currentHeartRateZone)
     }
 
     /// Installs the Lock Screen button actions and opens the Live Activity.
@@ -2592,10 +2594,15 @@ struct ActiveWorkoutView: View {
             workoutName: workout.displayName,
             startDate: session.startDate ?? .now,
             state: liveActivityState())
+        WorkoutControlState.publish(workoutIsActive ? .running : .paused)
     }
 
+    /// Also keeps the Control Center switch in step: every pause and resume
+    /// passes through here, and `publish` skips unchanged states.
     private func updateLiveActivity() {
         WorkoutLiveActivityController.shared.update(liveActivityState())
+        guard !isEnding else { return }
+        WorkoutControlState.publish(workoutIsActive ? .running : .paused)
     }
 
     func getExercise(for id: String) -> Exercise? {

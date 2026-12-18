@@ -107,6 +107,13 @@ private struct LockScreenView: View {
                     .foregroundStyle(cardForeground)
                     .lineLimit(1)
                 Spacer()
+                if let zone = state.heartRateZone {
+                    // The watch's heart-rate zone, "Z3", as on the wrist.
+                    Label("Z\(zone)", systemImage: "heart.fill")
+                        .font(.subheadline.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(cardSecondary)
+                        .accessibilityLabel(Text("Heart rate zone \(zone)"))
+                }
                 // Elapsed session time, counting up from the workout's start.
                 // `pauseTime` freezes it while the session is paused — a
                 // running clock under a "Paused" label contradicts itself.

@@ -3660,6 +3660,28 @@ struct TrainingAidTests {
         #expect(lines[4].hasSuffix(",Run,Running,30,,,,,,,,,,Felt easy"))
     }
 
+    /// Text a spreadsheet would run as a formula comes out as plain text,
+    /// in every text column; ordinary text and the numbers are untouched.
+    @Test func historyCSVNeutralizesFormulas() {
+        #expect(HistoryCSV.plainText("=HYPERLINK(\"http://x\")") == "'=HYPERLINK(\"http://x\")")
+        for start in ["+", "-", "@", "\t", "\r"] {
+            #expect(HistoryCSV.plainText(start + "1+1") == "'" + start + "1+1")
+        }
+        #expect(HistoryCSV.plainText("Push A") == "Push A")
+        #expect(HistoryCSV.plainText("") == "")
+        #expect(HistoryCSV.plainText("a=b") == "a=b")
+
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let session = HistoryCSV.Session(name: "=cmd|' /C calc'!A0", start: start, end: start.addingTimeInterval(1800),
+                                         activity: "Strength", calories: nil, note: "@SUM(A1:A9)",
+                                         exercises: [(id: "x", name: "+Bench")], setWeights: ["x": [60]], setReps: ["x": [5]],
+                                         log: SessionLog(exerciseNotes: ["x": "-felt heavy"]))
+        let lines = HistoryCSV.make([session], unit: .kilograms).split(separator: "\n").map(String.init)
+        #expect(lines.count == 3)
+        #expect(lines[1].contains(",'=cmd|' /C calc'!A0,Strength,30,,'+Bench,1,working,60,kg,5,,,'-felt heavy"))
+        #expect(lines[2].hasSuffix(",,,,,,,,'@SUM(A1:A9)"))
+    }
+
     /// A timed exercise's plan carries its hold; plans saved before holds
     /// existed still decode, and show "timed" until a length is known.
     @Test @MainActor func timedExercisePlansCarryTheirHold() throws {
@@ -4246,6 +4268,59 @@ struct HeartRateZoneTests {
         #expect(HealthMetrics.zoneNumber(bpm: 100, bounds: []) == nil)
     }
 
+    /// The wrist taps on a real change: not for the first zone, not for the
+    /// same zone, and not again within `zoneAlertInterval`.
+    @Test func zoneChangeTapsTheWrist() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        #expect(HealthMetrics.zoneAlert(from: 2, to: 3, lastAlert: nil, now: now) == .up)
+        #expect(HealthMetrics.zoneAlert(from: 4, to: 2, lastAlert: nil, now: now) == .down)
+        #expect(HealthMetrics.zoneAlert(from: nil, to: 2, lastAlert: nil, now: now) == nil)
+        #expect(HealthMetrics.zoneAlert(from: 3, to: 3, lastAlert: nil, now: now) == nil)
+        let recent = now.addingTimeInterval(-(HealthMetrics.zoneAlertInterval - 1))
+        #expect(HealthMetrics.zoneAlert(from: 2, to: 3, lastAlert: recent, now: now) == nil)
+        let earlier = now.addingTimeInterval(-HealthMetrics.zoneAlertInterval)
+        #expect(HealthMetrics.zoneAlert(from: 2, to: 3, lastAlert: earlier, now: now) == .up)
+    }
+
+    /// Only endurance sports tap: in a strength workout the zone changes
+    /// with every set and rest.
+    @Test func onlyEnduranceSportsTap() {
+        #expect(HealthMetrics.alertsZoneChanges(activityType: HKWorkoutActivityType.running.rawValue))
+        #expect(HealthMetrics.alertsZoneChanges(activityType: HKWorkoutActivityType.cycling.rawValue))
+        #expect(HealthMetrics.alertsZoneChanges(activityType: HKWorkoutActivityType.swimming.rawValue))
+        #expect(!HealthMetrics.alertsZoneChanges(activityType: HKWorkoutActivityType.traditionalStrengthTraining.rawValue))
+        #expect(!HealthMetrics.alertsZoneChanges(activityType: HKWorkoutActivityType.highIntensityIntervalTraining.rawValue))
+        #expect(!HealthMetrics.alertsZoneChanges(activityType: 999_999))
+    }
+
+    /// The easiest zone gets the first colour and the hardest the last,
+    /// whatever the number of zones.
+    @Test func zoneColourSpansTheScale() {
+        #expect(HealthMetrics.zoneLevel(zone: 1, count: 5, levels: 5) == 0)
+        #expect(HealthMetrics.zoneLevel(zone: 3, count: 5, levels: 5) == 2)
+        #expect(HealthMetrics.zoneLevel(zone: 5, count: 5, levels: 5) == 4)
+        #expect(HealthMetrics.zoneLevel(zone: 3, count: 3, levels: 5) == 4)
+        #expect(HealthMetrics.zoneLevel(zone: 9, count: 9, levels: 5) == 4)
+        #expect(HealthMetrics.zoneLevel(zone: 12, count: 9, levels: 5) == 4)   // out of range: clamped
+        #expect(HealthMetrics.zoneLevel(zone: 1, count: 1, levels: 5) == 0)
+    }
+
+    /// A Live Activity state from before the zone (an update installed while
+    /// one runs) still decodes, without a zone.
+    @Test func liveActivityStateWithoutZoneDecodes() throws {
+        let state = WorkoutActivityAttributes.ContentState(
+            currentExerciseName: "Bench Press", nextExerciseName: nil, exerciseIndex: 0, totalExercises: 3,
+            setIndex: 0, totalSets: 3, isResting: false, isPaused: false, pausedAt: nil, phaseEndDate: nil,
+            canCompleteSet: true, loggedSetCount: 0, symbolName: "dumbbell", heartRateZone: 3)
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+        #expect(json["heartRateZone"] as? Int == 3)
+        json["heartRateZone"] = nil
+        let old = try JSONDecoder().decode(WorkoutActivityAttributes.ContentState.self,
+                                           from: JSONSerialization.data(withJSONObject: json))
+        #expect(old.heartRateZone == nil)
+        #expect(old.currentExerciseName == "Bench Press")
+    }
+
     /// Payloads from builds without the zone still decode.
     @Test func metricsWithoutZoneDecode() throws {
         let old = #"{"heartRate":130,"timestamp":0}"#.data(using: .utf8)!
@@ -4295,6 +4370,257 @@ struct ZoneTrainingLoadTests {
                                    activityType: Int(HKWorkoutActivityType.cycling.rawValue))
         #expect(TrainingLoad.sessions(history: [], external: [ride], zoneSessions: [hardZones])[0].effort == 9)
         #expect(TrainingLoad.sessions(history: [], external: [ride])[0].effort == 5)
+    }
+}
+
+// MARK: - Backup
+
+@Suite("Backup and restore")
+@MainActor
+struct BackupTests {
+
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(
+            for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        return ModelContext(container)
+    }
+
+    /// A store with one of everything: an own exercise and an edited
+    /// catalog one, a workout with per-exercise plans, a plan with progress
+    /// and reminders, and a logged session.
+    private func filledContext() throws -> ModelContext {
+        let ctx = try makeContext()
+        let squat = Exercise(id: "seed-exercise-squat", difficultyInt: 2, equipment: [6], muscleGroup: 3, name: "Squats")
+        squat.repCount = 8
+        squat.targetWeightKg = 80
+        squat.name = "Back squat"
+        squat.customizedFields = ["name"]
+        let carry = Exercise(id: "own-carry", difficultyInt: 3, equipment: [2], muscleGroup: 5, name: "Farmer carry")
+        carry.duration = 40
+        carry.symbol = "figure.walk"
+        ctx.insert(squat)
+        ctx.insert(carry)
+
+        let workout = Workout(id: "own-workout", infoText: "Legs", isUserGenerated: true, muscleGroup: 3, setLength: 4,
+                              straightSets: false, difficultyInt: 3, name: "Leg day", duration: 50,
+                              exercisesSequenceID: ["seed-exercise-squat", "own-carry"], finishedExercisesSequence: [],
+                              exercises: [squat, carry], workoutActivityType: 50, workoutSessionLocation: 2)
+        workout.exercisePlans = ["seed-exercise-squat": ExercisePlan(sets: 5, reps: 5, targetWeightKg: 100, supersetGroup: 1)]
+        workout.restSeconds = 90
+        workout.index = 1_790_000_000.25
+        ctx.insert(workout)
+
+        let plan = Plan(id: "own-plan", goal: 2, infoText: "", muscleGroup: 3, name: "Strength block", difficultyInt: 3,
+                        workouts: [workout], interval: ["Monday": Date(timeIntervalSince1970: 1_790_000_000)],
+                        intervalType: PlanReminderType.fixedDates.rawValue, isUserGenerated: true,
+                        workoutsSequenceIDs: ["own-workout", "own-workout"], finishedWorkoutsSequence: ["own-workout"])
+        ctx.insert(plan)
+
+        let start = Date(timeIntervalSince1970: 1_790_100_000.123)
+        let session = FinishedWorkout(id: "session-1", endDate: start.addingTimeInterval(3_000), name: "Leg day",
+                                      startDate: start, muscleGroup: 3, workoutType: 50, caloriesBurned: 420,
+                                      additionalData: .walking(distance: 1.2, steps: 1500),
+                                      exercisesSequenceID: ["seed-exercise-squat", "own-carry"], exercises: [squat, carry])
+        session.setWeights = ["seed-exercise-squat": [60, 100, 100]]
+        session.setReps = ["seed-exercise-squat": [10, 5, 5]]
+        session.loggingDetails = SessionLog(setDetails: ["seed-exercise-squat": [SetDetail(kind: .warmup)]],
+                                            exerciseNotes: ["own-carry": "grip gave out"], sessionNote: "-felt strong",
+                                            bodyWeightKg: 78)
+        session.perceivedEffort = 8
+        ctx.insert(session)
+        try ctx.save()
+        return ctx
+    }
+
+    @Test func roundTripRestoresEverything() throws {
+        let backup = TrainingLabBackup.make(context: try filledContext(), settings: .shared)
+        let decoded = try TrainingLabBackup.decode(try backup.encoded())
+        // Dates are kept to the millisecond: written again, the file is the same.
+        #expect(try decoded.encoded() == backup.encoded())
+        #expect(decoded.workouts == backup.workouts && decoded.exercises == backup.exercises)
+
+        let target = try makeContext()
+        #expect(decoded.preview(in: target) == BackupSummary(exercises: 2, workouts: 1, plans: 1, sessions: 1))
+        let summary = decoded.restore(into: target)
+        try target.save()
+        #expect(summary == BackupSummary(exercises: 2, workouts: 1, plans: 1, sessions: 1))
+
+        let workout = try #require(try target.fetch(FetchDescriptor<Workout>()).first)
+        #expect(workout.name == "Leg day" && workout.isUserGenerated && workout.restSeconds == 90)
+        #expect(workout.exercisesSequenceID == ["seed-exercise-squat", "own-carry"])
+        #expect(Set((workout.exercises ?? []).map(\.id)) == ["seed-exercise-squat", "own-carry"])
+        #expect(workout.exercisePlans["seed-exercise-squat"]?.targetWeightKg == 100)
+        #expect(workout.createdAt == Date(timeIntervalSince1970: 1_790_000_000.25))
+
+        let plan = try #require(try target.fetch(FetchDescriptor<Plan>()).first)
+        #expect(plan.finishedWorkoutsSequence == ["own-workout"] && plan.reminderType == .fixedDates)
+        #expect(plan.workouts?.map(\.id) == ["own-workout"])
+
+        let session = try #require(try target.fetch(FetchDescriptor<FinishedWorkout>()).first)
+        #expect(abs(session.startDate.timeIntervalSince1970 - 1_790_100_000.123) < 0.001)
+        #expect(session.setReps["seed-exercise-squat"] == [10, 5, 5] && session.perceivedEffort == 8)
+        #expect(session.loggingDetails.sessionNote == "-felt strong" && session.loggingDetails.bodyWeightKg == 78)
+        #expect(session.additionalData == .walking(distance: 1.2, steps: 1500))
+        #expect((session.exercises ?? []).count == 2)
+
+        let squat = try #require(try target.fetch(FetchDescriptor<Exercise>()).first { $0.id == "seed-exercise-squat" })
+        #expect(squat.name == "Back squat" && squat.customizedFields == ["name"] && squat.targetWeightKg == 80)
+    }
+
+    /// Restoring adds; a second restore adds nothing, and what's in the
+    /// store wins over the file.
+    @Test func restoreNeverDuplicatesOrOverwrites() throws {
+        let backup = TrainingLabBackup.make(context: try filledContext(), settings: .shared)
+        let target = try makeContext()
+        backup.restore(into: target)
+        try target.save()
+
+        let workout = try #require(try target.fetch(FetchDescriptor<Workout>()).first)
+        workout.name = "Renamed here"
+        try target.save()
+
+        #expect(backup.preview(in: target).isEmpty)
+        #expect(backup.restore(into: target).isEmpty)
+        try target.save()
+        #expect(try target.fetchCount(FetchDescriptor<Workout>()) == 1)
+        #expect(try target.fetchCount(FetchDescriptor<FinishedWorkout>()) == 1)
+        #expect(try target.fetchCount(FetchDescriptor<Exercise>()) == 2)
+        #expect(workout.name == "Renamed here")
+    }
+
+    /// Records already here gain what they lack, and keep what they have.
+    @Test func existingRecordsAreFilledIn() throws {
+        let backup = TrainingLabBackup.make(context: try filledContext(), settings: .shared)
+        let target = try makeContext()
+        // A fresh install's catalog squat, unedited.
+        let squat = Exercise(id: "seed-exercise-squat", difficultyInt: 2, equipment: [6], muscleGroup: 3, name: "Squats")
+        target.insert(squat)
+        // The same plan, not started and without reminders.
+        let plan = Plan(id: "own-plan", goal: 2, infoText: "", muscleGroup: 3, name: "Strength block", interval: [:],
+                        intervalType: "", isUserGenerated: true, workoutsSequenceIDs: ["own-workout", "own-workout"])
+        target.insert(plan)
+        backup.restore(into: target)
+
+        #expect(squat.name == "Back squat" && squat.customizedFields == ["name"] && squat.targetWeightKg == 80)
+        #expect(plan.finishedWorkoutsSequence == ["own-workout"])
+        #expect(plan.reminderType == .fixedDates)
+
+        // Edited here, or further along another way: left alone.
+        let edited = try makeContext()
+        let mine = Exercise(id: "seed-exercise-squat", difficultyInt: 2, equipment: [6], muscleGroup: 3, name: "Front squat")
+        mine.customizedFields = ["name"]
+        edited.insert(mine)
+        let other = Plan(id: "own-plan", goal: 2, infoText: "", muscleGroup: 3, name: "Strength block", interval: [:],
+                         intervalType: "", isUserGenerated: true, workoutsSequenceIDs: ["a", "b"],
+                         finishedWorkoutsSequence: ["b"])
+        edited.insert(other)
+        backup.restore(into: edited)
+        #expect(mine.name == "Front squat")
+        #expect(other.finishedWorkoutsSequence == ["b"])
+    }
+
+    /// A file written by hand or by another version: missing and mistyped
+    /// fields take defaults, unreadable records are skipped, unknown keys
+    /// and kinds of data don't stop the rest.
+    @Test func oddFilesAreReadTolerantly() throws {
+        let json = """
+        {
+          "format": "TrainingLab backup", "version": 1, "futureKey": [1, 2],
+          "exercises": [
+            {"id": "e1", "name": "Curl", "repCount": "twelve"},
+            {"name": "No id"},
+            {"id": "", "name": "Empty id"}
+          ],
+          "workouts": [{"id": "w1", "name": "Arms", "exerciseIDs": ["e1", "gone"], "isUserGenerated": true}],
+          "history": [
+            {"id": "s1", "name": "Arms", "startDate": "2026-12-01T10:00:00Z", "endDate": "2026-12-01T10:45:00.500Z",
+             "additionalData": {"teleporting": {"distance": 3}}},
+            {"id": "s2", "name": "No dates"}
+          ],
+          "settings": {"weightUnit": "stones", "barbellWeightKg": 15}
+        }
+        """
+        let backup = try TrainingLabBackup.decode(Data(json.utf8))
+        #expect(backup.exercises.map(\.id) == ["e1"])
+        #expect(backup.exercises.first?.repCount == 0)
+        #expect(backup.history.map(\.id) == ["s1"])
+        #expect(backup.history.first?.additionalData == WorkoutAdditionalData.none)
+        #expect(backup.history.first?.duration == 2_700.5)
+        #expect(backup.plans.isEmpty && backup.createdAt == .distantPast)
+        #expect(backup.settings?.barbellWeightKg == 15)
+
+        let target = try makeContext()
+        backup.restore(into: target)
+        let workout = try #require(try target.fetch(FetchDescriptor<Workout>()).first)
+        #expect(workout.exercisesSequenceID == ["e1", "gone"], "The order is kept as it was")
+        #expect(workout.exercises?.map(\.id) == ["e1"], "Only what exists is linked")
+    }
+
+    @Test func otherFilesAreRefused() throws {
+        func error(_ text: String, maxBytes: Int = TrainingLabBackup.maxBytes) -> BackupError? {
+            do {
+                _ = try TrainingLabBackup.decode(Data(text.utf8), maxBytes: maxBytes)
+                return nil
+            } catch {
+                return error as? BackupError
+            }
+        }
+        #expect(error("not json") == .notABackup)
+        #expect(error(#"{"workouts": []}"#) == .notABackup)
+        #expect(error(#"{"format": "Something else", "version": 1}"#) == .notABackup)
+        #expect(error(#"{"format": "TrainingLab backup", "version": 99}"#) == .newerVersion)
+        #expect(error(#"{"format": "TrainingLab backup", "version": 1}"#, maxBytes: 10) == .tooLarge)
+        #expect(error(#"{"format": "TrainingLab backup", "version": 1}"#) == nil)
+    }
+
+    @Test func summaryNamesWhatItAdds() {
+        #expect(BackupSummary().isEmpty)
+        // In the simulator's language: only the numbers are checked.
+        let text = BackupSummary(exercises: 0, workouts: 1, plans: 2, sessions: 140).text
+        #expect(text.contains("1 ") && text.contains("2 ") && text.contains("140 "), "\(text)")
+        #expect(!BackupSummary(exercises: 3).text.contains("0"), "Nothing to add isn't listed")
+    }
+
+    @Test func datesKeepTheirMillisecond() {
+        #expect(TrainingLabBackup.text(for: Date(timeIntervalSince1970: 1_790_100_000.123)) == "2026-09-22T18:00:00.123Z")
+        #expect(TrainingLabBackup.text(for: Date(timeIntervalSince1970: 1_790_100_000.9996)) == "2026-09-22T18:00:01.000Z")
+        #expect(TrainingLabBackup.text(for: Date(timeIntervalSince1970: 0)) == "1970-01-01T00:00:00.000Z")
+    }
+
+    /// The same record twice (restored, then downloaded from iCloud) is
+    /// merged at launch, keeping the fuller copy.
+    @Test func sameIDCopiesAreMerged() throws {
+        let ctx = try makeContext()
+        let start = Date(timeIntervalSince1970: 1_790_000_000)
+        let thin = FinishedWorkout(id: "s", endDate: start.addingTimeInterval(60), name: "Run", startDate: start,
+                                   muscleGroup: 1, exercisesSequenceID: [])
+        let full = FinishedWorkout(id: "s", endDate: start.addingTimeInterval(60), name: "Run", startDate: start,
+                                   muscleGroup: 1, exercisesSequenceID: ["e"])
+        full.setWeights = ["e": [20, 20]]
+        ctx.insert(thin)
+        ctx.insert(full)
+        for saved in [false, true] {
+            let copy = Workout(id: "w", infoText: "", isUserGenerated: true, isSaved: saved, muscleGroup: 1, setLength: 3,
+                               straightSets: false, difficultyInt: 2, name: "Mine", duration: 20, exercisesSequenceID: [],
+                               finishedExercisesSequence: [], workoutActivityType: 50, workoutSessionLocation: 1)
+            ctx.insert(copy)
+        }
+        // Presets aren't this function's business.
+        for _ in 0..<2 {
+            ctx.insert(Workout(id: "preset", infoText: "", isUserGenerated: false, muscleGroup: 1, setLength: 3,
+                               straightSets: false, difficultyInt: 2, name: "Preset", duration: 20, exercisesSequenceID: [],
+                               finishedExercisesSequence: [], workoutActivityType: 50, workoutSessionLocation: 1))
+        }
+        try ctx.save()
+
+        deduplicateSameIDRecords(modelContext: ctx)
+        let sessions = try ctx.fetch(FetchDescriptor<FinishedWorkout>())
+        #expect(sessions.count == 1 && sessions.first?.setWeights["e"] == [20, 20])
+        let mine = try ctx.fetch(FetchDescriptor<Workout>()).filter { $0.id == "w" }
+        #expect(mine.count == 1 && mine.first?.isSaved == true)
+        #expect(try ctx.fetch(FetchDescriptor<Workout>()).filter { $0.id == "preset" }.count == 2)
     }
 }
 
@@ -4348,6 +4674,50 @@ struct TrainingAppIntentTests {
         #expect(paused == 1 && resumed == 1)
         session.clear()
         #expect(session.resume() == false)
+    }
+
+    /// The Control Center switch follows what the running workout publishes,
+    /// and ending the workout turns it off.
+    @Test func controlStateFollowsTheWorkout() {
+        let session = WorkoutLiveSession.shared
+        defer { session.clear() }
+        WorkoutControlState.publish(.running)
+        #expect(WorkoutControlState.current == .running)
+        WorkoutControlState.publish(.paused)
+        #expect(WorkoutControlState.current == .paused)
+        session.clear()
+        #expect(WorkoutControlState.current == .none)
+    }
+
+    /// The switch pauses when turned off and resumes when turned on; with no
+    /// workout in this process it falls back to "No workout".
+    @Test func controlSwitchPausesAndResumes() async throws {
+        let session = WorkoutLiveSession.shared
+        defer { session.clear() }
+        var paused = 0, resumed = 0
+        session.onPause = { paused += 1 }
+        session.onResume = { resumed += 1 }
+
+        let intent = ToggleWorkoutPauseIntent()
+        intent.value = false
+        _ = try await intent.perform()
+        intent.value = true
+        _ = try await intent.perform()
+        #expect(paused == 1 && resumed == 1)
+
+        // The app was closed mid-workout: the stored state still says running.
+        session.clear()
+        WorkoutControlState.publish(.running)
+        intent.value = false
+        _ = try await intent.perform()
+        #expect(WorkoutControlState.current == .none)
+    }
+
+    @Test func todaysWorkoutControlOpensForYou() async throws {
+        defer { AppOpenRequest.shared.showsToday = false }
+        AppOpenRequest.shared.showsToday = false
+        _ = try await OpenTodaysWorkoutIntent().perform()
+        #expect(AppOpenRequest.shared.showsToday)
     }
 
     /// "Start" hands the workout to the UI — unless one is already running.
@@ -4463,6 +4833,18 @@ struct WorkoutRecapFactsTests {
         #expect(WorkoutCoach.usesOnlyKnownNumbers("45 strong minutes and 1,440 kg moved.", facts: facts))
         #expect(!WorkoutCoach.usesOnlyKnownNumbers("You burned 500 kcal.", facts: facts))
     }
+
+    /// Model text that runs past its length is dropped (the coach falls back
+    /// to its own text, the recap isn't shown or stored).
+    @Test func modelTextHasALengthLimit() {
+        let facts = "Duration: 45 minutes"
+        #expect(WorkoutCoach.isAcceptable("A solid 45 minutes.", facts: facts, maxLength: WorkoutRecap.maxLength))
+        #expect(!WorkoutCoach.isAcceptable("", facts: facts, maxLength: WorkoutRecap.maxLength))
+        let long = String(repeating: "Great work today. ", count: 40)
+        #expect(long.count > WorkoutRecap.maxLength)
+        #expect(!WorkoutCoach.isAcceptable(long, facts: facts, maxLength: WorkoutRecap.maxLength))
+        #expect(!WorkoutCoach.isAcceptable("A strong push day ahead", facts: facts, maxLength: 10))
+    }
 }
 
 // MARK: - Photo → workout
@@ -4530,6 +4912,39 @@ struct PhotoWorkoutReaderTests {
         #expect(PhotoWorkoutReader.match("Cooldown: stretch", choices: choices) == nil)
         #expect(PhotoWorkoutReader.match("WOD — Tuesday", choices: choices) == nil)
         #expect(PhotoWorkoutReader.match("4x8", choices: choices) == nil)
+    }
+
+    /// Lines are trimmed and cut, and only the first `maxLines` are read.
+    @Test func linesAreLimited() {
+        let usable = PhotoWorkoutReader.usableLines(["  Bench Press  ", "", String(repeating: "a", count: 500)])
+        #expect(usable == ["Bench Press", String(repeating: "a", count: PhotoWorkoutReader.maxLineLength)])
+        let many = (1...100).map { "Line \($0)" }
+        #expect(PhotoWorkoutReader.usableLines(many).count == PhotoWorkoutReader.maxLines)
+    }
+
+    /// A photo listing the whole catalog adds at most `maxExercises`, each
+    /// once, and the model is asked about no more than `maxLines` lines.
+    @Test func exercisesAreLimited() async {
+        let choices = PhotoWorkoutReader.choices(for: GymExerciseCatalog.all)
+        let names = GymExerciseCatalog.all.map(\.name)
+        let full = await PhotoWorkoutReader.exercises(fromLines: names + names, choices: choices) { _ in nil }
+        #expect(full.count == PhotoWorkoutReader.maxExercises)
+        #expect(Set(full.map(\.id)).count == full.count)
+
+        var modelCalls = 0
+        let notes = await PhotoWorkoutReader.exercises(fromLines: Array(repeating: "WOD — Tuesday", count: 200),
+                                                       choices: choices) { _ in
+            modelCalls += 1
+            return nil
+        }
+        #expect(notes.isEmpty)
+        #expect(modelCalls == PhotoWorkoutReader.maxLines)
+
+        // The model's pick counts toward the limit and is deduplicated too.
+        let bench = GymExerciseCatalog.all.first { $0.name == "Bench Press" }
+        let picked = await PhotoWorkoutReader.exercises(fromLines: ["WOD", "Tuesday", "BB Bench Press"],
+                                                        choices: choices) { _ in bench }
+        #expect(picked.map(\.name) == ["Bench Press"])
     }
 }
 
@@ -5909,18 +6324,151 @@ struct SessionTickerTests {
 @Suite("What's New")
 @MainActor
 struct WhatsNewTests {
-    /// The sheet leaves out what this device can't use: the photo reader
-    /// needs Apple Intelligence with vision, heart-rate zones iOS 27.
+    /// The sheet leaves out what this device can't use: zone alerts need
+    /// watchOS 27, so iOS 27.
     @Test func itemsMatchWhatTheDeviceCanUse() {
         let symbols = Set(WhatsNew.items.map(\.symbol))
-        #expect(symbols.contains("camera.viewfinder") == PhotoWorkoutReader.isAvailable)
         if #available(iOS 27, *) {
-            #expect(symbols.contains("heart.text.square"))
+            #expect(symbols.contains("heart.circle"))
         } else {
-            #expect(!symbols.contains("heart.text.square"))
+            #expect(!symbols.contains("heart.circle"))
         }
         // Everything else is shown everywhere.
-        #expect(symbols.isSuperset(of: ["waveform", "figure.pool.swim", "info.circle", "globe"]))
+        #expect(symbols.isSuperset(of: ["applewatch.watchface", "switch.2", "externaldrive.badge.checkmark"]))
         #expect(symbols.count == WhatsNew.items.count, "Item ids must stay unique")
+        for symbol in symbols {
+            #expect(UIImage(systemName: symbol) != nil, "No SF Symbol named \(symbol)")
+        }
+    }
+}
+
+@Suite("Plural strings")
+struct PluralStringTests {
+    /// The format string of `key` in `language`, with its plural rules, read
+    /// from that language's table whatever language the tests run in.
+    private func format(_ key: String, _ language: String) throws -> String {
+        let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"))
+        let bundle = try #require(Bundle(path: path))
+        return bundle.localizedString(forKey: key, value: nil, table: nil)
+    }
+
+    /// Counts of one read in the singular, in every language. The app formats
+    /// these with `String(format:)`, so that's what's checked.
+    @Test func singleCount() throws {
+        #expect(String(format: try format("%d sets", "en"), 1) == "1 set")
+        #expect(String(format: try format("%d sets", "en"), 3) == "3 sets")
+        #expect(String(format: try format("%d reps", "de"), 1) == "1 Wiederholung")
+        #expect(String(format: try format("%d reps", "de"), 8) == "8 Wiederholungen")
+        #expect(String(format: try format("%d exercises", "es"), 1) == "1 ejercicio")
+        #expect(String(format: try format("%d lengths", "fr"), 1) == "1 longueur")
+        #expect(String(format: try format("%lld logged", "es"), 1) == "1 registrada")
+        #expect(String(format: try format("%lld logged", "es"), 2) == "2 registradas")
+        #expect(String(format: try format("Remaining %lld seconds", "en"), 1) == "Remaining 1 second")
+    }
+
+    /// Strings with two numbers vary by the one that counts the noun.
+    @Test func countAmongOtherArguments() throws {
+        #expect(String(format: try format("%d of %d sets", "en"), 0, 1) == "0 of 1 set")
+        #expect(String(format: try format("%d of %d sets", "de"), 2, 4) == "2 von 4 Sätzen")
+        // French agrees with the sets done.
+        #expect(String(format: try format("%d of %d sets", "fr"), 1, 3) == "1 série sur 3")
+        #expect(String(format: try format("%d of %d sets", "fr"), 2, 3) == "2 séries sur 3")
+        #expect(String(format: try format("%d exercises · about %d min", "de"), 1, 20) == "1 Übung · ungefähr 20 Minuten")
+        #expect(String(format: try format("%@, about %lld minutes. %@", "es"), "Push", 1, "Listo.") == "Push, 1 minuto. Listo.")
+        #expect(String(format: try format("%@, about %lld minutes. %@", "es"), "Push", 40, "Listo.") == "Push, unos 40 minutos. Listo.")
+    }
+}
+
+@Suite("Saving with failure reporting")
+@MainActor
+struct SaveFailureTests {
+    /// A save that works stores the change and reports success; the alert
+    /// path is only taken on failure.
+    @Test func successfulSave() throws {
+        let container = try ModelContainer(
+            for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let context = ModelContext(container)
+        context.insert(FinishedWorkout(endDate: .now, name: "T", startDate: .now,
+                                       muscleGroup: 1, exercisesSequenceID: []))
+        #expect(context.saveOrAlert("the test workout"))
+        #expect(!context.hasChanges)
+        #expect(context.saveOrLog("nothing"))
+    }
+}
+
+// MARK: - Review prompt
+
+@Suite("Review prompt")
+@MainActor
+struct ReviewPromptTests {
+
+    private func context(workouts: Int) throws -> ModelContext {
+        let container = try ModelContainer(
+            for: Exercise.self, Workout.self, Plan.self, FinishedWorkout.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none)
+        )
+        let ctx = ModelContext(container)
+        for _ in 0..<workouts {
+            ctx.insert(FinishedWorkout(endDate: .now, name: "T", startDate: .now,
+                                       muscleGroup: 1, exercisesSequenceID: []))
+        }
+        try ctx.save()
+        return ctx
+    }
+
+    private func freshDefaults() -> UserDefaults {
+        let name = "ReviewPromptTests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        return defaults
+    }
+
+    /// The 3rd and 10th saved workout, not the ones around them.
+    @Test func asksAtTheMilestones() {
+        let rule = { (count: Int, asked: Int, version: String?) in
+            ReviewPrompt.milestone(savedWorkouts: count, askedMilestone: asked, askedVersion: version, version: "1.5")
+        }
+        #expect(rule(2, 0, nil) == nil)
+        #expect(rule(3, 0, nil) == 3)
+        #expect(rule(9, 3, "1.4") == nil)
+        #expect(rule(10, 3, "1.4") == 10)
+        #expect(rule(40, 10, "1.4") == nil)
+        // Long-time users get the first milestone, the next one an update later.
+        #expect(rule(40, 0, nil) == 3)
+        #expect(rule(40, 3, "1.5") == nil)
+    }
+
+    /// Asked once, then not again in the same version.
+    @Test func asksOncePerVersion() throws {
+        let ctx = try context(workouts: 12)
+        let defaults = freshDefaults()
+        #expect(ReviewPrompt.take(context: ctx, defaults: defaults, version: "1.5", arguments: []))
+        #expect(defaults.integer(forKey: ReviewPrompt.askedMilestoneKey) == 3)
+        #expect(!ReviewPrompt.take(context: ctx, defaults: defaults, version: "1.5", arguments: []))
+        #expect(ReviewPrompt.take(context: ctx, defaults: defaults, version: "1.6", arguments: []))
+        #expect(defaults.integer(forKey: ReviewPrompt.askedMilestoneKey) == 10)
+        #expect(!ReviewPrompt.take(context: ctx, defaults: defaults, version: "1.7", arguments: []))
+    }
+
+    /// Too few workouts, UI test runs and a running workout ask nothing,
+    /// and don't use up the ask.
+    @Test func skipsBadMoments() throws {
+        let defaults = freshDefaults()
+        #expect(!ReviewPrompt.take(context: try context(workouts: 2), defaults: defaults, version: "1.5", arguments: []))
+
+        let ctx = try context(workouts: 3)
+        #expect(!ReviewPrompt.take(context: ctx, defaults: defaults, version: "1.5", arguments: ["-UITestSkipHealthKit"]))
+
+        // The switch's state is shared with the App Intents tests; this
+        // synchronous test puts back what it found.
+        let before = WorkoutControlState.current
+        defer { WorkoutControlState.publish(before) }
+        WorkoutControlState.publish(.running)
+        #expect(!ReviewPrompt.take(context: ctx, defaults: defaults, version: "1.5", arguments: []))
+        #expect(defaults.string(forKey: ReviewPrompt.askedVersionKey) == nil)
+
+        WorkoutControlState.publish(.none)
+        #expect(ReviewPrompt.take(context: ctx, defaults: defaults, version: "1.5", arguments: []))
     }
 }

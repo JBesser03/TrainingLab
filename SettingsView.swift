@@ -8,6 +8,7 @@
 import SwiftUI
 import HealthKit
 import SwiftData
+import UniformTypeIdentifiers
 
 struct SettingsView: View {
 
@@ -31,6 +32,10 @@ struct SettingsView: View {
     @State private var showBodyWeightEntry = false
     @State private var bodyWeightText = ""
     @State private var exportFile: ExportFile?
+    @State private var showBackupImporter = false
+    @State private var pendingRestore: PendingRestore?
+    @State private var restoreResult: String?
+    @State private var restoreError: String?
 
     /// Legal document URLs. Point these at wherever the HTML pages in the repo
     /// (privacy-policy.html / impressum.html) are hosted.
@@ -236,6 +241,22 @@ struct SettingsView: View {
 
             Section {
                 Button {
+                    exportFile = ExportFile.backup(context: modelContext)
+                } label: {
+                    Label(NSLocalizedString("Back up all data", comment: "Settings row: save everything as a backup file"),
+                          systemImage: "externaldrive.badge.plus")
+                        .foregroundColor(.themePrimary)
+                }
+                .accessibilityIdentifier("settings.backup")
+                Button {
+                    showBackupImporter = true
+                } label: {
+                    Label(NSLocalizedString("Restore from backup", comment: "Settings row: read a backup file back in"),
+                          systemImage: "arrow.down.doc")
+                        .foregroundColor(.themePrimary)
+                }
+                .accessibilityIdentifier("settings.restoreBackup")
+                Button {
                     exportFile = ExportFile.history(context: modelContext)
                 } label: {
                     Label(NSLocalizedString("Export workout history", comment: "Settings row: save the history as a CSV file"),
@@ -259,7 +280,7 @@ struct SettingsView: View {
             } header: {
                 Text("Data")
             } footer: {
-                Text(NSLocalizedString("The export is a CSV file with every set you logged, for a spreadsheet or another app. Restoring resets the preloaded content to its original state without touching your own workouts. Deleting removes everything you created — your workout history stays.",
+                Text(NSLocalizedString("A backup holds your workouts, plans, history and settings, to bring them back on this or another iPhone; restoring one only adds what's missing. The history export is a CSV file with every set you logged, for a spreadsheet or another app. Restoring the preloaded content resets it to its original state without touching your own workouts. Deleting removes everything you created — your workout history stays.",
                                        comment: "Settings: data section footer"))
             }
 
@@ -291,8 +312,52 @@ struct SettingsView: View {
         .sheet(isPresented: $showDisclaimer) {
             HealthDisclaimerSheet()
         }
-        .sheet(item: $exportFile) { file in
+        .sheet(item: $exportFile, onDismiss: ExportFile.discardExports) { file in
             ShareSheet(items: [file.url])
+        }
+        .fileImporter(isPresented: $showBackupImporter, allowedContentTypes: [.json]) { result in
+            switch result {
+            case .success(let url):
+                readBackup(at: url)
+            case .failure(let error):
+                appLog("Picking a backup failed: \(error)")
+                restoreError = BackupError.unreadable.message
+            }
+        }
+        .alert(NSLocalizedString("Restore this backup?", comment: "Restore backup: confirmation title"),
+               isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
+               presenting: pendingRestore) { pending in
+            if pending.backup.settings != nil {
+                if !pending.summary.isEmpty {
+                    Button(NSLocalizedString("Restore with settings", comment: "Restore backup: also restore the settings")) {
+                        restore(pending, withSettings: true)
+                    }
+                    Button(NSLocalizedString("Restore without settings", comment: "Restore backup: keep this iPhone's settings")) {
+                        restore(pending, withSettings: false)
+                    }
+                } else {
+                    Button(NSLocalizedString("Restore settings", comment: "Restore backup: only the settings, nothing else is new")) {
+                        restore(pending, withSettings: true)
+                    }
+                }
+            } else if !pending.summary.isEmpty {
+                Button(NSLocalizedString("Restore", comment: "")) { restore(pending, withSettings: false) }
+            }
+            Button(NSLocalizedString("Cancel", comment: ""), role: .cancel) {}
+        } message: { pending in
+            Text(pending.message)
+        }
+        .alert(NSLocalizedString("Backup restored", comment: "Restore backup: done"),
+               isPresented: Binding(get: { restoreResult != nil }, set: { if !$0 { restoreResult = nil } })) {
+            Button(NSLocalizedString("OK", comment: "")) {}
+        } message: {
+            Text(restoreResult ?? "")
+        }
+        .alert(NSLocalizedString("Couldn't read the backup", comment: "Restore backup: error title"),
+               isPresented: Binding(get: { restoreError != nil }, set: { if !$0 { restoreError = nil } })) {
+            Button(NSLocalizedString("OK", comment: "")) {}
+        } message: {
+            Text(restoreError ?? "")
         }
         .alert(NSLocalizedString("Body weight", comment: "Settings: the user's body weight"), isPresented: $showBodyWeightEntry) {
             TextField(settings.weightUnit.abbreviation, text: $bodyWeightText)
@@ -519,6 +584,82 @@ struct HealthDisclaimerSheet: View {
     SettingsView()
 }
 
+// MARK: - Backup
+
+/// A backup picked in Files, read and waiting for the user's go-ahead.
+struct PendingRestore {
+    let backup: TrainingLabBackup
+    /// What it would add here.
+    let summary: BackupSummary
+
+    var message: String {
+        let date = backup.createdAt.formatted(date: .abbreviated, time: .shortened)
+        if summary.isEmpty {
+            return String(format: NSLocalizedString("Backup from %@. Everything in it is already on this iPhone.",
+                                                    comment: "Restore backup: nothing to add; %@ is the backup's date"), date)
+        }
+        return String(format: NSLocalizedString("Backup from %@. Adds %@. Nothing on this iPhone is deleted or overwritten.",
+                                                comment: "Restore backup: confirmation; the backup's date, then what it adds (\"12 workouts and 3 plans\")"),
+                      date, summary.text)
+    }
+}
+
+extension SettingsView {
+    /// Reads the picked file; a backup goes to the confirmation, anything
+    /// else to an error.
+    fileprivate func readBackup(at url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
+            guard size <= TrainingLabBackup.maxBytes else { throw BackupError.tooLarge }
+            let backup = try TrainingLabBackup.decode(Data(contentsOf: url))
+            pendingRestore = PendingRestore(backup: backup, summary: backup.preview(in: modelContext))
+        } catch let error as BackupError {
+            restoreError = error.message
+        } catch {
+            appLog("Reading a backup failed: \(error)")
+            restoreError = BackupError.unreadable.message
+        }
+    }
+
+    fileprivate func restore(_ pending: PendingRestore, withSettings: Bool) {
+        let summary = pending.backup.restore(into: modelContext)
+        if modelContext.hasChanges {
+            // All or nothing: a half-restored backup would be hard to make sense of.
+            guard modelContext.saveOrAlert("the restored backup") else {
+                modelContext.rollback()
+                return
+            }
+        }
+        let restoresSettings = withSettings && pending.backup.settings != nil
+        if restoresSettings { pending.backup.settings?.apply(to: settings) }
+
+        var lines: [String] = []
+        if summary.isEmpty {
+            if !restoresSettings {
+                lines.append(NSLocalizedString("Nothing new to add.", comment: "Restore backup: everything was already here"))
+            }
+        } else {
+            lines.append(String(format: NSLocalizedString("Added %@.", comment: "Restore backup: what was added (\"12 workouts and 3 plans\")"),
+                                summary.text))
+        }
+        if restoresSettings {
+            lines.append(NSLocalizedString("Settings restored.", comment: "Restore backup: the settings were restored too"))
+        }
+        restoreResult = lines.joined(separator: " ")
+
+        // What depends on the library: reminders, goals, Spotlight, the watch.
+        let context = modelContext
+        Task { @MainActor in
+            await NotificationManager.shared.refreshPlanReminders(context: context)
+            await GoalReminderScheduler.shared.refresh(context: context)
+            try? await WorkoutSpotlight.reindex()
+            WatchConnectivityManager.shared.sendWorkoutLibrary(context: context)
+        }
+    }
+}
+
 // MARK: - Export
 
 /// A file to hand to the share sheet.
@@ -526,7 +667,42 @@ struct ExportFile: Identifiable {
     let url: URL
     var id: URL { url }
 
-    /// The whole workout history as CSV, written to a temporary file.
+    /// Where the history export is written. It holds the whole training
+    /// history, so it lives only while the share sheet is open.
+    static let historyURL = FileManager.default.temporaryDirectory.appendingPathComponent("TrainingLab history.csv")
+
+    /// Deletes the history export and the backup once the share sheet is
+    /// gone, and at launch for a file left behind. Not when one share
+    /// completes: after AirDrop or a cancelled Mail draft the sheet stays
+    /// open for another one.
+    static func discardExports() {
+        try? FileManager.default.removeItem(at: historyURL)
+        try? FileManager.default.removeItem(at: backupDirectory)
+    }
+
+    /// The backup's folder: its file is named after the day, so a fixed
+    /// folder is what the cleanup can find.
+    static let backupDirectory = FileManager.default.temporaryDirectory.appendingPathComponent("Backup", isDirectory: true)
+
+    /// Everything as a backup file, protected like the history export.
+    @MainActor
+    static func backup(context: ModelContext) -> ExportFile? {
+        let backup = TrainingLabBackup.make(context: context, settings: .shared)
+        let day = backup.createdAt.formatted(.iso8601.year().month().day())
+        let url = backupDirectory.appendingPathComponent("TrainingLab backup \(day).json")
+        do {
+            try? FileManager.default.removeItem(at: backupDirectory)
+            try FileManager.default.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
+            try backup.encoded().write(to: url, options: [.atomic, .completeFileProtection])
+            return ExportFile(url: url)
+        } catch {
+            appLogError("Backup failed: \(error)")
+            return nil
+        }
+    }
+
+    /// The whole workout history as CSV, written to a temporary file that
+    /// can't be read while the phone is locked.
     @MainActor
     static func history(context: ModelContext) -> ExportFile? {
         let finished = (try? context.fetch(FetchDescriptor<FinishedWorkout>())) ?? []
@@ -551,10 +727,9 @@ struct ExportFile: Identifiable {
                 log: workout.loggingDetails)
         }
         let csv = HistoryCSV.make(sessions, unit: SettingsManager.shared.weightUnit)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("TrainingLab history.csv")
         do {
-            try csv.write(to: url, atomically: true, encoding: .utf8)
-            return ExportFile(url: url)
+            try Data(csv.utf8).write(to: historyURL, options: [.atomic, .completeFileProtection])
+            return ExportFile(url: historyURL)
         } catch {
             appLog("History export failed: \(error)")
             return nil

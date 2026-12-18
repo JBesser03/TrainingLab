@@ -27,6 +27,7 @@ struct TabBarView: View {
     /// A workout Siri, Shortcuts or Spotlight asked to show or start.
     @State private var intentWorkout: IntentWorkout?
     @ObservedObject private var intentNavigator = IntentNavigator.shared
+    @ObservedObject private var openRequest = AppOpenRequest.shared
     
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -105,6 +106,7 @@ struct TabBarView: View {
                         }
                         settings.resumeSnapshot = nil
                         WorkoutLiveActivityController.shared.endAll()
+                        WorkoutControlState.publish(.none)
                     }
                 )
             } else if workoutObserver.isWorkoutActive,
@@ -128,6 +130,12 @@ struct TabBarView: View {
             NavigationStack {
                 WorkoutPreviewiOS(workout: request.workout, startsImmediately: request.start)
             }
+        }
+        // The Control Center's "Today's Workout" button.
+        .onChange(of: openRequest.showsToday, initial: true) { _, showsToday in
+            guard showsToday else { return }
+            openRequest.showsToday = false
+            selectedTab = "forYou"
         }
         .onChange(of: intentNavigator.request, initial: true) { _, request in
             guard let request else { return }
@@ -157,6 +165,7 @@ struct TabBarView: View {
             // workout to resume, nothing can end it any more — clear it now.
             if settings.resumeSnapshot == nil {
                 WorkoutLiveActivityController.shared.endAll()
+                WorkoutControlState.publish(.none)
             }
         }
         // History's workouts from other apps, ready before the tab is opened.

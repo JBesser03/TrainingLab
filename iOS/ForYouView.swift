@@ -547,13 +547,9 @@ struct ForYouView: View {
         let workout = plan.makeWorkout(in: modelContext, existingExercises: existingExercises, name: name)
         workout.isSaved = true
         modelContext.insert(workout)
-        do {
-            try modelContext.save()
-            didSave = true
-            Haptics.bookmark(saved: true)
-        } catch {
-            appLog("Failed to save personalized workout: \(error)")
-        }
+        guard modelContext.saveOrAlert("the saved For You workout") else { return }
+        didSave = true
+        Haptics.bookmark(saved: true)
     }
 
     private func uniqueWorkoutName(_ base: String) -> String {
@@ -625,7 +621,7 @@ struct ForYouView: View {
                 exercises: [])
             modelContext.insert(finished)
         }
-        try? modelContext.save()
+        modelContext.saveOrLog("the sample history")
         Task { await load() }
     }
     #endif

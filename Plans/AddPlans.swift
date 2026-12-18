@@ -192,11 +192,7 @@ struct AddPlans: View {
             
             modelContext.insert(newPlan)
             
-            do {
-                try modelContext.save()
-            } catch {
-                appLog("Error saving modelContext in AddPlans: \(error)")
-            }
+            guard modelContext.saveOrAlert("the new plan") else { return }
             
             await NotificationManager.shared.refreshPlanReminders(context: modelContext)
             dismiss()

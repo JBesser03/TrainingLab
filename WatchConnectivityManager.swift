@@ -11,6 +11,7 @@ import WatchConnectivity
 import HealthKit
 import Combine
 import SwiftData
+import WidgetKit
 
 // MARK: - Message Types and Payloads
 
@@ -42,6 +43,9 @@ enum WatchMessage: String, CaseIterable {
     /// iPhone → watch: the iPhone opened its workout screen for the session
     /// the watch started, and drives it from now on (see `WatchWorkoutManager`).
     case workoutJoin = "workout_join"
+    /// iPhone → watch: this week's `WeeklyGoalsSnapshot`, for the watch's
+    /// goals widget. Queues its own transfer and cancels older ones.
+    case weeklyGoals = "weekly_goals"
 
     /// Discrete events that must reach the other side even if it's currently
     /// asleep/unreachable — backed up via `transferUserInfo`. Continuous
@@ -321,6 +325,48 @@ struct HealthMetrics: Codable {
         bounds.firstIndex { zone in
             (zone.lower.map { bpm >= $0 } ?? true) && (zone.upper.map { bpm < $0 } ?? true)
         }.map { $0 + 1 }
+    }
+
+    // MARK: Zone changes on the wrist
+
+    /// Which way the heart-rate zone went, for the tap on the wrist.
+    enum ZoneChange: Equatable {
+        case up, down
+    }
+
+    /// The wrist taps no more often than this. Around a zone boundary the
+    /// heart rate crosses back and forth, and a tap each time would be noise.
+    static let zoneAlertInterval: TimeInterval = 20
+
+    /// The tap for a move from zone `previous` to `zone`, or nil: none for the
+    /// session's first zone, none without a change, and none within
+    /// `zoneAlertInterval` of the last tap.
+    static func zoneAlert(from previous: Int?, to zone: Int, lastAlert: Date?, now: Date) -> ZoneChange? {
+        guard let previous, previous != zone else { return nil }
+        if let lastAlert, now.timeIntervalSince(lastAlert) < zoneAlertInterval { return nil }
+        return zone > previous ? .up : .down
+    }
+
+    /// Sports whose zone changes tap the wrist: steady endurance work, where
+    /// the zone is what the athlete paces by. In strength and interval
+    /// workouts the heart rate climbs every set and falls every rest, so it
+    /// would tap all session.
+    static func alertsZoneChanges(activityType: UInt) -> Bool {
+        let endurance: Set<HKWorkoutActivityType> = [
+            .running, .walking, .hiking, .cycling, .handCycling, .swimming, .rowing, .elliptical,
+            .stairClimbing, .stairs, .crossCountrySkiing, .paddleSports, .mixedCardio,
+            .wheelchairRunPace, .wheelchairWalkPace,
+        ]
+        return HKWorkoutActivityType(rawValue: activityType).map(endurance.contains) ?? false
+    }
+
+    /// The step of `zone` on a scale of `levels` colours (0 = the easiest),
+    /// spread over the session's `count` zones, so the hardest zone gets the
+    /// last colour whether there are 3 zones or 9.
+    static func zoneLevel(zone: Int, count: Int, levels: Int) -> Int {
+        guard count > 1, levels > 1 else { return 0 }
+        let fraction = Double(min(max(zone, 1), count) - 1) / Double(count - 1)
+        return Int((fraction * Double(levels - 1)).rounded())
     }
 }
 
@@ -877,6 +923,9 @@ class WatchConnectivityManager: NSObject, ObservableObject {
 
         case .workoutJoin:
             handleWorkoutJoinMessage(message)
+
+        case .weeklyGoals:
+            handleWeeklyGoalsMessage(message)
         }
     }
 
@@ -983,6 +1032,9 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         #if os(iOS)
         // The watch asks whenever its workout list appears.
         sendWorkoutLibrary(context: Workout_App.sharedContainer.mainContext)
+        // And the goals, for a watch that never got them (a new watch, or a
+        // watch app installed after the goals last changed).
+        if let goals = WeeklyGoalsSnapshot.load() { sendWeeklyGoals(goals) }
         #endif
     }
 
@@ -994,6 +1046,7 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         if let current = workoutLibrary, current.generatedAt > library.generatedAt { return }
         workoutLibrary = library
         UserDefaults.standard.set(data, forKey: Self.workoutLibraryDefaultsKey)
+        Self.publishPlanProgress(library)
         if let components = message["accent"] as? [Double], let color = Self.color(from: components) {
             accentColor = color
             UserDefaults.standard.set(components, forKey: Self.accentDefaultsKey)
@@ -1001,7 +1054,30 @@ class WatchConnectivityManager: NSObject, ObservableObject {
         #endif
     }
 
+    private func handleWeeklyGoalsMessage(_ message: [String: Any]) {
+        #if os(watchOS)
+        guard let data = message["goals"] as? Data,
+              let goals = try? JSONDecoder().decode(WeeklyGoalsSnapshot.self, from: data),
+              goals != WeeklyGoalsSnapshot.load() else { return }
+        goals.save()
+        WidgetCenter.shared.reloadTimelines(ofKind: WatchPlanProgress.goalsWidgetKind)
+        #endif
+    }
+
     #if os(watchOS)
+    /// Writes each plan's next workout for the watch's "Next workout" widget,
+    /// and reloads it when that changed.
+    static func publishPlanProgress(_ library: WatchLibrary) {
+        let plans = library.plans.map {
+            WatchPlanProgress(id: $0.planId, planName: $0.planName, workoutName: $0.next.name,
+                              done: $0.done, total: $0.total,
+                              symbolName: WatchPlanProgress.symbolName(activityType: $0.next.activityType))
+        }
+        if WatchPlanProgress.save(plans) {
+            WidgetCenter.shared.reloadTimelines(ofKind: WatchPlanProgress.widgetKind)
+        }
+    }
+
     /// Red, green and blue, 0…1, as `AppTheme.watchComponents` sends them.
     private static func color(from components: [Any]?) -> Color? {
         guard let rgb = components as? [Double], rgb.count == 3 else { return nil }
@@ -1038,6 +1114,25 @@ class WatchConnectivityManager: NSObject, ObservableObject {
             session.transferUserInfo(message)
         } catch {
             appLog("Watch workout library not sent: \(error)")
+        }
+    }
+
+    /// Sends the watch this week's goals for its widget. Through the
+    /// complication channel while a TrainingLab widget is on the watch face
+    /// (watchOS wakes the watch app for it, within a daily budget), else
+    /// queued like the library: older queued copies are cancelled.
+    func sendWeeklyGoals(_ goals: WeeklyGoalsSnapshot) {
+        guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled,
+              let data = try? JSONEncoder().encode(goals) else { return }
+        let message: [String: Any] = ["messageType": WatchMessage.weeklyGoals.rawValue, "goals": data]
+        for transfer in session.outstandingUserInfoTransfers
+        where transfer.userInfo["messageType"] as? String == WatchMessage.weeklyGoals.rawValue {
+            transfer.cancel()
+        }
+        if session.isComplicationEnabled, session.remainingComplicationUserInfoTransfers > 0 {
+            session.transferCurrentComplicationUserInfo(message)
+        } else {
+            session.transferUserInfo(message)
         }
     }
     #endif

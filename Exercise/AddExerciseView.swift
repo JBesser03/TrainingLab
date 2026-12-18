@@ -407,7 +407,7 @@ struct ChangeExerciseView: View {
         let changed = Set(current.keys.filter { current[$0] != original[$0] })
         guard !changed.isSubset(of: exercise.customizedFields) else { return }
         exercise.customizedFields.formUnion(changed)
-        try? modelContext.save()
+        modelContext.saveOrAlert("the exercise's edited fields")
     }
 
     private func refreshEquipmentPreview() {

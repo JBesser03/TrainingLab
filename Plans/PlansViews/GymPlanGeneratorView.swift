@@ -408,11 +408,7 @@ struct GymPlanGeneratorView: View {
 
         modelContext.insert(workout)
 
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving generated gym workout: \(error)")
-        }
+        modelContext.saveOrAlert("the generated gym workout")
 
         // Show the draft for review/editing instead of finishing immediately.
         reviewWorkout = workout
@@ -508,11 +504,7 @@ struct GymPlanGeneratorView: View {
         }
         modelContext.insert(newPlan)
 
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving generated gym plan: \(error)")
-        }
+        modelContext.saveOrAlert("the generated gym plan")
 
         // Show the generated workouts for review/editing before keeping the plan.
         reviewPlan = newPlan

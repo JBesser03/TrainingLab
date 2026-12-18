@@ -315,11 +315,7 @@ struct ChangeWorkoutView: View {
         let sets = Double(ExercisePlan.commonSetCount(Array(plans.values), fallback: Int(workout.setLength)))
         if sets != workout.setLength { workout.setLength = sets }
 
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving modelContext: \(error)")
-        }
+        modelContext.saveOrAlert("the edited workout")
     }
 }
 

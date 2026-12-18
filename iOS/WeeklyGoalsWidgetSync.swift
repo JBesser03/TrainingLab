@@ -47,7 +47,12 @@ enum WeeklyGoalsWidgetSync {
                         external: [ExternalWorkout] = [], now: Date = Date()) {
         let current = snapshot(goals: goals, history: history, external: external, now: now)
         let changed = current != WeeklyGoalsSnapshot.load()
-        if changed { current.save() }
+        if changed {
+            current.save()
+            // The watch's goals widget. A watch that misses it gets the goals
+            // with its next sync request.
+            WatchConnectivityManager.shared.sendWeeklyGoals(current)
+        }
         if changed || UIApplication.shared.applicationState == .active {
             WidgetCenter.shared.reloadTimelines(ofKind: WeeklyGoalsSnapshot.widgetKind)
         }

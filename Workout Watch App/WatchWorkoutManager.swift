@@ -35,6 +35,8 @@ struct WatchMetrics {
     var strokes: Double?
     /// The heart-rate zone of `heartRate` (1 = easiest), watchOS 27 and later.
     var heartRateZone: Int?
+    /// How many zones the session has (3 to 9), for the zone's colour.
+    var heartRateZoneCount: Int?
 }
 
 // MARK: - WatchWorkoutManager
@@ -67,6 +69,12 @@ class WatchWorkoutManager: NSObject, ObservableObject {
     private var pauseAccumulated: TimeInterval = 0
     private var pauseStart: Date?
     private var timer: Timer?
+    /// True once HealthKit reported a zone change (`didUpdateWorkoutZone`):
+    /// from then on its zone is shown, not the one the timer works out from
+    /// the latest heart rate, so the two can't flicker against each other.
+    private var zonesFromHealthKit = false
+    /// When the wrist last tapped for a zone change.
+    private var lastZoneAlertAt: Date?
 
     private let watchConnectivity = WatchConnectivityManager.shared
     private var cancellables = Set<AnyCancellable>()
@@ -451,6 +459,7 @@ class WatchWorkoutManager: NSObject, ObservableObject {
             healthStore: healthStore,
             workoutConfiguration: configuration
         )
+        builder.delegate = self
 
         let startDate = Date()
         session.startActivity(with: startDate)
@@ -494,6 +503,8 @@ class WatchWorkoutManager: NSObject, ObservableObject {
         lastSyncedWorkoutId = localWorkoutId
         currentWorkout = WatchWorkoutInfo()
         currentMetrics = WatchMetrics()
+        zonesFromHealthKit = false
+        lastZoneAlertAt = nil
         swimPool = SwimPool(configuration: configuration)
         isActive = true
         publishCurrentWorkoutState(isPaused: false)
@@ -808,7 +819,11 @@ class WatchWorkoutManager: NSObject, ObservableObject {
         if let strokes = stats[HKQuantityType.quantityType(forIdentifier: .swimmingStrokeCount)!]?.sumQuantity() {
             currentMetrics.strokes = strokes.doubleValue(for: .count())
         }
-        currentMetrics.heartRateZone = heartRateZone(of: builder, bpm: currentMetrics.heartRate, unit: hrUnit)
+        if !zonesFromHealthKit {
+            let reading = heartRateZone(of: builder, bpm: currentMetrics.heartRate, unit: hrUnit)
+            currentMetrics.heartRateZone = reading?.zone
+            currentMetrics.heartRateZoneCount = reading?.count
+        }
 
         let now = Date()
         if let last = lastHealthMetricsBroadcastAt,
@@ -831,14 +846,59 @@ class WatchWorkoutManager: NSObject, ObservableObject {
     }
 
     /// The zone `bpm` is in, by the session's heart-rate zones (the user's
-    /// from the Health app, or the system's). Nil before watchOS 27.
-    private func heartRateZone(of builder: HKLiveWorkoutBuilder, bpm: Double?, unit: HKUnit) -> Int? {
+    /// from the Health app, or the system's), and how many zones there are.
+    /// Nil before watchOS 27. Used until HealthKit reports a zone change.
+    private func heartRateZone(of builder: HKLiveWorkoutBuilder, bpm: Double?, unit: HKUnit) -> (zone: Int, count: Int)? {
         guard #available(watchOS 27, *), let bpm,
               let group = builder.zoneGroup(for: HKQuantityType(.heartRate)) else { return nil }
-        let bounds = group.configuration.zones
-            .sorted { $0.index < $1.index }
-            .map { (lower: $0.minimum?.doubleValue(for: unit), upper: $0.maximum?.doubleValue(for: unit)) }
-        return HealthMetrics.zoneNumber(bpm: bpm, bounds: bounds)
+        let zones = group.configuration.zones.sorted { $0.index < $1.index }
+        let bounds = zones.map { (lower: $0.minimum?.doubleValue(for: unit), upper: $0.maximum?.doubleValue(for: unit)) }
+        return HealthMetrics.zoneNumber(bpm: bpm, bounds: bounds).map { ($0, zones.count) }
+    }
+
+    /// HealthKit's zone change: shown at once, sent to the phone with the
+    /// next metrics, and, in an endurance sport, a tap on the wrist.
+    fileprivate func applyZoneChange(to zone: Int, from previous: Int?, count: Int, builder: ObjectIdentifier) {
+        // A late callback from a builder that has ended since.
+        guard isActive, workoutBuilder.map(ObjectIdentifier.init) == builder else { return }
+        zonesFromHealthKit = true
+        let shown = currentMetrics.heartRateZone
+        currentMetrics.heartRateZone = zone
+        currentMetrics.heartRateZoneCount = count
+        lastHealthMetricsBroadcastAt = nil
+
+        let now = Date()
+        guard currentWorkout?.isPaused != true,
+              let sport = sessionSport, HealthMetrics.alertsZoneChanges(activityType: sport.activityType),
+              let change = HealthMetrics.zoneAlert(from: previous ?? shown, to: zone, lastAlert: lastZoneAlertAt, now: now)
+        else { return }
+        lastZoneAlertAt = now
+        WKInterfaceDevice.current().play(change == .up ? .directionUp : .directionDown)
+    }
+}
+
+// MARK: - Builder delegate: zone changes
+
+extension WatchWorkoutManager: HKLiveWorkoutBuilderDelegate {
+    // Required. The metrics are read once a second by the timer (`updateMetrics`).
+    nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {}
+    nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+
+    /// Fires only when the zone changes, for each zone type (heart rate, and
+    /// cycling power with a power meter); only heart rate is used.
+    @available(watchOS 27, *)
+    nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didUpdateWorkoutZone zoneUpdate: HKLiveWorkoutZoneUpdate) {
+        guard let group = zoneUpdate.zoneGroup,
+              group.configuration.quantityType == HKQuantityType(.heartRate),
+              let current = zoneUpdate.currentZoneDuration?.zone else { return }
+        // Numbered by position, like the timer's reading (1 = easiest).
+        let indices = group.configuration.zones.map(\.index).sorted()
+        guard let position = indices.firstIndex(of: current.index) else { return }
+        let previous = zoneUpdate.previousZoneDuration.flatMap { indices.firstIndex(of: $0.zone.index) }
+        let builder = ObjectIdentifier(workoutBuilder)
+        Task { @MainActor in
+            self.applyZoneChange(to: position + 1, from: previous.map { $0 + 1 }, count: indices.count, builder: builder)
+        }
     }
 }
 
@@ -905,6 +965,7 @@ extension WatchWorkoutManager: HKWorkoutSessionDelegate {
             healthStore: healthStore,
             workoutConfiguration: session.workoutConfiguration
         )
+        builder.delegate = self
 
         let now = Date()
         let start = session.startDate ?? builder.startDate ?? now
@@ -929,6 +990,8 @@ extension WatchWorkoutManager: HKWorkoutSessionDelegate {
         info.isPaused = isPaused
         currentWorkout = info
         currentMetrics = WatchMetrics()
+        zonesFromHealthKit = false
+        lastZoneAlertAt = nil
         swimPool = SwimPool(configuration: session.workoutConfiguration)
         isActive = true
         publishCurrentWorkoutState(isPaused: isPaused)

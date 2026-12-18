@@ -40,8 +40,13 @@ enum WorkoutRecap {
         sessions.prewarm()
     }
 
+    /// The longest recap shown and stored (`RecapStore`): three sentences
+    /// with room for German.
+    static let maxLength = 600
+
     /// The recap, or nil without Apple Intelligence for the user's language,
-    /// on failure, or when the model's text strays from the facts.
+    /// on failure, or when the model's text strays from the facts or runs
+    /// longer than `maxLength`.
     static func recap(facts: String) async -> String? {
         guard AppleIntelligence.isAvailableForUserLanguage else { return nil }
         let session = sessions.take()
@@ -49,7 +54,7 @@ enum WorkoutRecap {
             let response = try await session.respond(to: facts, generating: GeneratedRecap.self,
                                                      options: GenerationOptions(temperature: 0.5))
             let text = response.content.summary.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty, WorkoutCoach.usesOnlyKnownNumbers(text, facts: facts) else { return nil }
+            guard WorkoutCoach.isAcceptable(text, facts: facts, maxLength: maxLength) else { return nil }
             return text
         } catch {
             appLog("Workout recap failed: \(error)")

@@ -42,6 +42,7 @@ func firstLaunch(modelContext: ModelContext) {
         deduplicateExercises(modelContext: modelContext)
         deduplicateWorkouts(modelContext: modelContext)
         deduplicatePlans(modelContext: modelContext)
+        deduplicateSameIDRecords(modelContext: modelContext)
         restoreMissingCatalogExercises(modelContext: modelContext)
     } else {
         // Seed the preloaded library. Presets have stable ids, so whatever
@@ -123,7 +124,7 @@ private func deleteFinishedSessionWorkouts(modelContext: ModelContext) {
         deleted += 1
     }
     guard deleted > 0 else { return }
-    try? modelContext.save()
+    modelContext.saveOrLog("the cleanup of finished session workouts")
     appLog("Deleted \(deleted) finished session workouts")
 }
 
@@ -144,11 +145,7 @@ func restorePresetContent(modelContext: ModelContext) {
     reconcileSeedExerciseCatalog(modelContext: modelContext)
     seedTemplateCatalog(modelContext: modelContext, existingExercises: [], resetEditedPlans: true)
     guard modelContext.hasChanges else { return }
-    do {
-        try modelContext.save()
-    } catch {
-        appLogError("Restoring preloaded content failed: \(error)")
-    }
+    modelContext.saveOrAlert("the restored preloaded content")
 }
 
 /// Deletes all user-created workouts and plans, plus custom exercises that are
@@ -165,7 +162,7 @@ func deleteCustomContent(modelContext: ModelContext) {
         NotificationManager.shared.cancelReminders(for: plan)
         modelContext.delete(plan)
     }
-    try? modelContext.save()
+    guard modelContext.saveOrAlert("the deleted custom workouts and plans") else { return }
 
     // Custom exercises (no seed id) that just lost their last workout and
     // never appear in a finished workout are orphans — remove them too.
@@ -176,7 +173,7 @@ func deleteCustomContent(modelContext: ModelContext) {
             modelContext.delete(exercise)
         }
     }
-    try? modelContext.save()
+    modelContext.saveOrAlert("the deleted custom exercises")
 }
 
 /// Inserts the full preloaded exercise / workout / plan library. Runs on
@@ -184,11 +181,7 @@ func deleteCustomContent(modelContext: ModelContext) {
 func seedDefaultContent(modelContext: ModelContext) {
     seedTemplateCatalog(modelContext: modelContext, existingExercises: [])
 
-    do {
-        try modelContext.save()
-    } catch {
-        appLog("Error in saving preloaded data: \(error)")
-    }
+    modelContext.saveOrLog("the preloaded content")
 }
 
 // MARK: - Template Catalog
@@ -436,11 +429,7 @@ func seedTemplateCatalog(modelContext: ModelContext, existingExercises: [Exercis
              cycle: [workoutID(.short), workoutID(.full), workoutID(.mobility)])
 
     if didChange {
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving template catalog: \(error)")
-        }
+        modelContext.saveOrLog("the template catalog")
     }
 
     return (Array(workoutByID.values), Array(planByID.values))
@@ -653,8 +642,7 @@ private func migrateSeedTextToKeys(modelContext: ModelContext) {
         }
     }
 
-    if didChange {
-        try? modelContext.save()
+    if didChange, modelContext.saveOrLog("the seed names migrated to keys") {
         appLog("Migrated seed names/descriptions to localization keys")
     }
 }
@@ -1193,7 +1181,7 @@ func deduplicateExercises(modelContext: ModelContext) {
             finished.setReps = remapped(finished.setReps, idMap)
         }
     }
-    try? modelContext.save()
+    modelContext.saveOrLog("the deduplicated exercises")
 }
 
 /// Puts back catalog exercises that a workout still lists but the store no
@@ -1263,7 +1251,68 @@ func deduplicateWorkouts(modelContext: ModelContext) {
         let finished = remapped(plan.finishedWorkoutsSequence, idMap)
         if finished != plan.finishedWorkoutsSequence { plan.finishedWorkoutsSequence = finished }
     }
-    try? modelContext.save()
+    modelContext.saveOrLog("the deduplicated workouts")
+}
+
+// MARK: - Same-ID copies
+
+/// Merges copies of one record: the user's own workouts and plans, and
+/// history entries, that share an id. They're the same record twice — a
+/// backup restored while iCloud was still downloading the same data inserts
+/// it, and the download then adds iCloud's copy. (Presets and exercises are
+/// merged by name above, which covers their same-ID copies.) Each group keeps
+/// the copy with the most in it and the bookmark of any.
+func deduplicateSameIDRecords(modelContext: ModelContext) {
+    var didChange = false
+
+    let workouts = (try? modelContext.fetch(FetchDescriptor<Workout>())) ?? []
+    for copies in Dictionary(grouping: workouts.filter(\.isUserGenerated), by: \.id).values where copies.count > 1 {
+        let sorted = copies.sorted { $0.exercisesSequenceID.count > $1.exercisesSequenceID.count }
+        let keeper = sorted[0]
+        for duplicate in sorted.dropFirst() {
+            for plan in duplicate.plan ?? [] where !(keeper.plan ?? []).contains(where: { $0 === plan }) {
+                keeper.plan = (keeper.plan ?? []) + [plan]
+            }
+            if duplicate.isSaved && !keeper.isSaved { keeper.isSaved = true }
+            modelContext.delete(duplicate)
+            didChange = true
+        }
+    }
+
+    // Their reminders are keyed by the plan's id, so the copies share them:
+    // nothing to cancel.
+    let plans = (try? modelContext.fetch(FetchDescriptor<Plan>())) ?? []
+    for copies in Dictionary(grouping: plans.filter(\.isUserGenerated), by: \.id).values where copies.count > 1 {
+        let sorted = copies.sorted { $0.finishedWorkoutsSequence.count > $1.finishedWorkoutsSequence.count }
+        let keeper = sorted[0]
+        for duplicate in sorted.dropFirst() {
+            if duplicate.isSaved && !keeper.isSaved { keeper.isSaved = true }
+            if keeper.intervalType.isEmpty && !duplicate.intervalType.isEmpty {
+                keeper.intervalType = duplicate.intervalType
+                keeper.interval = duplicate.interval
+            }
+            modelContext.delete(duplicate)
+            didChange = true
+        }
+    }
+
+    let history = (try? modelContext.fetch(FetchDescriptor<FinishedWorkout>())) ?? []
+    func loggedSets(_ session: FinishedWorkout) -> Int { session.setWeights.values.reduce(0) { $0 + $1.count } }
+    for copies in Dictionary(grouping: history, by: \.id).values where copies.count > 1 {
+        let sorted = copies.sorted {
+            let (a, b) = (loggedSets($0), loggedSets($1))
+            if a != b { return a > b }
+            return $0.perceivedEffort != nil && $1.perceivedEffort == nil
+        }
+        for duplicate in sorted.dropFirst() {
+            modelContext.delete(duplicate)
+            didChange = true
+        }
+    }
+
+    if didChange {
+        modelContext.saveOrLog("the merged same-ID copies")
+    }
 }
 
 // MARK: - Plan Deduplication
@@ -1301,7 +1350,7 @@ func deduplicatePlans(modelContext: ModelContext) {
     }
 
     if didChange {
-        try? modelContext.save()
+        modelContext.saveOrLog("the deduplicated plans")
     }
 }
 

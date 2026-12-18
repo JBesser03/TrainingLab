@@ -233,19 +233,19 @@ enum HistoryCSV {
         var rows = [header]
         for session in sessions.sorted(by: { $0.start < $1.start }) {
             let common = [dateFormatter.string(from: session.start),
-                          session.name,
-                          session.activity,
+                          plainText(session.name),
+                          plainText(session.activity),
                           String(Int((session.end.timeIntervalSince(session.start) / 60).rounded())),
                           session.calories.map { String(Int($0.rounded())) } ?? ""]
             var wroteSet = false
             for exercise in session.exercises {
                 let weights = session.setWeights[exercise.id] ?? []
                 let reps = session.setReps[exercise.id] ?? []
-                let note = session.log.exerciseNotes[exercise.id] ?? ""
+                let note = plainText(session.log.exerciseNotes[exercise.id] ?? "")
                 for i in 0..<max(weights.count, reps.count) {
                     let detail = session.log.detail(exercise.id, i)
                     let kg = i < weights.count ? weights[i] : 0
-                    rows.append(common + [exercise.name,
+                    rows.append(common + [plainText(exercise.name),
                                           String(i + 1),
                                           detail.kind.rawValue,
                                           unit.displayNumber(kilograms: kg),
@@ -257,13 +257,21 @@ enum HistoryCSV {
                     wroteSet = true
                 }
             }
-            if !wroteSet {
-                rows.append(common + ["", "", "", "", "", "", "", "", session.note])
-            } else if !session.note.isEmpty {
-                rows.append(common + ["", "", "", "", "", "", "", "", session.note])
+            if !wroteSet || !session.note.isEmpty {
+                rows.append(common + ["", "", "", "", "", "", "", "", plainText(session.note)])
             }
         }
         return rows.map { $0.map(escape).joined(separator: ",") }.joined(separator: "\n") + "\n"
+    }
+
+    /// Text that Excel, Numbers or Google Sheets would run as a formula
+    /// ("=HYPERLINK(…)", "+1+1", "@SUM(…)") gets a leading apostrophe, which
+    /// makes it plain text. Names and notes are typed by the user, read from
+    /// a photo or written by the language model. Used only on the text
+    /// columns: the numbers are never negative, so they never start with "-".
+    static func plainText(_ field: String) -> String {
+        guard let first = field.unicodeScalars.first, "=+-@\t\r".unicodeScalars.contains(first) else { return field }
+        return "'" + field
     }
 
     /// Quotes a field holding a comma, quote or line break.

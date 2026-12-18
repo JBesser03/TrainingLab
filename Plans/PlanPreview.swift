@@ -234,11 +234,7 @@ struct PlanPreview: View {
                 }
                 // Always save: edits from `EditPlanView` (which doesn't save
                 // itself) are persisted here.
-                do {
-                    try modelContext.save()
-                } catch {
-                    appLog("Error saving modelContext: \(error)")
-                }
+                modelContext.saveOrAlert("the plan")
 
                 
             })
@@ -277,11 +273,7 @@ struct PlanPreview: View {
             .alert("Plan complete", isPresented: $showPlanCompleteAlert) {
                 Button("Restart Plan") {
                     plan.finishedWorkoutsSequence = []
-                    do {
-                        try modelContext.save()
-                    } catch {
-                        appLog("Error saving modelContext: \(error)")
-                    }
+                    modelContext.saveOrAlert("the restarted plan")
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
@@ -437,11 +429,7 @@ struct NextReminderSheet: View {
         var interval = plan.interval
         interval["nextDate"] = nextDate
         plan.interval = interval
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving modelContext: \(error)")
-        }
+        guard modelContext.saveOrAlert("the plan's next reminder") else { return }
         await NotificationManager.shared.refreshPlanReminders(context: modelContext)
         dismiss()
     }

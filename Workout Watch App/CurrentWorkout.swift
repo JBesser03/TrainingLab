@@ -387,6 +387,7 @@ struct WatchMetricsView: View {
     @State private var displayTime: String = "00:00"
     @State private var heartRate: Double = 0.0
     @State private var heartRateZone: Int?
+    @State private var heartRateZoneCount: Int?
     @State private var calories: Double = 0.0
     @State private var distance: Double = 0.0
     
@@ -422,7 +423,7 @@ struct WatchMetricsView: View {
                         value: heartRate > 0 ? "\(Int(heartRate))" : "—",
                         unit: heartRateZone.map { "BPM · Z\($0)" } ?? "BPM",
                         icon: "heart.fill",
-                        color: .red
+                        color: heartColor
                     )
                     
                     // Calories
@@ -501,8 +502,17 @@ struct WatchMetricsView: View {
             MetricCard(value: heartRate > 0 ? "\(Int(heartRate))" : "—",
                        unit: heartRateZone.map { "BPM · Z\($0)" } ?? "BPM",
                        icon: "heart.fill",
-                       color: .red)
+                       color: heartColor)
         }
+    }
+
+    /// Easy to hard, as the zones go: the heart takes its zone's colour, so
+    /// a glance shows the effort. Red without zones (before watchOS 27).
+    private static let zoneColors: [Color] = [.blue, .green, .yellow, .orange, .red]
+
+    private var heartColor: Color {
+        guard let zone = heartRateZone, let count = heartRateZoneCount else { return .red }
+        return Self.zoneColors[HealthMetrics.zoneLevel(zone: zone, count: count, levels: Self.zoneColors.count)]
     }
 
     private func updateDisplayTime() {
@@ -517,6 +527,7 @@ struct WatchMetricsView: View {
         let metrics = watchWorkoutManager.currentMetrics
         heartRate = metrics.heartRate ?? 0.0
         heartRateZone = metrics.heartRateZone
+        heartRateZoneCount = metrics.heartRateZoneCount
         calories = metrics.activeEnergyBurned ?? 0.0
         distance = metrics.distance ?? 0.0
     }

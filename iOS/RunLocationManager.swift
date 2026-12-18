@@ -189,7 +189,7 @@ final class RunLocationManager: NSObject, ObservableObject, CLLocationManagerDel
             try await routeBuilder.finishRoute(with: workout, metadata: nil)
             appLog("Saved workout route (\(coordinates.count) points, \(Int(totalDistanceMeters)) m)")
         } catch {
-            appLog("Failed to save workout route: \(error)")
+            appLogError("Failed to save workout route: \(error)")
         }
         self.routeBuilder = nil
     }

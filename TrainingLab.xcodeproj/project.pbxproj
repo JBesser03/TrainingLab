@@ -99,6 +99,12 @@
 		A1B2C3D4E5F60718293A4B5C /* ScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5D /* ScreenshotTests.swift */; };
 		AA7700000000000000000002 /* TrainingTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7700000000000000000001 /* TrainingTypes.swift */; };
 		BB00000000000000000000AB /* WorkoutAppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00000000000000000000AA /* WorkoutAppTests.swift */; };
+		87AC7000000000000000000E /* Workout Watch Widget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 87AC70000000000000000002 /* Workout Watch Widget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		87AC70000000000000000010 /* WatchWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AC7000000000000000000F /* WatchWidgetData.swift */; };
+		87AC70000000000000000011 /* WatchWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AC7000000000000000000F /* WatchWidgetData.swift */; };
+		87AC70000000000000000012 /* WeeklyGoalsSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AA3001310000000000A001 /* WeeklyGoalsSnapshot.swift */; };
+		87AC70000000000000000013 /* WeeklyGoalsSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AA3001310000000000A001 /* WeeklyGoalsSnapshot.swift */; };
+		87AC70000000000000000014 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 870E16032AF6A897007AC855 /* Localizable.xcstrings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -144,6 +150,13 @@
 			remoteGlobalIDString = 87B29123279C4C3900E321E1;
 			remoteInfo = "WorkoutApp (iOS)";
 		};
+		87AC7000000000000000000B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 87B29115279C4C3400E321E1 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 87AC70000000000000000001;
+			remoteInfo = "Workout Watch Widget";
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -162,6 +175,15 @@
 			dstSubfolder = PlugIns;
 			files = (
 				875066F63061AA8600A5467E /* TrainingLabWidget-iOSExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+		};
+		87AC7000000000000000000D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			dstPath = "";
+			dstSubfolder = PlugIns;
+			files = (
+				87AC7000000000000000000E /* Workout Watch Widget.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 		};
@@ -255,6 +277,8 @@
 		AA7700000000000000000001 /* TrainingTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingTypes.swift; sourceTree = "<group>"; };
 		BB00000000000000000000A8 /* WorkoutAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WorkoutAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BB00000000000000000000AA /* WorkoutAppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutAppTests.swift; sourceTree = "<group>"; };
+		87AC70000000000000000002 /* Workout Watch Widget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Workout Watch Widget.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		87AC7000000000000000000F /* WatchWidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWidgetData.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -264,6 +288,13 @@
 				Info.plist,
 			);
 			target = 875066E43061AA8500A5467E /* TrainingLabWidget-iOSExtension */;
+		};
+		87AC70000000000000000004 /* Exceptions for "Workout Watch Widget" folder in "Workout Watch Widget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 87AC70000000000000000001 /* Workout Watch Widget */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -284,6 +315,14 @@
 		87B23B7A2E43EC0300507F64 /* iOS */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = iOS;
+			sourceTree = "<group>";
+		};
+		87AC70000000000000000003 /* Workout Watch Widget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				87AC70000000000000000004 /* Exceptions for "Workout Watch Widget" folder in "Workout Watch Widget" target */,
+			);
+			path = "Workout Watch Widget";
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -323,6 +362,11 @@
 			);
 		};
 		BB00000000000000000000A3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+			);
+		};
+		87AC70000000000000000006 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
 			);
@@ -421,6 +465,7 @@
 				879168982A99FC6500026079 /* Workout Watch AppUITests */,
 				BB00000000000000000000A9 /* WorkoutAppTests */,
 				875066EA3061AA8500A5467E /* TrainingLabWidget-iOS */,
+				87AC70000000000000000003 /* Workout Watch Widget */,
 				87B29125279C4C3900E321E1 /* Products */,
 				8736F10429B2830E00AA25F9 /* Frameworks */,
 			);
@@ -446,6 +491,7 @@
 				878F065B2BB0ECA800CF6631 /* NotificationManager.swift */,
 				87AA1001310000000000A001 /* WorkoutLiveActivity.swift */,
 				87AA3001310000000000A001 /* WeeklyGoalsSnapshot.swift */,
+				87AC7000000000000000000F /* WatchWidgetData.swift */,
 				87AA4001310000000000A001 /* AppTheme.swift */,
 				87B2917D279C51FF00E321E1 /* ActiveWorkoutView.swift */,
 				87F64B3D2B3E29AE00815C24 /* ActivityRingView.swift */,
@@ -478,6 +524,7 @@
 				8791688B2A99FC6500026079 /* Workout Watch AppTests.xctest */,
 				879168952A99FC6500026079 /* Workout Watch AppUITests.xctest */,
 				875066E53061AA8500A5467E /* TrainingLabWidget-iOSExtension.appex */,
+				87AC70000000000000000002 /* Workout Watch Widget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -576,8 +623,12 @@
 				879168782A99FC6000026079 /* Sources */,
 				879168792A99FC6000026079 /* Frameworks */,
 				8791687A2A99FC6000026079 /* Resources */,
+				87AC7000000000000000000D /* Embed Foundation Extensions */,
 			);
 			buildRules = (
+			);
+			dependencies = (
+				87AC7000000000000000000C /* PBXTargetDependency */,
 			);
 			name = "Workout Watch App";
 			productName = "Workout Watch App";
@@ -681,6 +732,24 @@
 			productReference = BB00000000000000000000A8 /* WorkoutAppTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		87AC70000000000000000001 /* Workout Watch Widget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 87AC70000000000000000008 /* Build configuration list for PBXNativeTarget "Workout Watch Widget" */;
+			buildPhases = (
+				87AC70000000000000000005 /* Sources */,
+				87AC70000000000000000006 /* Frameworks */,
+				87AC70000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				87AC70000000000000000003 /* Workout Watch Widget */,
+			);
+			name = "Workout Watch Widget";
+			productName = "Workout Watch Widget";
+			productReference = 87AC70000000000000000002 /* Workout Watch Widget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -691,6 +760,9 @@
 				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					87AC70000000000000000001 = {
+						CreatedOnToolsVersion = 27.0;
+					};
 					875066E43061AA8500A5467E = {
 						CreatedOnToolsVersion = 26.6;
 					};
@@ -742,6 +814,7 @@
 				879168942A99FC6500026079 /* Workout Watch AppUITests */,
 				BB00000000000000000000A1 /* WorkoutAppTests */,
 				875066E43061AA8500A5467E /* TrainingLabWidget-iOSExtension */,
+				87AC70000000000000000001 /* Workout Watch Widget */,
 			);
 		};
 /* End PBXProject section */
@@ -800,6 +873,12 @@
 			files = (
 			);
 		};
+		87AC70000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+				87AC70000000000000000014 /* Localizable.xcstrings in Resources */,
+			);
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -827,6 +906,8 @@
 				8715ED8C300173A30079C23D /* Logger.swift in Sources */,
 				87710ED42B8FB2A000F835D2 /* Plan.swift in Sources */,
 				870E161B2AF6AE2F007AC855 /* CurrentWorkout.swift in Sources */,
+				87AC70000000000000000012 /* WeeklyGoalsSnapshot.swift in Sources */,
+				87AC70000000000000000010 /* WatchWidgetData.swift in Sources */,
 			);
 		};
 		879168872A99FC6500026079 /* Sources */ = {
@@ -907,6 +988,13 @@
 				BB00000000000000000000AB /* WorkoutAppTests.swift in Sources */,
 			);
 		};
+		87AC70000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+				87AC70000000000000000013 /* WeeklyGoalsSnapshot.swift in Sources */,
+				87AC70000000000000000011 /* WatchWidgetData.swift in Sources */,
+			);
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -940,6 +1028,11 @@
 			target = 87B29123279C4C3900E321E1 /* WorkoutApp (iOS) */;
 			targetProxy = BB00000000000000000000AD /* PBXContainerItemProxy */;
 		};
+		87AC7000000000000000000C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 87AC70000000000000000001 /* Workout Watch Widget */;
+			targetProxy = 87AC7000000000000000000B /* PBXContainerItemProxy */;
+		};
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -966,7 +1059,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.TrainingLabWidget-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1006,7 +1099,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.TrainingLabWidget-iOS";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = iphoneos;
@@ -1048,7 +1141,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1088,7 +1181,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
@@ -1360,7 +1453,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus";
 				PRODUCT_NAME = "Workout Multiplatform";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1408,7 +1501,7 @@
 					"@executable_path/Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus";
 				PRODUCT_NAME = "Workout Multiplatform";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1510,6 +1603,75 @@
 			};
 			name = Release;
 		};
+		87AC70000000000000000009 /* Debug configuration for PBXNativeTarget "Workout Watch Widget" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Workout Watch Widget/Workout Watch Widget.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = H5N5L8GR22;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Workout Watch Widget/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = TrainingLab;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.5;
+				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp.WatchWidget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		87AC7000000000000000000A /* Release configuration for PBXNativeTarget "Workout Watch Widget" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Workout Watch Widget/Workout Watch Widget.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEVELOPMENT_TEAM = H5N5L8GR22;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Workout Watch Widget/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = TrainingLab;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.5;
+				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp.WatchWidget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1574,6 +1736,14 @@
 			buildConfigurations = (
 				BB00000000000000000000A6 /* Debug configuration for PBXNativeTarget "WorkoutAppTests" */,
 				BB00000000000000000000A7 /* Release configuration for PBXNativeTarget "WorkoutAppTests" */,
+			);
+			defaultConfigurationName = Release;
+		};
+		87AC70000000000000000008 /* Build configuration list for PBXNativeTarget "Workout Watch Widget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				87AC70000000000000000009 /* Debug configuration for PBXNativeTarget "Workout Watch Widget" */,
+				87AC7000000000000000000A /* Release configuration for PBXNativeTarget "Workout Watch Widget" */,
 			);
 			defaultConfigurationName = Release;
 		};

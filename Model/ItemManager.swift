@@ -29,11 +29,7 @@ enum ExerciseItemManager {
         exercise.duration = dummy.repCount == 0 ? dummy.duration : nil
         modelContext.insert(exercise)
         
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving exercise: \(error)")
-        }
+        modelContext.saveOrAlert("the new exercise")
     }
     
     static func delete(exercise: Exercise, in modelContext: ModelContext) {
@@ -44,11 +40,7 @@ enum ExerciseItemManager {
             workout.exercisesSequenceID.removeAll { $0 == exercise.id }
         }
         modelContext.delete(exercise)
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving after deleting Exercise: \(error)")
-        }
+        modelContext.saveOrAlert("the deleted exercise")
     }
 }
 
@@ -84,11 +76,7 @@ enum WorkoutItemManager {
         
         modelContext.insert(workout)
         
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error saving workout: \(error)")
-        }
+        modelContext.saveOrAlert("the new workout")
     }
     
     static func delete(workout: Workout, in modelContext: ModelContext) {
@@ -99,10 +87,6 @@ enum WorkoutItemManager {
             plan.removeWorkoutID(workout.id)
         }
         modelContext.delete(workout)
-        do {
-            try modelContext.save()
-        } catch {
-            appLog("Error deleting workout: \(error)")
-        }
+        modelContext.saveOrAlert("the deleted workout")
     }
 }
