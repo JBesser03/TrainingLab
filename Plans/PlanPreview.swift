@@ -394,7 +394,7 @@ struct NextReminderSheet: View {
         let calendar = Calendar.current
         let inTwoDays = calendar.date(byAdding: .day, value: 2, to: .now) ?? .now
         var date = inTwoDays
-        if let previous = plan.interval["nextDate"] {
+        if let previous = PlanReminderZone.inZone(plan.interval)["nextDate"] {
             let time = calendar.dateComponents([.hour, .minute], from: previous)
             date = calendar.date(bySettingHour: time.hour ?? 18, minute: time.minute ?? 0,
                                  second: 0, of: inTwoDays) ?? inTwoDays
@@ -426,9 +426,9 @@ struct NextReminderSheet: View {
     }
 
     private func schedule() async {
-        var interval = plan.interval
+        var interval = PlanReminderZone.inZone(plan.interval)
         interval["nextDate"] = nextDate
-        plan.interval = interval
+        plan.interval = PlanReminderZone.stamped(interval)
         guard modelContext.saveOrAlert("the plan's next reminder") else { return }
         await NotificationManager.shared.refreshPlanReminders(context: modelContext)
         dismiss()
@@ -520,8 +520,9 @@ struct EditPlanView: View {
                         Section("Workouts") {
                             ScrollView(.horizontal) {
                                 HStack {
-                                    ForEach(editPlanModel.workoutsSequenceIDs.indices, id: \.self) { index in
-                                        WorkoutCardViewWithIndexEditPlan(id: editPlanModel.workoutsSequenceIDs[index], index: index, editPlanModel: editPlanModel)
+                                    // Keyed by position and workout (`PlanSequenceEntry`).
+                                    ForEach(PlanSequenceEntry.entries(editPlanModel.workoutsSequenceIDs), id: \.self) { entry in
+                                        WorkoutCardViewWithIndexEditPlan(id: entry.workoutID, index: entry.index, editPlanModel: editPlanModel)
                                     }
                                 }
                                 .frame(maxWidth: .infinity)
@@ -622,7 +623,7 @@ struct EditPlanView: View {
             plan.goal = editPlanModel.goal
             plan.muscleGroup = editPlanModel.muscleGroup
             plan.infoText = editPlanModel.infoText
-            plan.interval = editPlanModel.interval
+            plan.interval = PlanReminderZone.stamped(editPlanModel.interval)
             plan.intervalType = editPlanModel.intervalType.rawValue
             plan.workoutsSequenceIDs = editPlanModel.workoutsSequenceIDs
             

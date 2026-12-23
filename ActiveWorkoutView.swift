@@ -61,6 +61,9 @@ struct ActiveWorkoutView: View {
     /// What the next logged set is. A warm-up or drop set is extra: it doesn't
     /// count toward the exercise's sets.
     @State private var nextSetKind: SetKind = .working
+    /// The working weight and reps while a warm-up is entered, put back once
+    /// it's logged or switched off: the steppers hold the warm-up's then.
+    @State private var heldWorkingSet: (kg: Double, reps: Int)?
     /// Reps left in reserve for the set about to be logged; nil = not rated.
     @State private var currentSetRIR: Int?
     /// The exercise the session just moved on from after its last working
@@ -485,6 +488,11 @@ struct ActiveWorkoutView: View {
     private func editLastSet() {
         guard let id = currentExerciseID, let popped = session.removeLastSet(id) else { return }
         session.setIndex = session.completedSets[id] ?? 0
+        if popped.detail.kind == .warmup {
+            if heldWorkingSet == nil { heldWorkingSet = (effectiveSetWeightKg, effectiveSetReps) }
+        } else {
+            heldWorkingSet = nil
+        }
         nextSetKind = popped.detail.kind
         currentSetRIR = popped.detail.repsInReserve
         if let kg = popped.kg { currentSetWeightKg = kg }
@@ -496,10 +504,54 @@ struct ActiveWorkoutView: View {
     /// starts about 20 % lighter than the last working set.
     private func toggleSetKind(_ kind: SetKind) {
         nextSetKind = nextSetKind == kind ? .working : kind
+        if nextSetKind == .warmup {
+            let steps = warmupSteps
+            heldWorkingSet = (effectiveSetWeightKg, effectiveSetReps)
+            if let step = WarmupPlanner.next(in: steps, logged: loggedWarmups) {
+                currentSetWeightKg = step.kg
+                currentSetReps = step.reps
+            }
+        } else {
+            restoreWorkingSet()
+        }
         if nextSetKind == .drop, let id = currentExerciseID, let last = session.lastWorkingSet(id), last.kg > 0 {
             currentSetWeightKg = roundedToWeightStep(last.kg * 0.8)
         }
         Haptics.select()
+    }
+
+    /// Ends a warm-up's entry: the steppers go back to the working set.
+    private func restoreWorkingSet() {
+        guard let held = heldWorkingSet else { return }
+        currentSetWeightKg = held.kg
+        currentSetReps = held.reps
+        heldWorkingSet = nil
+    }
+
+    /// Warm-up sets logged for the current exercise this session.
+    private var loggedWarmups: Int {
+        currentExerciseID.flatMap { session.loggedDetails[$0] }?.filter { $0.kind == .warmup }.count ?? 0
+    }
+
+    /// The warm-up ramp to the working weight. None for a bodyweight
+    /// exercise, whose weight is only what's added.
+    private var warmupSteps: [WarmupPlanner.Step] {
+        guard isStraightSets, currentExerciseIsRepBased, showsWeightInput,
+              currentExercise?.isBodyweight == false else { return [] }
+        let settings = SettingsManager.shared
+        return WarmupPlanner.steps(workingKg: heldWorkingSet?.kg ?? effectiveSetWeightKg,
+                                   barKg: usesBarbell ? settings.barbellWeightKg : nil,
+                                   stepKg: usesBarbell ? WarmupPlanner.barbellStepKg(for: settings.weightUnit) : weightStepKg)
+    }
+
+    /// "20 × 10 · 40 × 8 · 60 × 5 kg" while a warm-up is entered.
+    private var warmupRampText: String? {
+        guard nextSetKind == .warmup else { return nil }
+        let steps = warmupSteps
+        guard !steps.isEmpty else { return nil }
+        let unit = SettingsManager.shared.weightUnit
+        return steps.map { "\(unit.displayNumber(kilograms: $0.kg)) × \($0.reps)" }.joined(separator: " · ")
+            + " " + unit.abbreviation
     }
 
     /// A large −/value/+ tile for the weight, reps or hold of the set being
@@ -730,6 +782,7 @@ struct ActiveWorkoutView: View {
         }
         let kind = nextSetKind
         recordCurrentSet()
+        restoreWorkingSet()
         nextSetKind = .working
         currentSetRIR = nil
         timedSetRunning = false
@@ -804,6 +857,7 @@ struct ActiveWorkoutView: View {
     private func startRest() {
         let seconds = SettingsManager.shared.restTimerSeconds
         guard seconds > 0 else { return }
+        RestNotification.requestPermissionAtFirstRest()
         restStart = .now
         restEnd = .now.addingTimeInterval(Double(seconds))
         if SettingsManager.shared.appleWatchUsage {
@@ -889,6 +943,7 @@ struct ActiveWorkoutView: View {
         currentSetSeconds = nil
         timeRemaining = CGFloat(workSeconds(at: index, fallback: defaultTimeRemaining))
         ticks.restart()
+        heldWorkingSet = nil
         nextSetKind = .working
         currentSetRIR = nil
         timedSetRunning = false
@@ -1498,6 +1553,7 @@ struct ActiveWorkoutView: View {
                                             valueEntryText = ""
                                             showWeightEntry = true
                                         })
+                                    .accessibilityIdentifier("activeWorkout.weight")
                                 }
                                 if isTimedStrengthSet {
                                     // How long to hold — set before the set starts.
@@ -1536,6 +1592,12 @@ struct ActiveWorkoutView: View {
                             // strength sets.
                             if isStraightSets && currentExerciseIsRepBased {
                                 setDetailControls
+                            }
+                            if let warmupRampText {
+                                Text(warmupRampText)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .accessibilityIdentifier("activeWorkout.warmupRamp")
                             }
 
                             // Progression hint — what this exercise was done at last

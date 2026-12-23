@@ -52,7 +52,8 @@ func firstLaunch(modelContext: ModelContext) {
         // Legacy presets with random ids are hidden by `syncPresetCatalogV2`
         // below, and same-id duplicates are merged on the next launch.
         seedDefaultContent(modelContext: modelContext)
-        // Settings need nothing here: `SettingsManager` registers its defaults.
+        // Other settings need nothing here: `SettingsManager` registers its defaults.
+        applyNewInstallRestTimerDefault()
 
         appLog("this is a first launch")
 
@@ -612,7 +613,15 @@ private func buildSeedTextReverseMap() -> [String: String] {
 /// string (older builds) back to their localization key, so `displayName` /
 /// `displayInfoText` follow the current device language. User-generated content
 /// is left untouched.
+///
+/// Once per app version: it fetched every workout, plan and exercise and built
+/// the reverse map on every launch. Running again after an update still
+/// catches frozen names that a device on an old build synced in since.
 private func migrateSeedTextToKeys(modelContext: ModelContext) {
+    let versionKey = "seedTextKeysMigratedVersion"
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    guard UserDefaults.standard.string(forKey: versionKey) != version else { return }
+
     let reverse = buildSeedTextReverseMap()
     let nameKeySet = Set(seedNameKeys)
     let infoKeySet = Set(seedInfoTextKeys)
@@ -642,9 +651,10 @@ private func migrateSeedTextToKeys(modelContext: ModelContext) {
         }
     }
 
-    if didChange, modelContext.saveOrLog("the seed names migrated to keys") {
+    if didChange {
         appLog("Migrated seed names/descriptions to localization keys")
     }
+    commitMigration(modelContext) { UserDefaults.standard.set(version, forKey: versionKey) }
 }
 
 /// Saves a migration's changes, then runs `markDone` (which sets its run-once
@@ -1399,5 +1409,28 @@ enum PresetPlanSchedule {
     /// without a schedule (the user's own, whose workouts name their week).
     static func week(ofSession index: Int, planID: String) -> Int? {
         lengths[planID].map { index / $0.sessionsPerWeek + 1 }
+    }
+}
+
+/// The strength rest timer starts at `SettingsManager.newInstallRestSeconds`
+/// for new installs only. A registered default would also switch it on for
+/// people who updated and have trained without it, so this is applied once,
+/// on the first launch.
+enum NewInstallDefaults {
+    /// The rest to store, or nil to leave the setting alone: a value that's
+    /// already there (chosen before, or a launch argument as UI tests pass)
+    /// is kept, and UI tests keep the timer off.
+    static func restTimerSeconds(stored: Any?, arguments: [String]) -> Int? {
+        guard stored == nil, !arguments.contains("-UITestSkipHealthKit") else { return nil }
+        return SettingsManager.newInstallRestSeconds
+    }
+}
+
+@MainActor
+private func applyNewInstallRestTimerDefault() {
+    if let seconds = NewInstallDefaults.restTimerSeconds(
+        stored: UserDefaults.standard.object(forKey: "restTimerSeconds"),
+        arguments: ProcessInfo.processInfo.arguments) {
+        SettingsManager.shared.restTimerSeconds = seconds
     }
 }

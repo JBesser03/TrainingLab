@@ -308,6 +308,58 @@ enum PlanWeekday {
     }
 }
 
+/// The time zone a plan's reminder times were picked in.
+///
+/// Reminders are wall-clock times: 18:00 should stay 18:00 after a flight.
+/// `Plan.interval` stores each time as a `Date`, an absolute moment, and the
+/// reminders are rebuilt every time the app opens. Read in the new zone,
+/// 18:00 Berlin became 12:00 in New York. So the interval also carries the
+/// zone the times belong to, as a key "timeZone:<identifier>" (the value is
+/// unused). It's a key rather than a model field so the store and CloudKit
+/// schema stay as they are. Older builds skip the key: their weekday lookup
+/// doesn't know it, and the reminder line only reads weekdays.
+///
+/// Without the key, times are in the current zone, as before.
+enum PlanReminderZone {
+    static let keyPrefix = "timeZone:"
+
+    static func isZoneKey(_ key: String) -> Bool { key.hasPrefix(keyPrefix) }
+
+    /// The zone the interval's times belong to, if it says.
+    static func zone(of interval: [String: Date]) -> TimeZone? {
+        interval.keys.lazy
+            .filter(isZoneKey)
+            .compactMap { TimeZone(identifier: String($0.dropFirst(keyPrefix.count))) }
+            .first
+    }
+
+    /// The interval's times moved to `target` so they keep their wall-clock
+    /// time, without the zone key: for showing, editing and scheduling.
+    static func inZone(_ interval: [String: Date], _ target: TimeZone = .current) -> [String: Date] {
+        let source = zone(of: interval) ?? target
+        var from = Calendar(identifier: .gregorian)
+        from.timeZone = source
+        var to = Calendar(identifier: .gregorian)
+        to.timeZone = target
+        var result: [String: Date] = [:]
+        for (key, date) in interval where !isZoneKey(key) {
+            guard source != target else { result[key] = date; continue }
+            let parts = from.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
+            result[key] = to.date(from: parts) ?? date
+        }
+        return result
+    }
+
+    /// The interval as times picked in `target`, to store: any earlier zone
+    /// key is replaced, and an interval without times gets none.
+    static func stamped(_ interval: [String: Date], _ target: TimeZone = .current) -> [String: Date] {
+        var result = interval.filter { !isZoneKey($0.key) }
+        guard !result.isEmpty else { return result }
+        result[keyPrefix + target.identifier] = Date(timeIntervalSince1970: 0)
+        return result
+    }
+}
+
 extension Plan {
     var reminderType: PlanReminderType { PlanReminderType(rawValue: intervalType) ?? .none }
 
@@ -336,7 +388,7 @@ extension Plan {
             closeRun()
             return ranges.joined(separator: ", ")
         case .afterFinishedWorkout:
-            guard let date = interval["nextDate"] else { return "" }
+            guard let date = PlanReminderZone.inZone(interval)["nextDate"] else { return "" }
             return NSLocalizedString("Next reminder: ", comment: "next reminder")
                 + date.formatted(date: .long, time: .shortened)
         case .none:

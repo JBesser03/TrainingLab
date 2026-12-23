@@ -9,6 +9,19 @@ import SwiftUI
 import SwiftData
 import Combine
 
+/// A workout at its place in a plan's sequence, for `ForEach`. A plan can
+/// hold a workout twice, so the id alone isn't unique. Keyed by the index
+/// alone, removing a card animated the last one away instead, and a card
+/// could read its id past the end of the shortened list.
+struct PlanSequenceEntry: Hashable {
+    let index: Int
+    let workoutID: String
+
+    static func entries(_ ids: [String]) -> [PlanSequenceEntry] {
+        ids.enumerated().map { PlanSequenceEntry(index: $0.offset, workoutID: $0.element) }
+    }
+}
+
 // MARK: - AddPlanViewModel
 class AddPlanViewModel: ObservableObject {
     
@@ -95,7 +108,8 @@ class EditPlanViewModel: ObservableObject {
         goal = plan.goal
         muscleGroup = plan.muscleGroup
         infoText = plan.infoText
-        interval = PlanWeekday.normalized(plan.interval)
+        // Shown and edited in the current zone; saving stamps it.
+        interval = PlanWeekday.normalized(PlanReminderZone.inZone(plan.interval))
         intervalType = plan.reminderType
         workoutsSequenceIDs = plan.workoutsSequenceIDs
     }

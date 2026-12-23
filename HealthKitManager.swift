@@ -76,6 +76,8 @@ class HealthKitManager: ObservableObject {
         set.insert(HKSeriesType.workoutRoute())
         // The distance of a swim logged on the iPhone (`SwimHealthWriter`).
         set.insert(HKObjectType.quantityType(forIdentifier: .distanceSwimming)!)
+        // The summary's effort rating on the workout (`EffortHealthWriter`).
+        set.insert(HKQuantityType(.workoutEffortScore))
         #endif
         return set
     }()

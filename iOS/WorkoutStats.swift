@@ -173,12 +173,93 @@ enum WorkoutStats {
             .sorted { $0.date < $1.date }
     }
 
+    // MARK: Plateaus
+
+    /// An exercise trained regularly of late without a new best.
+    struct Plateau: Equatable {
+        let exerciseID: String
+        /// When its best estimated 1RM was first reached.
+        let bestDate: Date
+    }
+
+    static let plateauDays = 28
+    static let plateauMinSessions = 3
+
+    /// Exercises with at least `plateauMinSessions` sessions in the last
+    /// `plateauDays`, at least two before, and no better estimated 1RM than
+    /// before; the longest without a new best first. An exercise not trained
+    /// lately isn't stuck, it's paused, and is left out.
+    static func plateaus(from history: [Snapshot], now: Date = .now) -> [Plateau] {
+        let windowStart = now.addingTimeInterval(-Double(plateauDays) * 86_400)
+        return Set(history.flatMap(\.setWeights.keys)).compactMap { id -> Plateau? in
+            let series = e1RMSeries(forExerciseID: id, from: history)
+            let recent = series.filter { $0.date >= windowStart && $0.date <= now }
+            let earlier = series.filter { $0.date < windowStart }
+            guard recent.count >= plateauMinSessions, earlier.count >= 2,
+                  let best = earlier.map(\.weightKg).max(),
+                  // Rounding (a weight typed in pounds) isn't progress.
+                  recent.allSatisfy({ $0.weightKg <= best + 0.01 }),
+                  let bestDate = earlier.first(where: { $0.weightKg >= best - 0.01 })?.date else { return nil }
+            return Plateau(exerciseID: id, bestDate: bestDate)
+        }
+        .sorted { ($0.bestDate, $0.exerciseID) < ($1.bestDate, $1.exerciseID) }
+    }
+
+    // MARK: Personal records
+
+    /// An exercise's records: its heaviest working set and its best
+    /// estimated 1RM, each with the session it was first reached in.
+    struct PersonalRecord: Equatable {
+        let exerciseID: String
+        let heaviestKg: Double
+        let heaviestReps: Int
+        let heaviestDate: Date
+        let bestE1RMKg: Double?
+        let bestE1RMDate: Date?
+
+        /// When this exercise last set a record.
+        var latestDate: Date { max(heaviestDate, bestE1RMDate ?? heaviestDate) }
+    }
+
+    /// Every exercise's records, the most recently broken first. The
+    /// heaviest set breaks ties by reps; a record matched later keeps the
+    /// date it was first set.
+    static func personalRecords(from history: [Snapshot]) -> [PersonalRecord] {
+        struct Best { var kg = 0.0, reps = 0, date = Date.distantPast, e1RM: Double?, e1RMDate: Date? }
+        var bests: [String: Best] = [:]
+        for snapshot in history.sorted(by: { $0.endDate < $1.endDate }) {
+            for id in snapshot.setWeights.keys {
+                var best = bests[id] ?? Best()
+                for set in snapshot.workingSets(id) where set.kg > 0 {
+                    if set.kg > best.kg || (set.kg == best.kg && set.reps > best.reps) {
+                        best.kg = set.kg
+                        best.reps = set.reps
+                        best.date = snapshot.endDate
+                    }
+                    if let e1RM = estimatedOneRepMaxKg(kg: set.kg, reps: set.reps), e1RM > (best.e1RM ?? 0) {
+                        best.e1RM = e1RM
+                        best.e1RMDate = snapshot.endDate
+                    }
+                }
+                if best.kg > 0 { bests[id] = best }
+            }
+        }
+        return bests
+            .map { PersonalRecord(exerciseID: $0.key, heaviestKg: $0.value.kg, heaviestReps: $0.value.reps,
+                                  heaviestDate: $0.value.date, bestE1RMKg: $0.value.e1RM, bestE1RMDate: $0.value.e1RMDate) }
+            .sorted { ($0.latestDate, $1.exerciseID) > ($1.latestDate, $0.exerciseID) }
+    }
+
     // MARK: Estimated 1RM
 
+    /// The most reps a set may have to give an estimated 1RM.
+    static let maxRepsForE1RM = 10
+
     /// The weight that set would allow for one rep (Epley). Nil without a
-    /// weight, or above 12 reps, where the estimate stops being meaningful.
+    /// weight, or above `maxRepsForE1RM`: validation studies find rep-based
+    /// 1RM equations lose accuracy clearly at 10 reps and more.
     static func estimatedOneRepMaxKg(kg: Double, reps: Int) -> Double? {
-        guard kg > 0, (1...12).contains(reps) else { return nil }
+        guard kg > 0, (1...maxRepsForE1RM).contains(reps) else { return nil }
         return reps == 1 ? kg : kg * (1 + Double(reps) / 30)
     }
 

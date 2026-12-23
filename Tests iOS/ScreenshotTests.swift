@@ -11,7 +11,7 @@
 //    xcodebuild test -project TrainingLab.xcodeproj -scheme "Workout App (iOS)" \
 //      -destination id=<udid> -only-testing:"Tests iOS/ScreenshotTests"
 //
-//  TEST_RUNNER_SCREENSHOT_THEME=<style id> (earth, ocean, indigo, pink, clay,
+//  TEST_RUNNER_SCREENSHOT_THEME=<style id> (pistachio, ocean, indigo, pink, clay, neon,
 //  graphite) takes the set in another style, for the website; Settings then
 //  shows that style picked. Without it: Clay, with Graphite picked in Settings.
 //

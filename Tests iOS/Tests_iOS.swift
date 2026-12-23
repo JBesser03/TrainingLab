@@ -267,7 +267,7 @@ final class Tests_iOS: XCTestCase {
         ocean.tap()
         XCTAssertTrue(app.buttons["settings.theme.ocean"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["settings.theme.ocean"].isSelected, "Ocean not selected after tapping it")
-        XCTAssertFalse(app.buttons["settings.theme.earth"].isSelected)
+        XCTAssertFalse(app.buttons["settings.theme.pistachio"].isSelected)
         saveScreenshot("style-ocean")
 
         // Back to the default, so other tests see the usual style.
@@ -1253,5 +1253,155 @@ final class Tests_iOS: XCTestCase {
         if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
             try? shot.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
         }
+    }
+}
+
+/// The check-in, warm-up weights and long-term charts on the demo history.
+/// `TEST_RUNNER_FEATURE_LANG` runs them in another language, and
+/// `TEST_RUNNER_FEATURE_DIR` writes a picture of each screen there.
+final class TrainingFeatureTests: XCTestCase {
+
+    private var app: XCUIApplication!
+
+    @MainActor
+    private func launch(_ extra: [String] = []) {
+        continueAfterFailure = false
+        let language = ProcessInfo.processInfo.environment["FEATURE_LANG"] ?? "en"
+        app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "en" ? "en_US" : "\(language)_\(language.uppercased())",
+                               "-UITestSkipHealthKit", "-UITestSkipWhatsNew", "-UITestSeedDemoData",
+                               "-SimulateNoAppleIntelligence", "YES"] + extra
+        app.launch()
+    }
+
+    @MainActor
+    private func save(_ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["FEATURE_DIR"] else { return }
+        Thread.sleep(forTimeInterval: 1.5)
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
+    /// Scrolls until `element` can be tapped.
+    @MainActor
+    private func reveal(_ element: XCUIElement) {
+        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(element.exists, "Not found: \(element)")
+    }
+
+    /// Without Health data the check-in alone gives a score.
+    @MainActor
+    func testCheckInGivesAScore() throws {
+        launch(["-debug.useMockHealthData", "NO"])
+        XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
+        let open = app.buttons["forYou.checkIn"]
+        reveal(open)
+        save("checkin-1-card")
+        open.tap()
+        let saveButton = app.buttons["checkIn.save"]
+        XCTAssertTrue(saveButton.waitForExistence(timeout: 5))
+        for question in ["sleep", "freshness", "energy"] {
+            let answer = app.buttons["checkIn.\(question).3"]
+            reveal(answer)
+            answer.tap()
+        }
+        save("checkin-2-sheet")
+        XCTAssertTrue(saveButton.isEnabled)
+        saveButton.tap()
+        XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
+        reveal(open)
+        save("checkin-3-scored")
+    }
+
+    /// The warm-up's weight goes in and out; the working weight stays.
+    @MainActor
+    func testWarmupKeepsTheWorkingWeight() throws {
+        launch(["-debug.useMockHealthData", "YES"])
+        let start = app.buttons["forYou.startWorkout"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        let primary = app.buttons["activeWorkout.primary"]
+        XCTAssertTrue(primary.waitForExistence(timeout: 10))
+        let weight = app.descendants(matching: .any)["activeWorkout.weight"].firstMatch
+        let ramp = app.staticTexts["activeWorkout.warmupRamp"]
+        let kind = app.buttons["activeWorkout.setKind"]
+        XCTAssertTrue(kind.waitForExistence(timeout: 5))
+        let working = weight.label
+        kind.tap()
+        XCTAssertTrue(ramp.waitForExistence(timeout: 3), "No warm-up ramp for \(working)")
+        let first = weight.label
+        XCTAssertNotEqual(first, working)
+        save("warmup")
+        kind.tap()
+        XCTAssertEqual(weight.label, working, "Switching the warm-up off lost the working weight")
+        kind.tap()
+        primary.tap()
+        XCTAssertEqual(weight.label, working, "Logging the warm-up lost the working weight")
+        kind.tap()
+        XCTAssertNotEqual(weight.label, first, "The second warm-up isn't heavier")
+        // The session would come back as a resume banner in later tests.
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["End workout", "Workout beenden"])).firstMatch.tap()
+        let discard = app.buttons.matching(NSPredicate(format: "label IN %@", ["End without saving", "Beenden ohne Speichern"])).firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 3))
+        discard.tap()
+    }
+
+    @MainActor
+    func testProgressShowsMusclesAndLoad() throws {
+        launch(["-debug.useMockHealthData", "YES"])
+        XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
+        let history = app.tabBars.buttons.element(boundBy: 3)
+        history.tap()
+        let progress = app.buttons["history.progress"]
+        // A tap while For You is still animating in can get lost.
+        if !progress.waitForExistence(timeout: 4) { history.tap() }
+        XCTAssertTrue(progress.waitForExistence(timeout: 10))
+        progress.tap()
+        // Which muscles are listed first depends on the weekday.
+        let muscle = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "progress.muscle.")).firstMatch
+        reveal(muscle)
+        muscle.tap()
+        for page in 1...6 {
+            save("progress-\(page)")
+            app.swipeUp(velocity: .slow)
+        }
+    }
+
+    /// The sample Strong export: one name to check, the rest matched, and a
+    /// second import that finds nothing new.
+    @MainActor
+    func testImportsAStrongExport() throws {
+        let sample = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("WorkoutAppTests/Fixtures/strong-sample.csv").path
+        launch(["-debug.useMockHealthData", "YES", "-UITestImportFile", sample])
+        XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
+        let settings = app.tabBars.buttons.element(boundBy: 4)
+        settings.tap()
+        if !app.buttons["settings.theme.clay"].waitForExistence(timeout: 4) { settings.tap() }
+        let open = app.buttons["settings.importHistory"]
+        reveal(open)
+        save("import-1-settings")
+        open.tap()
+
+        let confirm = app.buttons["import.save"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        save("import-2-sheet")
+        let isNew = confirm.isEnabled
+        if isNew {
+            app.buttons.matching(identifier: "import.exercise").firstMatch.tap()
+            save("import-3-menu")
+            app.buttons.matching(NSPredicate(format: "label IN %@", ["Machine Chest Press", "Brustpresse Maschine", "Brustpresse"])).firstMatch.tap()
+            save("import-4-chosen")
+            confirm.tap()
+            let done = app.alerts.buttons.firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 10), "No result after the import")
+            save("import-5-done")
+            done.tap()
+            XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+            open.tap()
+            XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        }
+        XCTAssertFalse(confirm.isEnabled, "A second import would add the workouts again")
+        save("import-6-again")
     }
 }

@@ -34,7 +34,11 @@ struct FinishedWorkoutView: View {
     @State private var planCreditUndone = false
     /// The session changed its workout; offered to keep for next time.
     @State private var routineOffer: RoutineUpdateOffer.Pending?
+    /// The workout `routineOffer` came from, looked up once rather than on
+    /// every render.
+    @State private var routineSource: Workout?
     @State private var routineSavedName: String?
+    @AppStorage(ColdWaterTip.dismissedKey) private var coldWaterTipDismissed = false
 
     var workout: FinishedWorkout {
         // `recentWorkouts` is already sorted by endDate descending in the DB,
@@ -331,7 +335,7 @@ struct FinishedWorkoutView: View {
     }
 
     /// The workout today's session came from, if it's still there.
-    private func sourceWorkout(_ offer: RoutineUpdateOffer.Pending) -> Workout? {
+    private func findSourceWorkout(_ offer: RoutineUpdateOffer.Pending) -> Workout? {
         let id = offer.workoutID
         return try? modelContext.fetch(FetchDescriptor<Workout>(predicate: #Predicate { $0.id == id })).first
     }
@@ -342,7 +346,7 @@ struct FinishedWorkoutView: View {
     /// made for this session (hidden) becomes your own.
     @ViewBuilder
     private var routineUpdateCard: some View {
-        if let offer = routineOffer, let source = sourceWorkout(offer) {
+        if let offer = routineOffer, let source = routineSource {
             let updatesInPlace = source.isUserGenerated && !source.isHidden
             VStack(alignment: .leading, spacing: 10) {
                 Label(NSLocalizedString("You changed this workout today", comment: "Summary: the session differed from its saved workout"),
@@ -450,7 +454,9 @@ struct FinishedWorkoutView: View {
         if workout !== FinishedWorkout.notFoundFinishedWorkout {
             EffortRatingCard(effort: workout.perceivedEffort) { effort in
                 workout.perceivedEffort = effort
-                modelContext.saveOrAlert("the effort rating")
+                if modelContext.saveOrAlert("the effort rating") {
+                    EffortHealthWriter.save(workout)
+                }
             }
             .padding(.horizontal)
 
@@ -538,6 +544,12 @@ struct FinishedWorkoutView: View {
 
                     ExerciseSummaryList(exercises: orderedExercises, setWeights: workout.setWeights, setReps: workout.setReps, log: workout.loggingDetails, prExerciseIDs: prExerciseIDs)
 
+                    if !coldWaterTipDismissed,
+                       ColdWaterTip.shows(afterSession: specificWorkout == nil, workoutType: workout.workoutType) {
+                        ColdWaterTipCard { coldWaterTipDismissed = true }
+                            .padding(.horizontal)
+                    }
+
                     detailsCard
                 }
                 .padding(.top, Spacing.s)
@@ -595,6 +607,7 @@ struct FinishedWorkoutView: View {
             // Only the summary right after the session, not one opened from History.
             if specificWorkout == nil, routineOffer == nil {
                 routineOffer = RoutineUpdateOffer.take()
+                routineSource = routineOffer.flatMap(findSourceWorkout)
             }
             // A success haptic for a finished session or a new record (once).
             if (specificWorkout == nil || !prExerciseIDs.isEmpty) && !didCelebratePR {
@@ -673,6 +686,53 @@ struct SessionNoteCard: View {
             if !focused { onCommit(draft.trimmingCharacters(in: .whitespacesAndNewlines)) }
         }
         .onDisappear { onCommit(draft.trimmingCharacters(in: .whitespacesAndNewlines)) }
+    }
+}
+
+/// When the summary carries the cold-water tip: right after a strength
+/// session, until the user taps "Got it".
+enum ColdWaterTip {
+    static let dismissedKey = "coldWaterTipDismissed"
+
+    static let strengthTypes: Set<Int> = [
+        Int(HKWorkoutActivityType.traditionalStrengthTraining.rawValue),
+        Int(HKWorkoutActivityType.functionalStrengthTraining.rawValue),
+    ]
+
+    /// - Parameter afterSession: the summary that follows a session, not one
+    ///   opened from the history.
+    static func shows(afterSession: Bool, workoutType: Int,
+                      arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        // UI tests and screenshot runs check and capture the summary without it.
+        guard !arguments.contains("-UITestSkipHealthKit") else { return false }
+        return afterSession && strengthTypes.contains(workoutType)
+    }
+}
+
+/// Cold-water immersion straight after lifting blunts muscle growth and
+/// strength gains (Piñero et al. 2024 meta-analysis, and earlier ones on
+/// strength), so lifters who use ice baths hear it once.
+struct ColdWaterTipCard: View {
+    let onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Label(NSLocalizedString("Recovery tip", comment: "Workout summary: title of a one-time tip card"),
+                  systemImage: "snowflake")
+                .font(.subheadline.weight(.semibold))
+            Text(NSLocalizedString("Studies show that an ice bath or cold plunge right after lifting reduces muscle and strength gains. If you use them, keep them away from your strength sessions.",
+                                   comment: "Workout summary: tip about cold-water immersion after strength training"))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(NSLocalizedString("Got it", comment: "Workout summary: dismisses the recovery tip for good")) {
+                onDismiss()
+            }
+            .font(.subheadline.weight(.semibold))
+            .accessibilityIdentifier("summary.coldWaterTip.dismiss")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
     }
 }
 

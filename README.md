@@ -12,7 +12,7 @@ Website: <https://traininglab.besser-siegen.de>
 - **Apple Watch.** Workouts you start on the iPhone mirror to the watch in real time, with countdowns, pause from either device, rest periods and live heart rate, calories and distance.
 - **System integration.** A Live Activity on the Lock Screen and Dynamic Island, a weekly goals widget, HealthKit, WorkoutKit and iCloud sync through CloudKit.
 - **Private by design.** The intelligence features run on device through Apple's Foundation Models, and a deterministic fallback takes over where they're unavailable. The app has no account, no analytics and no server.
-- **Six visual styles**, each with a matching app icon.
+- **Seven visual styles**, each with a matching app icon.
 - **Localized** in English, German, Spanish and French.
 
 ## Project layout

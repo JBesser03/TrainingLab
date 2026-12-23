@@ -15,10 +15,18 @@ struct TabBarView: View {
     @EnvironmentObject private var workoutObserver: iOSWorkoutObserver
     @ObservedObject private var settings = SettingsManager.shared
     @Environment(\.modelContext) private var modelContext
-    /// Watched only for its count: a workout arriving from anywhere — finished
-    /// here, on the watch, or synced from another device via iCloud — has to
-    /// reach the goals widget and reminders, not just the views that query it.
-    @Query private var finishedWorkouts: [FinishedWorkout]
+    /// The newest history entry, watched so a workout synced in from another
+    /// device via iCloud reaches the goals widget and reminders, not just the
+    /// views that query it. Workouts saved here refresh them themselves. Only
+    /// the newest: the whole history, loaded here, re-rendered the app's root
+    /// view on every change to any entry.
+    @Query(TabBarView.newestWorkout) private var newestWorkouts: [FinishedWorkout]
+
+    static var newestWorkout: FetchDescriptor<FinishedWorkout> {
+        var descriptor = FetchDescriptor<FinishedWorkout>(sortBy: [SortDescriptor(\.endDate, order: .reverse)])
+        descriptor.fetchLimit = 1
+        return descriptor
+    }
     /// The workout to re-present when the user taps the Resume banner.
     @State private var resumeWorkout: Workout?
     @State private var isResumeSummaryPresented = false
@@ -172,7 +180,7 @@ struct TabBarView: View {
         .task { await ExternalWorkoutStore.shared.refresh() }
         // Debounced: an iCloud import can deliver many workouts in a row, and
         // a changed count cancels the pending refresh.
-        .task(id: finishedWorkouts.count) {
+        .task(id: newestWorkouts.first?.persistentModelID) {
             try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
             await GoalReminderScheduler.shared.refresh(context: modelContext)
@@ -191,6 +199,8 @@ struct TabBarView: View {
                 await GoalReminderScheduler.shared.refresh(context: modelContext)
                 // Picks up plans added, edited or deleted on another device.
                 await NotificationManager.shared.refreshPlanReminders(context: modelContext)
+                // Effort ratings given before their workout reached Health.
+                await EffortHealthWriter.catchUp(context: modelContext)
                 // Keeps the watch's workout list current (see `WatchLibrary`).
                 WatchConnectivityManager.shared.sendWorkoutLibrary(context: modelContext)
                 // And Spotlight's and Siri's (`WorkoutSpotlight`).

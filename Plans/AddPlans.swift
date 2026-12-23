@@ -96,8 +96,9 @@ struct AddPlans: View {
                         Section("Workouts") {
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 10) {
-                                    ForEach(addPlanModel.workoutsSequenceIDs.indices, id: \.self) { index in
-                                        WorkoutCardWithIndexAddPlanView(id: addPlanModel.workoutsSequenceIDs[index], index: index, addPlanModel: addPlanModel)
+                                    // Keyed by position and workout (`PlanSequenceEntry`).
+                                    ForEach(PlanSequenceEntry.entries(addPlanModel.workoutsSequenceIDs), id: \.self) { entry in
+                                        WorkoutCardWithIndexAddPlanView(id: entry.workoutID, index: entry.index, addPlanModel: addPlanModel)
                                     }
                                 }
                                 .padding(.vertical, 4)
@@ -176,7 +177,7 @@ struct AddPlans: View {
                 }
             }
             
-            let newPlan = Plan(goal: addPlanModel.goal, infoText: addPlanModel.infoText, muscleGroup: addPlanModel.muscleGroup, name: addPlanModel.name, difficultyInt: addPlanModel.difficultyInt, interval: addPlanModel.interval, intervalType: addPlanModel.intervalType.rawValue, isUserGenerated: true, finishedWorkoutsSequence: [])
+            let newPlan = Plan(goal: addPlanModel.goal, infoText: addPlanModel.infoText, muscleGroup: addPlanModel.muscleGroup, name: addPlanModel.name, difficultyInt: addPlanModel.difficultyInt, interval: PlanReminderZone.stamped(addPlanModel.interval), intervalType: addPlanModel.intervalType.rawValue, isUserGenerated: true, finishedWorkoutsSequence: [])
             
             newPlan.workoutsSequenceIDs = addPlanModel.workoutsSequenceIDs
             // Each workout once in the relationship; the sequence keeps repeats.

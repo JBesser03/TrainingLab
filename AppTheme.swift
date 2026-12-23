@@ -27,7 +27,7 @@ import SwiftUI
 import UIKit
 
 enum AppTheme: String, CaseIterable, Identifiable, Sendable {
-    case earth, ocean, indigo, pink, clay, graphite
+    case pistachio, ocean, indigo, pink, clay, neon, graphite
 
     /// The colors a style gives the app.
     enum Role: Sendable {
@@ -66,8 +66,8 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     /// The default style: Terrakotta, the App Store's and the primary app icon's.
     static let defaultStyle = AppTheme.clay
 
-    /// The user's choice as stored. A style since removed (Plum, Classic)
-    /// falls back to the default.
+    /// The user's choice as stored. A style since removed (Plum, Classic,
+    /// Earth) falls back to the default.
     static var current: AppTheme {
         store?.string(forKey: storageKey).flatMap(AppTheme.init(rawValue:)) ?? defaultStyle
     }
@@ -77,12 +77,13 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     /// Everything that makes the style.
     var spec: Spec {
         switch self {
-        case .earth:    Spec.earth
-        case .ocean:    Spec.ocean
-        case .indigo:   Spec.indigo
-        case .pink:     Spec.pink
-        case .clay:     Spec.clay
-        case .graphite: Spec.graphite
+        case .pistachio: Spec.pistachio
+        case .ocean:     Spec.ocean
+        case .indigo:    Spec.indigo
+        case .pink:      Spec.pink
+        case .clay:      Spec.clay
+        case .neon:      Spec.neon
+        case .graphite:  Spec.graphite
         }
     }
 
@@ -167,13 +168,16 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         let width: Font.Width
         let titleWeight: Font.Weight
         let numberWeight: Font.Weight
+        /// The width of big numbers, when it differs from the titles': wide
+        /// digits would crowd the timers and the workout ring.
+        var numberWidth: Font.Width?
 
         func title(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
             .system(style, design: design, weight: weight ?? titleWeight).width(width)
         }
 
         func number(size: CGFloat) -> Font {
-            .system(size: size, weight: numberWeight, design: design).width(width).monospacedDigit()
+            .system(size: size, weight: numberWeight, design: design).width(numberWidth ?? width).monospacedDigit()
         }
 
         /// The same for UIKit (the navigation bar titles), scaled with Dynamic Type.
@@ -333,7 +337,7 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         // Lightness in light and dark mode: in turn lighter and darker.
         let lightness: [(light: Double, dark: Double)] = [(0.64, 0.70), (0.50, 0.84), (0.70, 0.62), (0.56, 0.78)]
         let step = lightness[index - 1]
-        // A quiet accent (Earth, Graphite) still gets enough color to tell apart.
+        // A quiet accent (Graphite) still gets enough color to tell apart.
         let chroma = tinted ? min(max(base.c, 0.09), 0.12) : 0.09
         return OKLCH(l: dark ? step.dark : step.light, c: chroma, h: hue + 144 * Double(index)).rgb
     }
@@ -403,39 +407,38 @@ extension AppTheme.Spec {
     typealias Geometry = AppTheme.Geometry
     typealias Tint = AppTheme.Tint
 
-    /// Soft neutrals like a wedding palette: blush-nude buttons with dark
-    /// text — white can't be read on them — taupe links, ivory linen cards.
-    /// Rounded.
-    static let earth = Self(
-        name: NSLocalizedString("Earth", comment: "Style name: nude, linen and taupe"),
+    /// Soft pistachio green with dark button text — white can't be read on
+    /// it — moss links and faintly green cards. Rounded.
+    static let pistachio = Self(
+        name: NSLocalizedString("Pistachio", comment: "Style name: soft pistachio green"),
         character: NSLocalizedString("Cozy", comment: "Style: its soft font and warm earth tones"),
         typography: Typography(design: .rounded, width: .standard, titleWeight: .bold, numberWeight: .bold),
         geometry: Geometry(cardRadius: 22, controlRadius: 100, outlinedControls: false),
-        accent: Pair(0x755D54, 0xDEC9BC), fill: Pair(0xDBC1B4, 0xDBC1B4), onFill: Pair(0x2B2321, 0x2B2321),
-        neutrals: .tinted(hue: 60, chroma: 0.018),
-        // Blush to champagne.
-        tint: Tint(colors: .wheel(hue: 35, shift: 30, chroma: 0.05)))
+        accent: Pair(0x3B612D, 0xB6DBA3), fill: Pair(0xB1D89D, 0xB1D89D), onFill: Pair(0x102006, 0x102006),
+        neutrals: .tinted(hue: 135, chroma: 0.020),
+        // Pistachio to sage.
+        tint: Tint(colors: .wheel(hue: 135, shift: -20, chroma: 0.09)))
 
-    /// Soft sky blue with dark button text, SF Pro.
+    /// Clear sky blue with dark button text and deep blue links, SF Pro.
     static let ocean = Self(
         name: NSLocalizedString("Ocean", comment: "Style name"),
         character: NSLocalizedString("Clean", comment: "Style: its font, SF Pro"),
         typography: Typography(design: .default, width: .standard, titleWeight: .bold, numberWeight: .bold),
         geometry: Geometry(cardRadius: 14, controlRadius: 12, outlinedControls: false),
-        accent: Pair(0x295788, 0x96C2F3), fill: Pair(0x7DA8D9, 0x7DA8D9), onFill: Pair(0x051A36, 0x051A36),
-        neutrals: .tinted(hue: 252, chroma: 0.020),
-        tint: Tint(colors: .wheel(hue: 252, shift: -35, chroma: 0.09)))
+        accent: Pair(0x005A9D, 0x91D0FC), fill: Pair(0x87C9F8, 0x87C9F8), onFill: Pair(0x001D2F, 0x001D2F),
+        neutrals: .tinted(hue: 245, chroma: 0.020),
+        tint: Tint(colors: .wheel(hue: 245, shift: -30, chroma: 0.09)))
 
-    /// Lavender with dark button text; tall, tight and heavy, blocky like a
+    /// Periwinkle with dark button text; tall, tight and heavy, blocky like a
     /// scoreboard.
     static let indigo = Self(
         name: NSLocalizedString("Indigo", comment: "Style name"),
         character: NSLocalizedString("Athletic", comment: "Style: its font, SF Pro Condensed"),
         typography: Typography(design: .default, width: .condensed, titleWeight: .heavy, numberWeight: .heavy),
         geometry: Geometry(cardRadius: 10, controlRadius: 8, outlinedControls: false),
-        accent: Pair(0x524893, 0xBCB4F4), fill: Pair(0xA097D9, 0xA097D9), onFill: Pair(0x1A113D, 0x1A113D),
-        neutrals: .tinted(hue: 290, chroma: 0.028),
-        tint: Tint(colors: .wheel(hue: 288, shift: -20, chroma: 0.10)))
+        accent: Pair(0x4842AD, 0xB8BEFF), fill: Pair(0xA5ABFF, 0xA5ABFF), onFill: Pair(0x161731, 0x161731),
+        neutrals: .tinted(hue: 282, chroma: 0.028),
+        tint: Tint(colors: .wheel(hue: 280, shift: -20, chroma: 0.11)))
 
     /// Bright rose: clear, vibrant rose buttons with dark text (white can't
     /// be read on them), a deep raspberry-rose accent and a rose page.
@@ -448,17 +451,31 @@ extension AppTheme.Spec {
         neutrals: .tinted(hue: 3, chroma: 0.034),
         tint: Tint(colors: .wheel(hue: 9, shift: 38, chroma: 0.125)))
 
-    /// Soft apricot terracotta with dark button text, in New York serif: the
+    /// Reddish chestnut brown with dark button text, in New York serif: the
     /// editorial one. The default.
     static let clay = Self(
         name: NSLocalizedString("Clay", comment: "Style name"),
         character: NSLocalizedString("Serif", comment: "Style: its font, New York"),
         typography: Typography(design: .serif, width: .standard, titleWeight: .bold, numberWeight: .semibold),
         geometry: Geometry(cardRadius: 16, controlRadius: 100, outlinedControls: false),
-        accent: Pair(0x86422A, 0xF2AA8B), fill: Pair(0xDD9275, 0xDD9275), onFill: Pair(0x301409, 0x301409),
-        neutrals: .tinted(hue: 55, chroma: 0.024),
-        // Terracotta to amber.
-        tint: Tint(colors: .wheel(hue: 40, shift: 32, chroma: 0.095)))
+        accent: Pair(0x83382E, 0xEBA391), fill: Pair(0xBC7062, 0xBC7062), onFill: Pair(0x2E100C, 0x2E100C),
+        neutrals: .tinted(hue: 41, chroma: 0.022),
+        // Chestnut to terracotta.
+        tint: Tint(colors: .wheel(hue: 31, shift: 25, chroma: 0.095)))
+
+    /// Highlighter yellow buttons with near-black text and wide, heavy SF Pro
+    /// Expanded titles: the energetic one. Neon can't be read as text on
+    /// white, so links and icons are a deep olive in light mode and the neon
+    /// itself in dark mode.
+    static let neon = Self(
+        name: NSLocalizedString("Neon", comment: "Style name: highlighter yellow"),
+        character: NSLocalizedString("Energetic", comment: "Style: its neon yellow and wide, heavy font, SF Pro Expanded"),
+        typography: Typography(design: .default, width: .expanded, titleWeight: .heavy, numberWeight: .black,
+                               numberWidth: .standard),
+        geometry: Geometry(cardRadius: 18, controlRadius: 100, outlinedControls: false),
+        accent: Pair(0x4C5300, 0xEEF527), fill: Pair(0xEEF600, 0xEEF600), onFill: Pair(0x1B1D00, 0x1B1D00),
+        neutrals: .tinted(hue: 108, chroma: 0.016),
+        tint: Tint(colors: .wheel(hue: 108, shift: -14, chroma: 0.11)))
 
     /// Black, white and neutral grey in SF Mono, with sharp corners and
     /// outlined buttons. Near-black, and near-white in dark mode, so its

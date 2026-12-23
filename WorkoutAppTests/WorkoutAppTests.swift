@@ -296,6 +296,19 @@ struct RecoveryEstimatorTests {
         #expect(estimate.band == .rest)
     }
 
+    /// The load ratio is a small signal: even an extreme spike takes off at
+    /// most `maxLoadPenalty`, and a mild ramp only a few points.
+    @Test func loadSpikeIsCappedSmall() throws {
+        let spike = RecoveryEstimator.estimate(from: inputs(acute: 999, chronic: 1))
+        let spikeFactor = try #require(spike.factors.first)
+        #expect(spikeFactor.impact == -RecoveryEstimator.maxLoadPenalty)
+        #expect(spike.score == 75 - Int(RecoveryEstimator.maxLoadPenalty))
+
+        let ramp = RecoveryEstimator.estimate(from: inputs(acute: 140, chronic: 100))
+        let rampFactor = try #require(ramp.factors.first)
+        #expect(rampFactor.impact < 0 && rampFactor.impact > -5)
+    }
+
     /// The score is always clamped to 0…100 regardless of extreme inputs.
     @Test func scoreStaysWithinBounds() {
         let high = RecoveryEstimator.estimate(from: inputs(hrv: 999, hrvBase: 10, rhr: 30, rhrBase: 90, sleep: 12))
@@ -2009,16 +2022,25 @@ struct WeeklyGoalsTests {
         #expect(completedThisWeek(.running, history: [thisWeek, lastWeek], now: now) == 1)
     }
 
-    /// Rotates through easy/tempo/intervals so consecutive suggestions vary,
-    /// but low readiness always forces an easy run regardless of rotation.
+    /// Rotates mostly easy runs with a hard one between them, so consecutive
+    /// suggestions vary, but low readiness always forces an easy run.
     @Test func runningSessionRotatesByCompletedCount() {
         let ready = RecoveryEstimate(score: 85, band: .ready, factors: [], hasHealthData: true)
-        #expect(RunningSessionBuilder.nextSession(completedThisWeek: 0, recovery: ready).kind == .easy)
-        #expect(RunningSessionBuilder.nextSession(completedThisWeek: 1, recovery: ready).kind == .tempo)
-        #expect(RunningSessionBuilder.nextSession(completedThisWeek: 2, recovery: ready).kind == .intervals)
+        let kinds = (0..<6).map { RunningSessionBuilder.nextSession(completedThisWeek: $0, recovery: ready).kind }
+        #expect(kinds == [.easy, .intervals, .easy, .tempo, .easy, .easy])
 
         let rest = RecoveryEstimate(score: 30, band: .rest, factors: [], hasHealthData: true)
-        #expect(RunningSessionBuilder.nextSession(completedThisWeek: 2, recovery: rest).kind == .easy)
+        #expect(RunningSessionBuilder.nextSession(completedThisWeek: 1, recovery: rest).kind == .easy)
+    }
+
+    /// Never two hard runs in a row, also across the wrap, and at most two
+    /// of every five runs are hard.
+    @Test func runningRotationIsMostlyEasy() {
+        let rotation = RunningSessionBuilder.rotation
+        for (index, kind) in rotation.enumerated() where kind != .easy {
+            #expect(rotation[(index + 1) % rotation.count] == .easy)
+        }
+        #expect(rotation.filter { $0 != .easy }.count * 5 <= rotation.count * 2)
     }
 
     @Test func runningSessionDurationScalesWithReadiness() {
@@ -2461,7 +2483,7 @@ struct RecommendationAccuracyTests {
         let estimate = RecoveryEstimator.estimate(from: RecoveryInputs(
             hrv: 60, hrvBaseline: 55, restingHR: 55, restingHRBaseline: 56,
             sleepHoursLastNight: 7.5, acuteLoad: 60, chronicLoad: 60))
-        #expect(estimate.signals == Set(RecoverySignal.allCases))
+        #expect(estimate.signals == RecoverySignal.automatic)
         #expect(abs(estimate.confidence - 1) < 0.0001)
         #expect(!estimate.isLowConfidence)
     }
@@ -2643,7 +2665,7 @@ struct TrainingLoadTests {
     /// The chronic baseline excludes the acute week (uncoupled) and is a
     /// weekly average.
     @Test func chronicIsUncoupledWeeklyAverage() {
-        let sessions = [session(daysAgo: 2), session(daysAgo: 10), session(daysAgo: 17), session(daysAgo: 24)]
+        let sessions = [session(daysAgo: 2), session(daysAgo: 10), session(daysAgo: 17), session(daysAgo: 25)]
         let load = TrainingLoad.load(sessions: sessions, now: now)
         #expect(load.acute == 300)
         #expect(load.chronic == 300)
@@ -2653,6 +2675,8 @@ struct TrainingLoadTests {
     @Test func noChronicLoadWithoutEnoughHistory() {
         let sessions = [session(daysAgo: 1), session(daysAgo: 3), session(daysAgo: 9)]
         #expect(TrainingLoad.load(sessions: sessions, now: now).chronic == nil)
+        // Two and a half weeks before the acute week is still too short a baseline.
+        #expect(TrainingLoad.load(sessions: sessions + [session(daysAgo: 24)], now: now).chronic == nil)
         let estimate = RecoveryEstimator.estimate(from: RecoveryInputs(acuteLoad: 900, chronicLoad: nil))
         #expect(!estimate.signals.contains(.trainingLoad))
     }
@@ -3445,6 +3469,8 @@ struct SetKindStatsTests {
         let fiveReps = try #require(WorkoutStats.estimatedOneRepMaxKg(kg: 100, reps: 5))
         #expect(abs(fiveReps - 116.666) < 0.01)
         #expect(WorkoutStats.estimatedOneRepMaxKg(kg: 100, reps: 1) == 100)
+        #expect(WorkoutStats.estimatedOneRepMaxKg(kg: 100, reps: 10) != nil)
+        #expect(WorkoutStats.estimatedOneRepMaxKg(kg: 100, reps: 11) == nil)
         #expect(WorkoutStats.estimatedOneRepMaxKg(kg: 100, reps: 15) == nil)
         #expect(WorkoutStats.estimatedOneRepMaxKg(kg: 0, reps: 5) == nil)
     }
@@ -3742,7 +3768,7 @@ struct TrainingAidTests {
 @Suite("App styles")
 struct AppThemeTests {
 
-    private func traits(dark: Bool, highContrast: Bool = false, theme: AppTheme = .earth,
+    private func traits(dark: Bool, highContrast: Bool = false, theme: AppTheme = .pistachio,
                         intensity: ColorIntensity = .vivid) -> UITraitCollection {
         UITraitCollection { traits in
             traits.userInterfaceStyle = dark ? .dark : .light
@@ -3813,7 +3839,7 @@ struct AppThemeTests {
         for role in [AppTheme.Role.fill, .surface, .inset, .primaryText] {
             let resolved = AppTheme.themed(role).resolvedColor(with: ocean)
             #expect(resolved == AppTheme.ocean.rgb(role, for: ocean).uiColor)
-            #expect(resolved != AppTheme.earth.rgb(role, for: ocean).uiColor)
+            #expect(resolved != AppTheme.pistachio.rgb(role, for: ocean).uiColor)
         }
     }
 
@@ -3923,7 +3949,7 @@ struct AppThemeTests {
     @Test @MainActor func appIconFollowsStyle() {
         #expect(AppTheme.defaultStyle == .clay)
         #expect(AppIconSync.iconName(for: .clay, enabled: true) == "AppIcon-Clay")
-        #expect(AppIconSync.iconName(for: .earth, enabled: true) == "AppIcon-Earth")
+        #expect(AppIconSync.iconName(for: .neon, enabled: true) == "AppIcon-Neon")
         let registered = Set(((Bundle(for: SettingsManager.self).infoDictionary?["CFBundleIcons"] as? [String: Any])?[
             "CFBundleAlternateIcons"] as? [String: Any])?.keys.map { $0 } ?? [])
         for theme in AppTheme.allCases {
@@ -6334,7 +6360,7 @@ struct WhatsNewTests {
             #expect(!symbols.contains("heart.circle"))
         }
         // Everything else is shown everywhere.
-        #expect(symbols.isSuperset(of: ["applewatch.watchface", "switch.2", "externaldrive.badge.checkmark"]))
+        #expect(symbols.isSuperset(of: ["applewatch.watchface", "switch.2", "gauge.with.dots.needle.67percent", "face.smiling", "chart.bar.xaxis", "flame", "square.and.arrow.down.on.square", "paintpalette"]))
         #expect(symbols.count == WhatsNew.items.count, "Item ids must stay unique")
         for symbol in symbols {
             #expect(UIImage(systemName: symbol) != nil, "No SF Symbol named \(symbol)")
@@ -6398,6 +6424,32 @@ struct SaveFailureTests {
 }
 
 // MARK: - Review prompt
+
+@Suite("Research-based defaults")
+struct ResearchDefaultsTests {
+
+    /// A new install starts with a 90 s rest; a stored value (Off included,
+    /// or a launch argument) is kept, and UI tests keep the timer off.
+    @Test func restTimerDefaultOnlyForNewInstalls() {
+        #expect(NewInstallDefaults.restTimerSeconds(stored: nil, arguments: []) == 90)
+        #expect(NewInstallDefaults.restTimerSeconds(stored: 0, arguments: []) == nil)
+        #expect(NewInstallDefaults.restTimerSeconds(stored: 120, arguments: []) == nil)
+        #expect(NewInstallDefaults.restTimerSeconds(stored: nil, arguments: ["-UITestSkipHealthKit"]) == nil)
+    }
+
+    /// The cold-water tip follows strength sessions only, and not a summary
+    /// opened from the history or a UI test run.
+    @Test func coldWaterTipFollowsStrengthSessions() {
+        let strength = Int(HKWorkoutActivityType.traditionalStrengthTraining.rawValue)
+        let functional = Int(HKWorkoutActivityType.functionalStrengthTraining.rawValue)
+        let running = Int(HKWorkoutActivityType.running.rawValue)
+        #expect(ColdWaterTip.shows(afterSession: true, workoutType: strength, arguments: []))
+        #expect(ColdWaterTip.shows(afterSession: true, workoutType: functional, arguments: []))
+        #expect(!ColdWaterTip.shows(afterSession: true, workoutType: running, arguments: []))
+        #expect(!ColdWaterTip.shows(afterSession: false, workoutType: strength, arguments: []))
+        #expect(!ColdWaterTip.shows(afterSession: true, workoutType: strength, arguments: ["-UITestSkipHealthKit"]))
+    }
+}
 
 @Suite("Review prompt")
 @MainActor
@@ -6470,5 +6522,622 @@ struct ReviewPromptTests {
 
         WorkoutControlState.publish(.none)
         #expect(ReviewPrompt.take(context: ctx, defaults: defaults, version: "1.5", arguments: []))
+    }
+}
+
+// MARK: - Plan reminder time zone
+
+@Suite("Plan reminder time zone")
+struct PlanReminderZoneTests {
+    private let berlin = TimeZone(identifier: "Europe/Berlin")!
+    private let newYork = TimeZone(identifier: "America/New_York")!
+
+    private func date(_ hour: Int, _ minute: Int, in zone: TimeZone, day: Int = 17) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: hour, minute: minute))!
+    }
+
+    private func clock(_ date: Date, in zone: TimeZone) -> [Int] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.day, .hour, .minute], from: date)
+        return [parts.day!, parts.hour!, parts.minute!]
+    }
+
+    /// 18:00 picked in Berlin stays 18:00 in New York, for weekdays and for
+    /// the next reminder's date.
+    @Test func timesKeepTheirClockAfterAFlight() {
+        let stored = PlanReminderZone.stamped(["Monday": date(18, 0, in: berlin),
+                                               "nextDate": date(7, 30, in: berlin, day: 20)], berlin)
+        #expect(PlanReminderZone.zone(of: stored) == berlin)
+
+        let inNewYork = PlanReminderZone.inZone(stored, newYork)
+        #expect(Set(inNewYork.keys) == ["Monday", "nextDate"])
+        #expect(clock(inNewYork["Monday"]!, in: newYork) == [17, 18, 0])
+        #expect(clock(inNewYork["nextDate"]!, in: newYork) == [20, 7, 30])
+        // Back home, unchanged.
+        #expect(PlanReminderZone.inZone(stored, berlin)["Monday"] == date(18, 0, in: berlin))
+    }
+
+    /// Saving replaces the zone; no times, no zone; reminders from before
+    /// the zone key read as before.
+    @Test func stampingAndOldReminders() {
+        let monday = date(18, 0, in: berlin)
+        let berlinTimes = PlanReminderZone.stamped(["Monday": monday], berlin)
+        let edited = PlanReminderZone.stamped(PlanReminderZone.inZone(berlinTimes, newYork), newYork)
+        #expect(edited.keys.filter(PlanReminderZone.isZoneKey) == ["timeZone:America/New_York"])
+        #expect(clock(edited["Monday"]!, in: newYork) == [17, 18, 0])
+
+        #expect(PlanReminderZone.stamped([:], berlin).isEmpty)
+        #expect(PlanReminderZone.stamped(berlinTimes.filter { PlanReminderZone.isZoneKey($0.key) }, berlin).isEmpty)
+
+        let old = ["Monday": monday]
+        #expect(PlanReminderZone.zone(of: old) == nil)
+        #expect(PlanReminderZone.inZone(old, newYork) == old)
+    }
+
+    /// The key leaves what older builds read alone: their weekday cleanup
+    /// keeps it, and the reminder line only names the days.
+    @Test func olderBuildsIgnoreTheKey() {
+        let times = ["Monday": date(18, 0, in: berlin), "Wednesday": date(18, 0, in: berlin)]
+        let stored = PlanReminderZone.stamped(times, berlin)
+        #expect(PlanWeekday.normalized(stored).keys.contains("timeZone:Europe/Berlin"))
+        #expect(PlanWeekday.number(for: "timeZone:Europe/Berlin") == nil)
+        #expect(Plan.reminderDescription(interval: stored, type: .fixedDates)
+                == Plan.reminderDescription(interval: times, type: .fixedDates))
+    }
+}
+
+// MARK: - Effort in Health
+
+@Suite("Effort in Health")
+struct EffortHealthWriterTests {
+    private let start = Date(timeIntervalSince1970: 1_790_100_000)
+    private var end: Date { start.addingTimeInterval(3600) }
+
+    private func candidate(_ startOffset: TimeInterval, _ endOffset: TimeInterval, own: Bool = true) -> EffortHealthWriter.Candidate {
+        .init(start: start.addingTimeInterval(startOffset), end: start.addingTimeInterval(endOffset), isOwn: own)
+    }
+
+    /// The rating goes on TrainingLab's own workout that overlaps the
+    /// session most and starts near it; nothing else.
+    @Test func picksTheSessionsOwnWorkout() {
+        let rule = { EffortHealthWriter.match($0, start: self.start, end: self.end) }
+        // Another app's workout of the same hour is left alone.
+        #expect(rule([candidate(0, 3600, own: false)]) == nil)
+        #expect(rule([candidate(0, 3600, own: false), candidate(30, 3590)]) == 1)
+        // The watch started a minute late; a short walk earlier overlaps less.
+        #expect(rule([candidate(-900, 120), candidate(60, 3600)]) == 1)
+        // Too far off, or not overlapping at all.
+        #expect(rule([candidate(-1200, 1800)]) == nil)
+        #expect(rule([candidate(3700, 4000)]) == nil)
+        #expect(rule([]) == nil)
+    }
+
+    /// The catch-up writes recent ratings Health lacks, including changed ones.
+    @Test func catchUpTakesWhatHealthLacks() {
+        let now = start.addingTimeInterval(2 * 24 * 3600)
+        func rating(_ id: String, effort: Int, daysAgo: Double) -> EffortHealthWriter.Rating {
+            let end = now.addingTimeInterval(-daysAgo * 24 * 3600)
+            return .init(sessionID: id, start: end.addingTimeInterval(-3600), end: end, effort: effort)
+        }
+        let ratings = [rating("new", effort: 7, daysAgo: 0.1),
+                       rating("written", effort: 6, daysAgo: 1),
+                       rating("changed", effort: 9, daysAgo: 1),
+                       rating("old", effort: 5, daysAgo: 4)]
+        let pending = EffortHealthWriter.pending(ratings, written: ["written": 6, "changed": 8], now: now)
+        #expect(pending.map(\.sessionID) == ["new", "changed"])
+    }
+}
+
+// MARK: - Personal records
+
+@Suite("Personal records")
+struct PersonalRecordTests {
+    private let day: TimeInterval = 86_400
+    private let start = Date(timeIntervalSince1970: 1_790_100_000)
+
+    private func session(_ id: String, daysIn: Double, _ sets: [String: [(Double, Int)]],
+                         warmups: [String: Set<Int>] = [:]) -> WorkoutStats.Snapshot {
+        var log = SessionLog()
+        for (exercise, indices) in warmups {
+            log.setDetails[exercise] = (0..<(sets[exercise]?.count ?? 0)).map {
+                indices.contains($0) ? SetDetail(kind: .warmup) : SetDetail()
+            }
+        }
+        return .init(id: id, endDate: start.addingTimeInterval(daysIn * day),
+                     setWeights: sets.mapValues { $0.map(\.0) }, setReps: sets.mapValues { $0.map(\.1) }, log: log)
+    }
+
+    /// The heaviest working set, ties broken by reps and kept from the
+    /// first time; the best estimated 1RM separately; newest record first.
+    @Test func recordsPerExercise() {
+        let history = [
+            session("a", daysIn: 0, ["bench": [(60, 8), (80, 3)], "squat": [(100, 5)]]),
+            session("b", daysIn: 7, ["bench": [(80, 3), (70, 10)], "squat": [(140, 1)]], warmups: ["squat": [0]]),
+            session("c", daysIn: 14, ["bench": [(80, 4)], "curl": [(0, 12)]]),
+        ]
+        let records = WorkoutStats.personalRecords(from: history)
+        #expect(records.map(\.exerciseID) == ["bench", "squat"])
+
+        let bench = records[0]
+        #expect(bench.heaviestKg == 80 && bench.heaviestReps == 4)
+        #expect(bench.heaviestDate == start.addingTimeInterval(14 * day))
+        // 70 × 10 (93.3) beats 80 × 4 (90.7) and 80 × 3 (88).
+        #expect(abs((bench.bestE1RMKg ?? 0) - 70 * (1 + 10.0 / 30)) < 0.001)
+        #expect(bench.bestE1RMDate == start.addingTimeInterval(7 * day))
+
+        // The warm-up 140 doesn't count.
+        let squat = records[1]
+        #expect(squat.heaviestKg == 100 && squat.heaviestDate == start)
+        #expect(WorkoutStats.personalRecords(from: []).isEmpty)
+    }
+}
+
+// MARK: - Readiness for Siri
+
+@Suite("Readiness intent")
+struct ReadinessIntentTests {
+
+    @Test @MainActor func saysTheScoreOnlyWhenItIsOne() {
+        var inputs = RecoveryInputs()
+        inputs.sleepHoursLastNight = 7.5
+        inputs.hrv = 60
+        inputs.hrvBaseline = 60
+        let measured = RecoveryEstimator.estimate(from: inputs)
+        #expect(ReadinessIntent.value(for: measured) == measured.score)
+        #expect(String(localized: ReadinessIntent.text(for: measured)).contains("\(measured.score)"))
+
+        // Training history alone: the band, no number.
+        let rough = RecoveryEstimator.estimate(from: RecoveryInputs(acuteLoad: 100, chronicLoad: 100))
+        #expect(ReadinessIntent.value(for: rough) == nil)
+        let text = String(localized: ReadinessIntent.text(for: rough))
+        #expect(text.contains(rough.band.title) && !text.contains("\(rough.score)"))
+    }
+}
+
+// MARK: - Warm-up
+
+@Suite("Warm-up planner")
+struct WarmupPlannerTests {
+
+    private func text(_ steps: [WarmupPlanner.Step], _ unit: WeightUnit = .kilograms) -> [String] {
+        steps.map { "\(unit.displayNumber(kilograms: $0.kg))x\($0.reps)" }.map { $0.replacingOccurrences(of: ",", with: ".") }
+    }
+
+    @Test func barbellStartsWithTheBar() {
+        #expect(text(WarmupPlanner.steps(workingKg: 100, barKg: 20, stepKg: 2.5)) == ["20x10", "40x8", "60x5", "80x3"])
+        // 40 % and 60 % of 60 kg are too close to what came before.
+        let sixty = WarmupPlanner.steps(workingKg: 60, barKg: 20, stepKg: 2.5)
+        #expect(sixty.first == .init(kg: 20, reps: 10))
+        #expect(sixty.allSatisfy { $0.kg >= 20 && $0.kg <= 54 })
+        #expect(zip(sixty, sixty.dropFirst()).allSatisfy { $1.kg - $0.kg >= 6 })
+    }
+
+    @Test func lightWeightsNeedLittleOrNoWarmup() {
+        #expect(WarmupPlanner.steps(workingKg: 20, barKg: 20, stepKg: 2.5).isEmpty)
+        #expect(text(WarmupPlanner.steps(workingKg: 25, barKg: 20, stepKg: 2.5)) == ["20x10"])
+        #expect(WarmupPlanner.steps(workingKg: 2.5, barKg: nil, stepKg: 2.5).isEmpty)
+        #expect(WarmupPlanner.steps(workingKg: 0, barKg: 20, stepKg: 2.5).isEmpty)
+    }
+
+    /// Every weight can be loaded: the plates leave nothing over.
+    @Test(arguments: [WeightUnit.kilograms, .pounds])
+    func barbellWeightsCanBeLoaded(unit: WeightUnit) {
+        let bar = unit == .kilograms ? 20.0 : 45.0
+        for working in stride(from: 50.0, through: 400, by: 7.5) {
+            let steps = WarmupPlanner.steps(workingKg: unit.toKilograms(working), barKg: unit.toKilograms(bar),
+                                            stepKg: WarmupPlanner.barbellStepKg(for: unit))
+            for step in steps {
+                let total = unit.fromKilograms(step.kg)
+                #expect(PlateCalculator.perSide(total: total, bar: bar, plates: PlateCalculator.availablePlates(for: unit)).remainder == 0)
+                #expect(total <= working * 0.9 + 0.01)
+            }
+        }
+    }
+
+    @Test func nextFollowsTheLoggedOnes() {
+        let steps = WarmupPlanner.steps(workingKg: 100, barKg: 20, stepKg: 2.5)
+        #expect(WarmupPlanner.next(in: steps, logged: 0)?.kg == 20)
+        #expect(WarmupPlanner.next(in: steps, logged: 2)?.kg == 60)
+        #expect(WarmupPlanner.next(in: steps, logged: 9)?.kg == 80)
+        #expect(WarmupPlanner.next(in: [], logged: 0) == nil)
+    }
+}
+
+// MARK: - Check-in
+
+@Suite("Check-in")
+struct MorningCheckInTests {
+
+    private func estimate(_ sleep: Int?, _ fresh: Int, _ energy: Int, measuredSleep: Double? = nil) -> RecoveryEstimate {
+        var inputs = RecoveryInputs()
+        inputs.sleepHoursLastNight = measuredSleep
+        inputs.checkIn = MorningCheckIn(date: .now, sleepQuality: sleep, freshness: fresh, energy: energy)
+        return RecoveryEstimator.estimate(from: inputs)
+    }
+
+    @Test func bandsFromAnswersAlone() {
+        #expect(estimate(1, 1, 1).score == 37 && estimate(1, 1, 1).band == .rest)
+        #expect(estimate(2, 2, 2).score == 56 && estimate(2, 2, 2).band == .moderate)
+        #expect(estimate(3, 3, 3).score == 75)
+        #expect(estimate(5, 5, 5).score == 90 && estimate(5, 5, 5).band == .ready)
+        #expect(!estimate(3, 3, 3).isLowConfidence)
+        #expect(!estimate(3, 3, 3).hasHealthData)
+    }
+
+    /// Measured sleep replaces the sleep answer; the others still count.
+    @Test func sleepCountsOnce() {
+        let good = estimate(5, 3, 3, measuredSleep: 7.5), bad = estimate(1, 3, 3, measuredSleep: 7.5)
+        #expect(good.score == bad.score)
+        #expect(estimate(nil, 1, 1, measuredSleep: 7.5).score == 75 - 26)
+        #expect(bad.confidence <= 1)
+    }
+
+    @Test func onlyTodaysCheckInCounts() throws {
+        let name = "MorningCheckInTests"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let now = Date()
+        #expect(MorningCheckIn.today(now: now, defaults: defaults) == nil)
+        MorningCheckIn(date: now, sleepQuality: 4, freshness: 3, energy: 2).save(to: defaults)
+        #expect(MorningCheckIn.today(now: now, defaults: defaults)?.energy == 2)
+        #expect(MorningCheckIn.today(now: now.addingTimeInterval(86_400), defaults: defaults) == nil)
+    }
+}
+
+// MARK: - Long-term analytics
+
+@Suite("Muscle volume, plateaus and weekly load")
+struct LongTermStatsTests {
+
+    private let calendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Berlin")!
+        calendar.firstWeekday = 2
+        return calendar
+    }()
+    /// A Wednesday.
+    private var now: Date { calendar.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 12))! }
+    private func daysAgo(_ days: Int) -> Date { calendar.date(byAdding: .day, value: -days, to: now)! }
+
+    private func session(_ id: String, _ date: Date, kg: [Double], reps: [Int], kinds: [SetKind] = []) -> WorkoutStats.Snapshot {
+        WorkoutStats.Snapshot(id: UUID().uuidString, endDate: date, setWeights: [id: kg], setReps: [id: reps],
+                              log: SessionLog(setDetails: [id: kinds.map { SetDetail(kind: $0) }]))
+    }
+
+    @Test func helpersCountHalfAndWarmupsNot() {
+        let bench = "seed-exercise-bench-press"
+        let history = [session(bench, now, kg: [40, 80, 80, 60], reps: [10, 8, 8, 8], kinds: [.warmup, .working, .working, .drop])]
+        let week = MuscleVolume.weeks(from: history, muscleGroups: [bench: WorkoutCategory.chest.rawValue], now: now, calendar: calendar).last
+        #expect(week?.sets[.chest] == 2)
+        #expect(week?.sets[.triceps] == 1)
+        #expect(week?.sets[.shoulders] == 1)
+        #expect(week?.sets[.quads] == nil)
+    }
+
+    @Test func ownExercisesUseTheirMuscleGroup() {
+        #expect(MuscleVolume.shares(exerciseID: "mine", muscleGroup: WorkoutCategory.chest.rawValue) == [.chest: 1])
+        #expect(MuscleVolume.shares(exerciseID: "mine", muscleGroup: WorkoutCategory.yoga.rawValue).isEmpty)
+        #expect(MuscleVolume.shares(exerciseID: "mine", muscleGroup: WorkoutCategory.undefined.rawValue).isEmpty)
+    }
+
+    @Test func weeksStartOnMondayAndIncludeEmptyOnes() {
+        let group = ["mine": WorkoutCategory.chest.rawValue]
+        // Monday and the Sunday before it.
+        let history = [session("mine", daysAgo(2), kg: [50], reps: [8]), session("mine", daysAgo(3), kg: [50, 50], reps: [8, 8]),
+                       session("mine", daysAgo(100), kg: [50], reps: [8])]
+        let weeks = MuscleVolume.weeks(from: history, muscleGroups: group, now: now, calendar: calendar)
+        #expect(weeks.map { $0.sets[.chest] ?? 0 } == [0, 0, 0, 0, 0, 0, 2, 1])
+    }
+
+    @Test func plateauNeedsRecentTrainingWithoutABest() {
+        let old = [session("a", daysAgo(60), kg: [80], reps: [5]), session("a", daysAgo(50), kg: [85], reps: [5])]
+        let recent = [20, 12, 4].map { session("a", daysAgo($0), kg: [85], reps: [5]) }
+        #expect(WorkoutStats.plateaus(from: old + recent, now: now) == [.init(exerciseID: "a", bestDate: daysAgo(50))])
+        // Two recent sessions are too few, one better set ends it, and
+        // someone who just started has nothing to be stuck at.
+        #expect(WorkoutStats.plateaus(from: old + recent.dropLast(), now: now).isEmpty)
+        #expect(WorkoutStats.plateaus(from: old + recent + [session("a", daysAgo(1), kg: [85], reps: [6])], now: now).isEmpty)
+        #expect(WorkoutStats.plateaus(from: recent, now: now).isEmpty)
+    }
+
+    @Test func loadPerWeek() {
+        let hour = { (end: Date) in LoadSession(start: end.addingTimeInterval(-3600), end: end, effort: 5) }
+        let load = MuscleVolume.weeklyLoad([hour(daysAgo(0)), hour(daysAgo(2)), hour(daysAgo(3)), hour(daysAgo(90))],
+                                           count: 3, now: now, calendar: calendar)
+        #expect(load.map(\.load) == [0, 300, 600])
+    }
+}
+
+// MARK: - Import from Strong and Hevy
+
+@Suite("History import")
+@MainActor
+struct HistoryImportTests {
+
+    /// The sample exports in `Fixtures`, made up in the apps' layouts. Read
+    /// from the source folder: the Simulator sees the Mac's files.
+    private func sample(_ name: String) throws -> Data {
+        try Data(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/\(name)"))
+    }
+
+    private func makeContext() throws -> ModelContext {
+        let container = try ModelContainer(for: Workout.self, Exercise.self, Plan.self, FinishedWorkout.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let context = ModelContext(container)
+        for item in GymExerciseCatalog.all {
+            context.insert(Exercise(id: item.id, difficultyInt: item.difficultyInt, equipment: item.equipment,
+                                    muscleGroup: item.muscleGroup, name: item.name))
+        }
+        try context.save()
+        return context
+    }
+
+    private func matcher() -> ExerciseNameMatcher {
+        ExerciseNameMatcher(GymExerciseCatalog.all.map {
+            .init(id: $0.id, name: $0.name, displayName: $0.name, equipment: Set($0.equipment), muscleGroup: $0.muscleGroup, symbol: "")
+        })
+    }
+
+    private func choices(_ file: HistoryImport, _ matcher: ExerciseNameMatcher) -> [String: HistoryImport.Choice] {
+        Dictionary(uniqueKeysWithValues: file.exerciseNames.map { name in
+            if case .same(let candidate) = matcher.match(name.name) { return (name.name, .existing(candidate)) }
+            return (name.name, .own(like: matcher.match(name.name).candidate))
+        })
+    }
+
+    private let berlin = TimeZone(identifier: "Europe/Berlin")!
+
+    @Test func readsStrong() throws {
+        let file = try HistoryImport.parse(try sample("strong-sample.csv"), timeZone: berlin)
+        #expect(file.source == .strong && file.unit == .kilograms && file.skippedRows == 1)
+        #expect(file.sessions.map(\.name) == ["Push; heavy", "Morning Run", "Legs"])
+
+        let push = file.sessions[0]
+        #expect(push.start == ISO8601DateFormatter().date(from: "2026-03-02T16:44:10Z"))
+        #expect(push.end.timeIntervalSince(push.start) == 4419)
+        #expect(push.note == "Slept badly, still \"good\"")
+        let bench = push.exercises[0]
+        #expect(bench.sets.map(\.weight) == [40, 82.5, 82.5, 60, 60] && bench.sets.map(\.reps) == [10, 5, 5, 12, 9])
+        #expect(bench.sets.map(\.detail.kind) == [.warmup, .working, .working, .drop, .working])
+        #expect(bench.sets.map(\.detail.repsInReserve) == [nil, 2, 0, nil, 0])
+        #expect(bench.notes == ["Elbows in\nsecond line"])
+        #expect(push.exercises[2].sets == [.init(weight: 0, reps: 0, detail: SetDetail(seconds: 60))])
+        #expect(file.sessions[1].exercises[0].meters == 5_000)
+        // No length in the file: estimated from its two sets.
+        #expect(file.sessions[2].end.timeIntervalSince(file.sessions[2].start) == 300)
+    }
+
+    @Test func readsHevy() throws {
+        let file = try HistoryImport.parse(try sample("hevy-sample.csv"), timeZone: berlin)
+        #expect(file.source == .hevy && file.unit == .kilograms && file.skippedRows == 0)
+        let pull = file.sessions[0]
+        #expect(pull.name == "Pull, light" && pull.end.timeIntervalSince(pull.start) == 65 * 60)
+        #expect(pull.start == ISO8601DateFormatter().date(from: "2026-05-29T14:26:00Z"))
+        #expect(pull.note == "Good \"pump\"")
+        #expect(pull.exercises[0].sets.map(\.detail) == [SetDetail(kind: .warmup), SetDetail(repsInReserve: 1), SetDetail(kind: .drop)])
+        #expect(pull.exercises[0].notes == ["Slow\nnegatives"])
+        #expect(pull.exercises.map(\.name) == ["Lat Pulldown (Cable)", "Bicep Curl (Barbell)", "Pull Up", "Plank", "My Zercher Thing"])
+        #expect(file.sessions[1].exercises[0].meters == 24_500)
+    }
+
+    /// Strong's older layout: commas, "1h 8m", and no unit.
+    @Test func readsOlderStrongAndAsksForTheUnit() throws {
+        let csv = "\u{FEFF}Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE\r\n"
+            + "2022-09-21 10:26:28,\"Legs, A\",1h 8m,\"Squat (Barbell)\",1,225.0,5,0,0,\"\",\"\",\r\n"
+        let file = try HistoryImport.parse(Data(csv.utf8))
+        #expect(file.unit == nil && file.sessions[0].end.timeIntervalSince(file.sessions[0].start) == 68 * 60)
+        let record = file.backup(choices: choices(file, matcher()), unit: .pounds, besides: []).history[0]
+        #expect(abs(record.setWeights["seed-exercise-back-squat"]![0] - 102.06) < 0.01)
+        // Nothing weighted, nothing to ask.
+        let run = csv.replacingOccurrences(of: "225.0,5,0,0", with: "0,0,0,900")
+        #expect(try HistoryImport.parse(Data(run.utf8)).unit == .kilograms)
+        // A unit on each row.
+        let rows = "Date;Workout Name;Exercise Name;Set Order;Weight;Weight Unit;Reps\n2022-09-21 10:26:28;A;Squat;1;100;lbs;5\n"
+        let mixed = try HistoryImport.parse(Data(rows.utf8))
+        #expect(mixed.unit == .kilograms && abs(mixed.sessions[0].exercises[0].sets[0].weight - 45.36) < 0.01)
+    }
+
+    @Test func readsPoundsAndLocalizedDatesFromHevy() throws {
+        let header = "title,start_time,end_time,exercise_title,set_type,weight_lbs,reps\n"
+        for date in ["21 août 2024, 18:05", "21 Aug 2024, 18:05", "21 ago 2024, 18:05", "21 Aug 2024, 6:05 PM", "2024-08-21T18:05:00+02:00"] {
+            let file = try HistoryImport.parse(Data((header + "A,\"\(date)\",\"\(date)\",Plank,normal,10,5\n").utf8), timeZone: berlin)
+            #expect(file.unit == .pounds)
+            #expect(file.sessions[0].start == ISO8601DateFormatter().date(from: "2024-08-21T16:05:00Z"), "\(date)")
+        }
+        let german = try HistoryImport.parse(Data((header + "A,\"3 Mai 2025, 08:00\",\"3 Mai 2025, 09:00\",Plank,normal,10,5\n").utf8))
+        #expect(german.sessions.count == 1)
+    }
+
+    @Test func refusesOtherFiles() throws {
+        func error(_ text: String, maxBytes: Int = HistoryImport.maxBytes) -> HistoryImportError? {
+            do { _ = try HistoryImport.parse(Data(text.utf8), maxBytes: maxBytes); return nil } catch { return error as? HistoryImportError }
+        }
+        #expect(error("") == .notRecognized)
+        #expect(error("{\"format\": \"TrainingLab backup\"}") == .notRecognized)
+        #expect(error("Name,Amount\nRent,900\n") == .notRecognized)
+        #expect(error("Date,Exercise Name,Set Order\n") == .empty)
+        #expect(error("Date,Exercise Name,Set Order,Reps\nsoon,Plank,1,5\n") == .unreadable)
+        #expect(error("Date,Exercise Name,Set Order\n", maxBytes: 5) == .tooLarge)
+        // Broken quoting and short rows don't crash.
+        #expect(error("Date,Exercise Name,Set Order,Reps\n2026-01-01 10:00:00,\"Plank,1,5\n2026-01-01") != nil)
+    }
+
+    @Test func readsNumbers() {
+        #expect(HistoryImport.number("82,5") == 82.5 && HistoryImport.number("1,234.5") == 1234.5)
+        #expect(HistoryImport.number("1.234,5") == 1234.5 && HistoryImport.number("nan") == nil && HistoryImport.number("") == nil)
+        #expect(HistoryImport.duration("2h") == 7200 && HistoryImport.duration("38min") == 2280 && HistoryImport.duration("") == nil)
+    }
+
+    // MARK: Matching
+
+    @Test func everyAliasNamesABuiltInExercise() {
+        let ids = Set(GymExerciseCatalog.all.map(\.id))
+        let matcher = matcher()
+        for (name, id) in ExerciseNameMatcher.aliasNames {
+            #expect(ids.contains("seed-exercise-" + id), "\(id)")
+            guard case .same(let candidate) = matcher.match(name) else { Issue.record("No match for \(name)"); continue }
+            #expect(candidate.id == "seed-exercise-" + id, "\(name) became \(candidate.name)")
+        }
+    }
+
+    @Test func matchesStandardNamesByEquipment() {
+        let matcher = matcher()
+        for (name, expected) in ["Bench Press (Barbell)": "Bench Press", "Bench Press (Dumbbell)": "Dumbbell Bench Press",
+                                 "Deadlift (Barbell)": "Deadlifts", "Lat Pulldown (Cable)": "Lat Pulldown",
+                                 "Leg Extension (Machine)": "Leg Extension", "Chest Press (Machine)": "Machine Chest Press",
+                                 "Lateral Raise (Cable)": "Cable Lateral Raise", "Lateral Raise (Dumbbell)": "Lateral Raise",
+                                 "Crunch (Machine)": "Machine Crunch", "Crunch": "Crunch", "Pull Up": "Pull-ups",
+                                 "Triceps Pushdown": "Tricep Pushdown", "Bicep Curl (Dumbbell)": "Bicep Curl",
+                                 "Romanian Deadlift (Barbell)": "Romanian Deadlift", "Running": "Running"] {
+            guard case .same(let candidate) = matcher.match(name) else { Issue.record("No match for \(name)"); continue }
+            #expect(candidate.name == expected, "\(name) became \(candidate.name)")
+        }
+        // Another machine or bar than the built-in one isn't the same.
+        for name in ["Bench Press (Smith Machine)", "Triceps Extension (Barbell)", "Bench Press - Close Grip (Dumbbell)"] {
+            if case .same(let candidate) = matcher.match(name) { Issue.record("\(name) silently became \(candidate.name)") }
+        }
+    }
+
+    /// The user's own wording is offered a match, never given one.
+    @Test func ownNamesAreOnlySuggested() {
+        let matcher = matcher()
+        #expect(matcher.match("G12 Crunch (@Cable)").candidate?.name == "Cable Crunch")
+        #expect(matcher.match("G12 Bench Press (@Machine, einarmig)").candidate.map { $0.equipment.isDisjoint(with: [6]) } ?? true)
+        for name in ["G12 Crunch (@Cable)", "G12 Bench Press (@Machine, einarmig)", "G12 Triceps Pushdown (@Cable, einarmig)", "My Zercher Thing"] {
+            if case .same = matcher.match(name) { Issue.record("\(name) was taken as built in") }
+        }
+        #expect(matcher.match("My Zercher Thing") == .none)
+    }
+
+    // MARK: Saving
+
+    @Test func importsOnce() throws {
+        let context = try makeContext()
+        func spans() throws -> [HistoryImport.Span] {
+            try context.fetch(FetchDescriptor<FinishedWorkout>()).map { .init(start: $0.startDate, end: $0.endDate) }
+        }
+        for (name, sessions, own) in [("strong-sample.csv", 3, 1), ("hevy-sample.csv", 2, 1)] {
+            let file = try HistoryImport.parse(try sample(name))
+            func matched() throws -> [String: HistoryImport.Choice] {
+                choices(file, ExerciseNameMatcher(exercises: try context.fetch(FetchDescriptor<Exercise>())))
+            }
+            let summary = file.backup(choices: try matched(), unit: .kilograms, besides: try spans()).restore(into: context)
+            try context.save()
+            #expect(summary == BackupSummary(exercises: own, sessions: sessions), "\(name)")
+            // The own exercise from before is found again.
+            #expect(try matched().values.allSatisfy { if case .existing = $0 { true } else { false } })
+            #expect(file.backup(choices: try matched(), unit: .kilograms, besides: try spans()).restore(into: context).isEmpty)
+        }
+
+        let history = try context.fetch(FetchDescriptor<FinishedWorkout>())
+        let push = try #require(history.first { $0.name == "Push; heavy" })
+        #expect(push.exercisesSequenceID.first == "seed-exercise-bench-press" && push.exercises?.count == 4)
+        #expect(push.setWeights["seed-exercise-bench-press"] == [40, 82.5, 82.5, 60, 60])
+        #expect(push.loggingDetails.detail("seed-exercise-bench-press", 0).kind == .warmup)
+        #expect(push.workoutType == Int(HKWorkoutActivityType.traditionalStrengthTraining.rawValue))
+        // Warm-up and drop set don't count.
+        #expect(WorkoutStats.snapshots(from: [push])[0].workingSets("seed-exercise-bench-press").count == 3)
+
+        let run = try #require(history.first { $0.name == "Morning Run" })
+        #expect(run.workoutType == Int(HKWorkoutActivityType.running.rawValue) && run.additionalData == .running(distance: 5))
+        let ride = try #require(history.first { $0.name == "Evening ride" })
+        #expect(ride.additionalData == .cycling(distance: 24.5))
+
+        let own = try #require(try context.fetch(FetchDescriptor<Exercise>()).first { $0.name.hasPrefix("G12") })
+        #expect(own.muscleGroup == WorkoutCategory.chest.rawValue && !own.isBodyweight && own.repCount == 10)
+
+        // None of it counts toward asking for a rating.
+        let defaults = UserDefaults(suiteName: "HistoryImportTests-\(UUID().uuidString)")!
+        #expect(!ReviewPrompt.take(context: context, defaults: defaults, version: "1.5", arguments: []))
+    }
+
+    /// Hevy can hold the workouts someone imported there from Strong.
+    @Test func theSameWorkoutFromBothAppsIsOne() throws {
+        let strong = "Date;Workout Name;Duration (sec);Exercise Name;Set Order;Weight (kg);Reps\n2026-03-02 17:44:10;Push;3600;Plank;1;0;5\n"
+        let hevy = "title,start_time,end_time,exercise_title,set_type,weight_kg,reps\nPush day,\"2 Mar 2026, 17:44\",\"2 Mar 2026, 18:44\",Plank,normal,,5\n"
+        let first = try HistoryImport.parse(Data(strong.utf8)), second = try HistoryImport.parse(Data(hevy.utf8))
+        let session = first.sessions[0]
+        #expect(second.newSessions(besides: []).count == 1)
+        #expect(second.newSessions(besides: [.init(start: session.start, end: session.end)]).isEmpty)
+    }
+
+    /// Health's copy of an imported workout isn't training on top of it.
+    @Test func healthCopiesDontCountTwice() throws {
+        let session = try HistoryImport.parse(try sample("strong-sample.csv")).sessions[0]
+        #expect(TrainingLoad.overlapsMostly(session.start.addingTimeInterval(20), session.end.addingTimeInterval(45), session.start, session.end))
+    }
+
+    /// Ten years, four times a week, twenty sets each.
+    @Test func readsALongHistoryQuickly() throws {
+        var csv = "\"Date\";\"Workout Name\";\"Duration (sec)\";\"Exercise Name\";\"Set Order\";\"Weight (kg)\";\"Reps\"\n"
+        for day in 0..<2_000 {
+            let date = Date(timeIntervalSince1970: 1_450_000_000 + Double(day) * 150_000)
+                .formatted(.iso8601.year().month().day().dateTimeSeparator(.space).time(includingFractionalSeconds: false))
+            for set in 1...20 { csv += "\"\(date)\";\"Day\";\"3600\";\"Bench Press (Barbell)\";\"\(set)\";\"80.0\";\"8\"\n" }
+        }
+        let start = ContinuousClock.now
+        // GMT: these times could fall into another zone's clock change.
+        let file = try HistoryImport.parse(Data(csv.utf8), timeZone: .gmt)
+        #expect(file.sessions.count == 2_000)
+        #expect(ContinuousClock.now - start < .seconds(20))
+    }
+}
+
+// MARK: - Activity rings
+
+@Suite("Activity rings")
+@MainActor
+struct ActivityManagerTests {
+    private let today = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 23, hour: 23, minute: 50))!
+    private var tomorrow: Date { today.addingTimeInterval(20 * 60) }
+
+    private func summary(_ kcal: Double) -> HKActivitySummary {
+        let summary = HKActivitySummary()
+        summary.activeEnergyBurned = HKQuantity(unit: .kilocalorie(), doubleValue: kcal)
+        return summary
+    }
+
+    private func kcal(_ manager: ActivityManager) -> Double? {
+        manager.activitySummary?.activeEnergyBurned.doubleValue(for: .kilocalorie())
+    }
+
+    @Test func showsTheLatestRings() {
+        let manager = ActivityManager()
+        manager.finish(summaries: [summary(300)], error: nil, now: today)
+        #expect(kcal(manager) == 300)
+        manager.finish(summaries: [summary(450)], error: nil, now: today)
+        #expect(kcal(manager) == 450)
+    }
+
+    @Test func noDataClearsTheRings() {
+        let manager = ActivityManager()
+        for (summaries, error) in [([], nil), (nil, nil), (nil, HKError(.errorNoData))] as [([HKActivitySummary]?, Error?)] {
+            manager.finish(summaries: [summary(300)], error: nil, now: today)
+            manager.finish(summaries: summaries, error: error, now: today)
+            #expect(manager.activitySummary == nil)
+        }
+    }
+
+    @Test func anErrorKeepsOnlyTodaysRings() {
+        let manager = ActivityManager()
+        let locked = HKError(.errorDatabaseInaccessible)
+        manager.finish(summaries: [summary(300)], error: nil, now: today)
+        manager.finish(summaries: nil, error: locked, now: today)
+        #expect(kcal(manager) == 300)
+        manager.finish(summaries: nil, error: locked, now: tomorrow)
+        #expect(manager.activitySummary == nil)
+    }
+
+    /// Yesterday's rings go at once, even if Health never answers.
+    @Test func aNewDayClearsTheRingsBeforeTheAnswer() {
+        let manager = ActivityManager()
+        manager.finish(summaries: [summary(300)], error: nil, now: today)
+        manager.fetchActivityRings(now: today)
+        #expect(kcal(manager) == 300)
+        manager.fetchActivityRings(now: tomorrow)
+        #expect(manager.activitySummary == nil)
     }
 }

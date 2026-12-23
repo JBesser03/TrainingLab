@@ -51,6 +51,7 @@ struct ForYouView: View {
     /// toward goals too. Loaded in `load()`.
     @State private var externalThisWeek: [ExternalWorkout] = []
     @State private var showSwimSheet = false
+    @State private var showCheckIn = false
     /// Bumped by the toolbar's Regenerate so it yields a different exercise
     /// selection instead of rebuilding the day's identical plan.
     @State private var variation = 0
@@ -96,7 +97,7 @@ struct ForYouView: View {
                     sessionCards
 
                     if let recovery {
-                        RecoveryScoreCard(recovery: recovery, onConnectHealth: connectHealth)
+                        RecoveryScoreCard(recovery: recovery, onConnectHealth: connectHealth) { showCheckIn = true }
                             .padding(.horizontal)
                     }
 
@@ -162,6 +163,13 @@ struct ForYouView: View {
         .sheet(isPresented: $showSwimSheet, onDismiss: { Task { await load() } }) {
             SwimStartSheet(watchAvailable: settings.appleWatchUsage
                            && WatchConnectivityManager.shared.checkWatchAvailability())
+        }
+        .sheet(isPresented: $showCheckIn) {
+            MorningCheckInSheet(current: MorningCheckIn.today(),
+                                asksSleep: recovery?.signals.contains(.sleep) != true) { checkIn in
+                checkIn.save()
+                Task { await load() }
+            }
         }
         .sheet(item: $describeRequest) { request in
             NaturalLanguageWorkoutView(initialText: request.text)

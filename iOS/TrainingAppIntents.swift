@@ -222,12 +222,7 @@ struct TodaysWorkoutIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog & ShowsSnippetView {
-        let context = Workout_App.sharedContainer.mainContext
-        let history = (try? context.fetch(FetchDescriptor<FinishedWorkout>(
-            sortBy: [SortDescriptor(\.endDate, order: .reverse)]))) ?? []
-        let inputs = await RecoveryMetricsProvider().loadInputs(history: history)
-        let recovery = RecoveryEstimator.estimate(from: inputs)
-        TodayRecovery.record(recovery)
+        let (recovery, history) = await TodayRecovery.load()
         let settings = SettingsManager.shared
         let gymGoal = settings.weeklyGoals.first { $0.category.id == GoalCategory.gym.id }?.targetPerWeek
         let generator = PersonalizedWorkoutGenerator(
@@ -268,6 +263,74 @@ private struct TodaysWorkoutSnippet: View {
     }
 }
 
+// MARK: - Readiness
+
+extension TodayRecovery {
+    /// Today's recovery as For You estimates it, and the history it used,
+    /// for the intents, which run without that screen.
+    static func load() async -> (recovery: RecoveryEstimate, history: [FinishedWorkout]) {
+        let context = Workout_App.sharedContainer.mainContext
+        let history = (try? context.fetch(FetchDescriptor<FinishedWorkout>(
+            sortBy: [SortDescriptor(\.endDate, order: .reverse)]))) ?? []
+        let inputs = await RecoveryMetricsProvider().loadInputs(history: history)
+        let recovery = RecoveryEstimator.estimate(from: inputs)
+        record(recovery)
+        return (recovery, history)
+    }
+}
+
+/// Today's readiness score, said by Siri and returned to automations.
+struct ReadinessIntent: AppIntent {
+    static var title: LocalizedStringResource { "Readiness" }
+    static var description: IntentDescription {
+        IntentDescription("Tells you how ready you are to train today, from 0 to 100.")
+    }
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ReturnsValue<Int?> & ProvidesDialog & ShowsSnippetView {
+        let recovery = await TodayRecovery.load().recovery
+        return .result(value: Self.value(for: recovery), dialog: IntentDialog(Self.text(for: recovery)),
+                       view: ReadinessSnippet(recovery: recovery))
+    }
+
+    /// No number for a rough estimate, as on the For You card: an automation
+    /// would take it for a measurement.
+    static func value(for recovery: RecoveryEstimate) -> Int? {
+        recovery.isLowConfidence ? nil : recovery.score
+    }
+
+    static func text(for recovery: RecoveryEstimate) -> LocalizedStringResource {
+        guard let score = value(for: recovery) else {
+            return "There isn't enough data for a score today. Rough estimate: \(recovery.band.title)."
+        }
+        return "Your recovery is \(score) out of 100: \(recovery.band.title)."
+    }
+}
+
+/// The score as Siri and Shortcuts show it.
+private struct ReadinessSnippet: View {
+    let recovery: RecoveryEstimate
+
+    var body: some View {
+        HStack {
+            Label(recovery.band.title, systemImage: recovery.band.systemImage)
+                .font(.headline)
+            Spacer()
+            if let score = ReadinessIntent.value(for: recovery) {
+                Text("\(score)")
+                    .font(.title.bold().monospacedDigit())
+            } else {
+                Text(NSLocalizedString("Limited data", comment: "Recovery card: score is a rough estimate"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding()
+    }
+}
+
 // MARK: - App Shortcuts
 
 struct TrainingShortcuts: AppShortcutsProvider {
@@ -282,6 +345,11 @@ struct TrainingShortcuts: AppShortcutsProvider {
                               "Start a workout in \(.applicationName)"],
                     shortTitle: "Start Workout",
                     systemImageName: "play.fill")
+        AppShortcut(intent: ReadinessIntent(),
+                    phrases: ["What's my readiness in \(.applicationName)",
+                              "\(.applicationName) readiness"],
+                    shortTitle: "Readiness",
+                    systemImageName: "bolt.heart")
         AppShortcut(intent: PauseTrainingWorkoutIntent(),
                     phrases: ["Pause my workout in \(.applicationName)"],
                     shortTitle: "Pause Workout",

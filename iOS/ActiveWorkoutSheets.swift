@@ -410,6 +410,17 @@ enum RestNotification {
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
     }
 
+    private static let askedAtRestKey = "restNotificationAskedAtRest"
+
+    /// New installs start with the rest timer on, so Settings never asked:
+    /// ask when the first rest starts instead, once. When permission was
+    /// already settled the system doesn't show anything.
+    @MainActor static func requestPermissionAtFirstRest(defaults: UserDefaults = .standard) {
+        guard !defaults.bool(forKey: askedAtRestKey) else { return }
+        defaults.set(true, forKey: askedAtRestKey)
+        Task { await requestPermission() }
+    }
+
     /// Asked when the rest timer is switched on, so the first locked rest
     /// isn't silent. The system asks only once.
     static func requestPermission() async {

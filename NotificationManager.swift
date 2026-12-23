@@ -32,6 +32,20 @@ class NotificationManager {
     @MainActor
     func refreshPlanReminders(context: ModelContext) async {
         let plans = (try? context.fetch(FetchDescriptor<Plan>())) ?? []
+        // Reminders from before 1.6 don't say which zone their times are in.
+        // They were picked here, so they get this zone, once.
+        var stamped = false
+        for plan in plans where PlanReminderZone.zone(of: plan.interval) == nil {
+            let interval = PlanReminderZone.stamped(plan.interval)
+            if interval != plan.interval {
+                plan.interval = interval
+                stamped = true
+            }
+        }
+        if stamped {
+            do { try context.save() }
+            catch { appLogError("Saving the plan reminders' time zone failed: \(error)") }
+        }
         await refreshPlanReminders(plans: plans)
     }
 
@@ -76,9 +90,12 @@ class NotificationManager {
     // MARK: - Requests
 
     private func requests(for plan: Plan) -> [UNNotificationRequest] {
+        // The times as wall-clock times here, so 18:00 stays 18:00 after a
+        // flight (`PlanReminderZone`). The triggers carry no zone either.
+        let interval = PlanReminderZone.inZone(plan.interval)
         switch plan.reminderType {
         case .fixedDates:
-            return plan.interval.compactMap { day, time in
+            return interval.compactMap { day, time in
                 guard let weekday = PlanWeekday.number(for: day) else {
                     appLog("Plan reminder: unknown weekday '\(day)'")
                     return nil
@@ -93,9 +110,9 @@ class NotificationManager {
                                              content: content(), trigger: trigger)
             }
         case .afterFinishedWorkout:
-            guard let date = plan.interval["nextDate"], date > .now else { return [] }
+            guard let date = interval["nextDate"], date > .now else { return [] }
             let components = Calendar.current.dateComponents(
-                [.year, .month, .day, .hour, .minute, .calendar, .timeZone], from: date)
+                [.year, .month, .day, .hour, .minute, .calendar], from: date)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
             return [UNNotificationRequest(identifier: reminderID(plan: plan, suffix: "next"),
                                           content: content(), trigger: trigger)]

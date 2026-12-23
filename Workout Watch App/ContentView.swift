@@ -70,7 +70,7 @@ struct ContentView: View {
     }
 
     private var workoutList: some View {
-        NavigationView {
+        NavigationStack {
             List {
                 let library = self.library
 

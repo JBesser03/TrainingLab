@@ -17,6 +17,8 @@ struct RecoveryScoreCard: View {
     let recovery: RecoveryEstimate
     /// Offered while the score rests on training history alone.
     var onConnectHealth: (() -> Void)?
+    /// Opens the check-in; nil hides it.
+    var onCheckIn: (() -> Void)?
 
     @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 30
     /// Counts up from 0 when the card appears.
@@ -46,6 +48,8 @@ struct RecoveryScoreCard: View {
                 }
                 Spacer(minLength: 0)
             }
+
+            if let onCheckIn { checkInButton(onCheckIn) }
 
             if !recovery.hasHealthData, let onConnectHealth {
                 Button(action: onConnectHealth) {
@@ -81,6 +85,36 @@ struct RecoveryScoreCard: View {
         .card(padding: 18)
         .onAppear(perform: reveal)
         .onChange(of: recovery.score) { reveal() }
+    }
+
+    /// Prominent when nothing else says how the user is today, a plain row
+    /// next to watch data or once answered.
+    @ViewBuilder
+    private func checkInButton(_ action: @escaping () -> Void) -> some View {
+        let isDone = recovery.signals.contains(.checkIn)
+        if !isDone && !recovery.hasHealthData {
+            Button(action: action) {
+                Label(NSLocalizedString("How do you feel today?", comment: "Recovery card: opens the check-in"),
+                      systemImage: "face.smiling")
+            }
+            .buttonStyle(.primaryAction)
+            .accessibilityIdentifier("forYou.checkIn")
+        } else {
+            Button(action: action) {
+                HStack {
+                    Label(isDone ? NSLocalizedString("Change check-in", comment: "Recovery card: edit today's check-in")
+                                 : NSLocalizedString("How do you feel today?", comment: "Recovery card: opens the check-in"),
+                          systemImage: "face.smiling")
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.accent)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("forYou.checkIn")
+        }
     }
 
     /// The score as a ring that fills as it counts up. A rough estimate gets
@@ -131,10 +165,11 @@ struct RecoveryScoreCard: View {
     /// Names the inputs the score actually used, instead of always claiming
     /// all four.
     private var sourceNote: String {
-        if !recovery.hasHealthData {
+        let hasCheckIn = recovery.signals.contains(.checkIn)
+        if !recovery.hasHealthData && !hasCheckIn {
             return NSLocalizedString("Based on your training history. Connect Apple Health for HRV, resting heart rate and sleep.", comment: "No health data note")
         }
-        if recovery.signals.count == RecoverySignal.allCases.count {
+        if recovery.signals == RecoverySignal.automatic {
             return NSLocalizedString("From your HRV, resting heart rate, sleep and training load.", comment: "Health data note")
         }
         let names = RecoverySignal.allCases.filter(recovery.signals.contains).map(\.listName)

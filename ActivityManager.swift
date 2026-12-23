@@ -17,11 +17,14 @@ class ActivityManager: ObservableObject {
 
     // MARK: - Published Properties
 
-    @Published var activitySummary: HKActivitySummary?
+    /// Today's rings; nil when Health has none for today.
+    @Published private(set) var activitySummary: HKActivitySummary?
 
     // MARK: - Private Properties
 
     private let healthStore: HKHealthStore
+    /// The day `activitySummary` was loaded for.
+    private var loadedDay: Date?
 
     // MARK: - Initialization
 
@@ -31,10 +34,10 @@ class ActivityManager: ObservableObject {
 
     // MARK: - Fetching
 
-    func fetchActivityRings() {
-        let calendar = Calendar.current
-        let now = Date()
+    func fetchActivityRings(now: Date = .now) {
+        dropEarlierDay(now: now)
 
+        let calendar = Calendar.current
         var startComponents = calendar.dateComponents([.year, .month, .day], from: now)
         startComponents.calendar = calendar
 
@@ -42,12 +45,30 @@ class ActivityManager: ObservableObject {
 
         let query = HKActivitySummaryQuery(predicate: predicate) { [weak self] _, summaries, error in
             Task { @MainActor in
-                if let summary = summaries?.first {
-                    self?.activitySummary = summary
-                }
+                self?.finish(summaries: summaries, error: error, now: now)
             }
         }
 
         healthStore.execute(query)
+    }
+
+    /// Takes the query's answer. No summary means no rings yet today, so
+    /// none are shown. After an error (Health is locked, access was never
+    /// asked) nothing is known, and rings already loaded today stay.
+    func finish(summaries: [HKActivitySummary]?, error: Error?, now: Date) {
+        dropEarlierDay(now: now)
+        if let error, (error as? HKError)?.code != .errorNoData {
+            appLogError("Loading the activity rings failed: \(error)")
+            return
+        }
+        activitySummary = summaries?.first
+        loadedDay = activitySummary == nil ? nil : Calendar.current.startOfDay(for: now)
+    }
+
+    /// Rings from before midnight aren't today's.
+    private func dropEarlierDay(now: Date) {
+        guard let loadedDay, loadedDay != Calendar.current.startOfDay(for: now) else { return }
+        activitySummary = nil
+        self.loadedDay = nil
     }
 }

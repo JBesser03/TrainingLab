@@ -1887,6 +1887,84 @@
         }
       }
     },
+    "%lld history entries" : {
+      "comment" : "Restore backup: number of workout history entries",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Eintrag im Verlauf"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Einträge im Verlauf"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld history entry"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld history entries"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld entrada del historial"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld entradas del historial"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld entrée d’historique"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld entrées d’historique"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld logged" : {
       "comment" : "Live Activity: number of sets logged so far",
       "extractionState" : "manual",
@@ -2845,6 +2923,30 @@
         }
       }
     },
+    "A backup holds your workouts, plans, history and settings, to bring them back on this or another iPhone; restoring one only adds what's missing. The history export is a CSV file with every set you logged, for a spreadsheet or another app. Restoring the preloaded content resets it to its original state without touching your own workouts. Deleting removes everything you created — your workout history stays." : {
+      "comment" : "Settings: data section footer",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Backup enthält deine Trainings, Pläne, deinen Verlauf und deine Einstellungen, um sie auf diesem oder einem anderen iPhone zurückzuholen; beim Wiederherstellen wird nur ergänzt, was fehlt. Der Verlaufsexport ist eine CSV-Datei mit jedem protokollierten Satz, für eine Tabelle oder eine andere App. Das Wiederherstellen der vorinstallierten Inhalte setzt diese auf den Originalzustand zurück, ohne deine eigenen Trainings anzutasten. Beim Löschen wird alles entfernt, was du erstellt hast – dein Trainingsverlauf bleibt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una copia de seguridad guarda tus entrenamientos, planes, historial y ajustes para recuperarlos en este u otro iPhone; al restaurarla solo se añade lo que falta. La exportación del historial es un archivo CSV con cada serie registrada, para una hoja de cálculo u otra app. Restaurar el contenido precargado lo devuelve a su estado original sin tocar tus propios entrenamientos. Al borrar se elimina todo lo que has creado; tu historial de entrenamientos se conserva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une sauvegarde contient tes séances, programmes, historique et réglages, pour les retrouver sur cet iPhone ou un autre ; la restaurer n’ajoute que ce qui manque. L’export de l’historique est un fichier CSV avec chaque série enregistrée, pour un tableur ou une autre app. Restaurer le contenu préchargé le remet dans son état d’origine sans toucher à tes propres séances. Supprimer efface tout ce que tu as créé ; ton historique d’entraînement est conservé."
+          }
+        }
+      }
+    },
     "A beginner-friendly push/pull/legs split covering your whole body across three sessions." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3505,6 +3607,7 @@
       }
     },
     "Active" : {
+      "comment" : "Control Center: the workout is running",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -3882,6 +3985,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajouté"
+          }
+        }
+      }
+    },
+    "Added %@." : {
+      "comment" : "Restore backup: what was added (\"12 workouts and 3 plans\")",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hinzugefügt: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadido: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouté : %@."
           }
         }
       }
@@ -5739,6 +5866,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Squat arrière"
+          }
+        }
+      }
+    },
+    "Back up all data" : {
+      "comment" : "Settings row: save everything as a backup file",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Daten sichern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad de todo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarder toutes les données"
+          }
+        }
+      }
+    },
+    "Backup from %@. Adds %@. Nothing on this iPhone is deleted or overwritten." : {
+      "comment" : "Restore backup: confirmation; the backup's date, then what it adds (\"12 workouts and 3 plans\")",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup vom %1$@. Fügt %2$@ hinzu. Auf diesem iPhone wird nichts gelöscht oder überschrieben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad del %1$@. Añade %2$@. No se borra ni se sobrescribe nada en este iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde du %1$@. Ajoute %2$@. Rien n’est supprimé ni remplacé sur cet iPhone."
+          }
+        }
+      }
+    },
+    "Backup from %@. Everything in it is already on this iPhone." : {
+      "comment" : "Restore backup: nothing to add; %@ is the backup's date",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup vom %@. Alles darin ist schon auf diesem iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad del %@. Todo su contenido ya está en este iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde du %@. Tout son contenu est déjà sur cet iPhone."
+          }
+        }
+      }
+    },
+    "Backup restored" : {
+      "comment" : "Restore backup: done",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup wiederhergestellt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad restaurada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegarde restaurée"
           }
         }
       }
@@ -10258,6 +10481,30 @@
         }
       }
     },
+    "Control Center" : {
+      "comment" : "What's New 1.5: title, Control Center controls",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrollzentrum"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centro de control"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centre de contrôle"
+          }
+        }
+      }
+    },
     "core" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10653,6 +10900,53 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’ouvrir cette photo."
+          }
+        }
+      }
+    },
+    "Couldn't read the backup" : {
+      "comment" : "Restore backup: error title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup nicht lesbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la copia de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire la sauvegarde"
+          }
+        }
+      }
+    },
+    "Couldn't save" : {
+      "comment" : "Alert title: a change couldn't be saved",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gesichert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Échec de l’enregistrement"
           }
         }
       }
@@ -11483,6 +11777,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "D"
+          }
+        }
+      }
+    },
+    "Daily averages from Apple Health over the last year." : {
+      "comment" : "Progress: where the body-weight chart comes from",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tagesdurchschnitte aus Apple Health im letzten Jahr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Medias diarias de Apple Health del último año."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moyennes quotidiennes d’Apple Health sur la dernière année."
           }
         }
       }
@@ -17343,6 +17661,7 @@
     },
     "Earth" : {
       "comment" : "Style name: nude, linen and taupe",
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -17625,6 +17944,30 @@
         }
       }
     },
+    "Effort in Apple Health" : {
+      "comment" : "What's New 1.5: title, effort rating written to Health",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anstrengung in Apple Health"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esfuerzo en Apple Health"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effort dans Apple Health"
+          }
+        }
+      }
+    },
     "elapsed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17850,6 +18193,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Endurance et résistance"
+          }
+        }
+      }
+    },
+    "Energetic" : {
+      "comment" : "Style: its neon yellow and wide, heavy font, SF Pro Expanded",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energisch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enérgico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Énergique"
           }
         }
       }
@@ -21772,6 +22139,29 @@
         }
       }
     },
+    "Heart rate zone %lld" : {
+      "comment" : "Live Activity: the watch's heart-rate zone, for VoiceOver",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herzfrequenzzone %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zona de frecuencia cardiaca %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zone de fréquence cardiaque %lld"
+          }
+        }
+      }
+    },
     "Heart rate zones" : {
       "comment" : "Summary: time in each heart rate zone",
       "localizations" : {
@@ -23100,6 +23490,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quelle distance veux-tu pouvoir courir ?"
+          }
+        }
+      }
+    },
+    "How hard a workout felt, rated from 1 to 10 on its summary, now also goes to Apple Health and the Fitness app." : {
+      "comment" : "What's New 1.5: detail, effort rating written to Health",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie anstrengend ein Workout war – auf der Zusammenfassung von 1 bis 10 bewertet –, landet jetzt auch in Apple Health und der Fitness-App."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo duro que fue un entrenamiento, valorado del 1 al 10 en su resumen, ahora también llega a Apple Health y a la app Fitness."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La difficulté ressentie d’une séance, notée de 1 à 10 sur son résumé, est désormais aussi envoyée à Apple Health et à l’app Forme."
           }
         }
       }
@@ -30666,6 +31080,30 @@
         }
       }
     },
+    "Neon" : {
+      "comment" : "Style name: highlighter yellow",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neón"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Néon"
+          }
+        }
+      }
+    },
     "Never skip leg day! This comprehensive lower body workout targets all major muscle groups in the legs for strength, power and endurance." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30881,6 +31319,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Prochain rappel : "
+          }
+        }
+      }
+    },
+    "Next workout" : {
+      "comment" : "Watch widget: the next workout of a plan",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nächstes Training"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próximo entrenamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prochaine séance"
           }
         }
       }
@@ -31321,6 +31783,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pas encore de conseils pour cet exercice. La démo ouvre une recherche YouTube."
+          }
+        }
+      }
+    },
+    "No workout" : {
+      "comment" : "Control Center: no workout is running",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Training"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin entrenamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune séance"
           }
         }
       }
@@ -31825,6 +32311,30 @@
         }
       }
     },
+    "Nothing new to add." : {
+      "comment" : "Restore backup: everything was already here",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts Neues hinzuzufügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay nada nuevo que añadir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de nouveau à ajouter."
+          }
+        }
+      }
+    },
     "Nothing to change in “%@”. Try a length, how hard, equipment, an area or “no” and an exercise." : {
       "comment" : "For You: the typed change didn't say anything the workout could follow, e.g. 'Nothing to change in “hmm”. …'",
       "localizations" : {
@@ -32241,6 +32751,54 @@
         }
       }
     },
+    "Open Today's Workout" : {
+      "comment" : "Control Center intent title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Heutiges Training öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir el entrenamiento de hoy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la séance du jour"
+          }
+        }
+      }
+    },
+    "Open today's workout, or pause and resume a running workout, from Control Center, the Lock Screen or the Action button." : {
+      "comment" : "What's New 1.5: detail, Control Center controls",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne das heutige Workout oder pausiere ein laufendes Workout und setze es fort – im Kontrollzentrum, auf dem Sperrbildschirm oder mit der Aktionstaste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre el entrenamiento de hoy, o pausa y reanuda un entrenamiento en curso, desde el centro de control, la pantalla bloqueada o el botón de acción."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre la séance du jour, ou mets en pause et reprends une séance en cours, depuis le centre de contrôle, l’écran verrouillé ou le bouton Action."
+          }
+        }
+      }
+    },
     "Open TrainingLab on your Apple Watch and tap Allow when HealthKit asks for permission." : {
       "comment" : "Watch error: HKWorkoutSession init failed",
       "localizations" : {
@@ -32260,6 +32818,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvre TrainingLab sur ton Apple Watch et touche Autoriser quand HealthKit demande l’accès."
+          }
+        }
+      }
+    },
+    "Open TrainingLab on your iPhone" : {
+      "comment" : "Watch widget: nothing received from the iPhone yet",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne TrainingLab auf deinem iPhone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre TrainingLab en tu iPhone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre TrainingLab sur ton iPhone"
           }
         }
       }
@@ -32352,6 +32934,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvre une recherche YouTube pour cet exercice."
+          }
+        }
+      }
+    },
+    "Opens today's workouts in TrainingLab." : {
+      "comment" : "Control Center: description of the Today's Workout control",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die heutigen Trainings in TrainingLab."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre los entrenamientos de hoy en TrainingLab."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre les séances du jour dans TrainingLab."
+          }
+        }
+      }
+    },
+    "Opens TrainingLab on today's suggested workouts." : {
+      "comment" : "Control Center intent description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet TrainingLab bei den heute vorgeschlagenen Trainings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre TrainingLab en los entrenamientos sugeridos para hoy."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre TrainingLab sur les séances suggérées pour aujourd’hui."
           }
         }
       }
@@ -32726,8 +33356,32 @@
         }
       }
     },
+    "Pause or Resume Workout" : {
+      "comment" : "Control Center intent title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Training pausieren oder fortsetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar o reanudar entrenamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre en pause ou reprendre la séance"
+          }
+        }
+      }
+    },
     "Pause Workout" : {
-      "comment" : "App Intent title",
+      "comment" : "Control Center: name of the pause/resume control",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32772,7 +33426,7 @@
       }
     },
     "Paused" : {
-      "comment" : "Active workout: paused indicator",
+      "comment" : "Active workout: paused indicator\nControl Center: the workout is paused",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -32812,6 +33466,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "EN PAUSE"
+          }
+        }
+      }
+    },
+    "Pauses or resumes the workout running in TrainingLab." : {
+      "comment" : "Control Center: description of the pause/resume control",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert das laufende Training in TrainingLab oder setzt es fort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa o reanuda el entrenamiento en curso en TrainingLab."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met en pause ou reprend la séance en cours dans TrainingLab."
+          }
+        }
+      }
+    },
+    "Pauses the running workout, or resumes the paused one." : {
+      "comment" : "Control Center intent description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiert das laufende Training oder setzt das pausierte fort."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa el entrenamiento en curso o reanuda el pausado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met en pause la séance en cours ou reprend celle en pause."
           }
         }
       }
@@ -32986,6 +33688,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Record personnel"
+          }
+        }
+      }
+    },
+    "Personal records" : {
+      "comment" : "Progress: section with each exercise's records",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Persönliche Rekorde"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récords personales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Records personnels"
           }
         }
       }
@@ -33227,6 +33953,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rose"
+          }
+        }
+      }
+    },
+    "Pistachio" : {
+      "comment" : "Style name: soft pistachio green",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pistazie"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pistacho"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pistache"
           }
         }
       }
@@ -35057,7 +35807,7 @@
       }
     },
     "Push" : {
-      "comment" : "Gym split short\nGym split, push day\nNL workout focus name\nSettings: style preview, a workout type",
+      "comment" : "Gym split short\nGym split, push day\nNL workout focus name\nSettings: style preview, a workout type\nWatch widget sample: a workout's name",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -36564,29 +37314,6 @@
         }
       }
     },
-    "Readiness and recovery are calculated from signals like heart-rate variability, resting heart rate, sleep and training load. These signals are noisy and vary between individuals, so the results are approximate indicators — not clinical measurements — and may be inaccurate." : {
-      "comment" : "Disclaimer body",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Readiness und Erholung werden aus Signalen wie Herzfrequenzvariabilität, Ruhepuls, Schlaf und Trainingslast berechnet. Diese Signale sind störanfällig und individuell verschieden – die Ergebnisse sind daher ungefähre Anhaltspunkte, keine klinischen Messwerte, und können ungenau sein."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La preparación y la recuperación se calculan a partir de señales como la variabilidad de la frecuencia cardiaca, la frecuencia cardiaca en reposo, el sueño y la carga de entrenamiento. Estas señales tienen ruido y varían entre personas, por lo que los resultados son indicadores aproximados, no mediciones clínicas, y pueden ser inexactos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La forme du jour et la récupération sont calculées à partir de signaux comme la variabilité de la fréquence cardiaque, la fréquence cardiaque au repos, le sommeil et la charge d’entraînement. Ces signaux sont bruités et varient d’une personne à l’autre : les résultats sont donc des indicateurs approximatifs — pas des mesures cliniques — et peuvent être inexacts."
-          }
-        }
-      }
-    },
     "Ready to train" : {
       "comment" : "Recovery band",
       "localizations" : {
@@ -37932,6 +38659,30 @@
         }
       }
     },
+    "Restore from backup" : {
+      "comment" : "Settings row: read a backup file back in",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Backup wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar desde copia de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer une sauvegarde"
+          }
+        }
+      }
+    },
     "Restore preloaded content?" : {
       "comment" : "Settings: restore dialog title",
       "localizations" : {
@@ -37986,6 +38737,102 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Restaurer les séances et programmes préinstallés"
+          }
+        }
+      }
+    },
+    "Restore settings" : {
+      "comment" : "Restore backup: only the settings, nothing else is new",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer les réglages"
+          }
+        }
+      }
+    },
+    "Restore this backup?" : {
+      "comment" : "Restore backup: confirmation title",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Backup wiederherstellen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restaurar esta copia de seguridad?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer cette sauvegarde ?"
+          }
+        }
+      }
+    },
+    "Restore with settings" : {
+      "comment" : "Restore backup: also restore the settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit Einstellungen wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar con ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer avec les réglages"
+          }
+        }
+      }
+    },
+    "Restore without settings" : {
+      "comment" : "Restore backup: keep this iPhone's settings",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ohne Einstellungen wiederherstellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurar sin ajustes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurer sans les réglages"
           }
         }
       }
@@ -39611,6 +40458,30 @@
         }
       }
     },
+    "See this week's goals and your plan's next workout on your watch face and in the Smart Stack." : {
+      "comment" : "What's New 1.5: detail, watch widgets",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieh die Ziele dieser Woche und das nächste Workout deines Plans auf dem Zifferblatt und im Smart Stack."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta los objetivos de esta semana y el próximo entrenamiento de tu plan en la esfera y en la pila inteligente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vois les objectifs de la semaine et la prochaine séance de ton programme sur le cadran et dans la pile intelligente."
+          }
+        }
+      }
+    },
     "Select all" : {
       "comment" : "A button that selects all available gym equipment.",
       "isCommentAutoGenerated" : true,
@@ -39872,6 +40743,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Fixe-toi un objectif"
+          }
+        }
+      }
+    },
+    "Set a goal on your iPhone" : {
+      "comment" : "Watch widget: the user has no weekly goals",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setze ein Ziel auf deinem iPhone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fija un objetivo en tu iPhone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fixe un objectif sur ton iPhone"
           }
         }
       }
@@ -40597,6 +41492,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Réglages"
+          }
+        }
+      }
+    },
+    "Settings restored." : {
+      "comment" : "Restore backup: the settings were restored too",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellungen wiederhergestellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajustes restaurados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réglages restaurés."
           }
         }
       }
@@ -44382,6 +45301,30 @@
         }
       }
     },
+    "Start a plan on your iPhone" : {
+      "comment" : "Watch widget: no plan in progress",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starte einen Plan auf deinem iPhone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza un plan en tu iPhone"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commence un programme sur ton iPhone"
+          }
+        }
+      }
+    },
     "Start a swim on your Apple Watch, which counts lengths, distance and pace, or log one afterwards." : {
       "comment" : "What's New in 1.4",
       "extractionState" : "stale",
@@ -47176,6 +48119,30 @@
         }
       }
     },
+    "The file couldn't be read." : {
+      "comment" : "Restore backup: file can't be opened",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Datei konnte nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier n’a pas pu être lu."
+          }
+        }
+      }
+    },
     "The Full Body Blast workout is a total body workout that targets all your major muscle groups. It's perfect for those who want to get a quick and effective workout in." : {
       "comment" : "fullBodyBlastInfo",
       "extractionState" : "manual",
@@ -47220,6 +48187,30 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’entraînement fractionné de haute intensité ne demande pas beaucoup de temps, mais essouffle tout le monde. Si tu as peu de temps mais veux bouger, c’est la séance idéale pour toi."
+          }
+        }
+      }
+    },
+    "The next workout of your plan." : {
+      "comment" : "Watch widget: gallery description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das nächste Training deines Plans."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El próximo entrenamiento de tu plan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La prochaine séance de ton programme."
           }
         }
       }
@@ -47548,6 +48539,30 @@
         }
       }
     },
+    "This backup was made by a newer version of TrainingLab. Update the app to restore it." : {
+      "comment" : "Restore backup: file from a newer app version",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Backup stammt aus einer neueren Version von TrainingLab. Aktualisiere die App, um es wiederherzustellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta copia de seguridad se hizo con una versión más reciente de TrainingLab. Actualiza la app para restaurarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette sauvegarde vient d’une version plus récente de TrainingLab. Mets l’app à jour pour la restaurer."
+          }
+        }
+      }
+    },
     "This balanced fitness plan provides a well-rounded approach to overall health and fitness. It includes a mix of strength, cardio, flexibility, and core work for comprehensive fitness development." : {
       "comment" : "Balanced Fitness infoText",
       "extractionState" : "manual",
@@ -47668,6 +48683,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce programme de force complet vise à développer une force fonctionnelle dans tous les grands groupes musculaires. Suis-le pour augmenter ta force générale et ton développement musculaire."
+          }
+        }
+      }
+    },
+    "This file is too large to be a TrainingLab backup." : {
+      "comment" : "Restore backup: file too large",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist zu groß für ein TrainingLab-Backup."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo es demasiado grande para ser una copia de seguridad de TrainingLab."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier est trop volumineux pour être une sauvegarde TrainingLab."
+          }
+        }
+      }
+    },
+    "This file isn't a TrainingLab backup." : {
+      "comment" : "Restore backup: wrong file",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist kein TrainingLab-Backup."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo no es una copia de seguridad de TrainingLab."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n’est pas une sauvegarde TrainingLab."
           }
         }
       }
@@ -48203,7 +49266,7 @@
       }
     },
     "Today's Workout" : {
-      "comment" : "App Intent title: today's suggestion",
+      "comment" : "Control Center: open today's workouts",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -50943,6 +52006,30 @@
         }
       }
     },
+    "Widgets on your watch face" : {
+      "comment" : "What's New 1.5: title, watch widgets",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets fürs Zifferblatt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets en la esfera"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Widgets sur le cadran"
+          }
+        }
+      }
+    },
     "With a slight bend in your elbows, open your arms until you feel a stretch in your chest." : {
       "comment" : "Exercise guide: Dumbbell Fly",
       "localizations" : {
@@ -51064,6 +52151,30 @@
         }
       }
     },
+    "With watchOS 27, your watch taps your wrist when a run, ride or swim moves into another heart rate zone, and the heart shows the zone's color." : {
+      "comment" : "What's New 1.5: detail, heart rate zone alerts on the watch",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit watchOS 27 tippt dir die Watch aufs Handgelenk, wenn du beim Laufen, Radfahren oder Schwimmen in eine andere Herzfrequenzzone wechselst, und das Herz zeigt die Farbe der Zone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con watchOS 27, el reloj te da un toque en la muñeca cuando al correr, pedalear o nadar pasas a otra zona de frecuencia cardiaca, y el corazón muestra el color de la zona."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec watchOS 27, ta montre te tapote le poignet quand tu passes dans une autre zone de fréquence cardiaque en course, à vélo ou en natation, et le cœur prend la couleur de la zone."
+          }
+        }
+      }
+    },
     "With your back against the pad, press the handles up until your arms are almost straight." : {
       "comment" : "Exercise guide: Machine Shoulder Press",
       "localizations" : {
@@ -51158,7 +52269,7 @@
       }
     },
     "Workout" : {
-      "comment" : "Watch: fallback workout name\nWorkout label",
+      "comment" : "Control Center: title of the pause/resume control\nWatch: fallback workout name\nWorkout label",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -51998,6 +53109,29 @@
         }
       }
     },
+    "Your last change couldn't be saved. Please try again. If this keeps happening, restart the app." : {
+      "comment" : "Alert message: a change couldn't be saved",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine letzte Änderung konnte nicht gesichert werden. Bitte versuche es erneut. Wenn das wieder passiert, starte die App neu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar tu último cambio. Inténtalo de nuevo. Si vuelve a pasar, reinicia la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta dernière modification n’a pas pu être enregistrée. Réessaie. Si cela se reproduit, redémarre l’app."
+          }
+        }
+      }
+    },
     "Your plans" : {
       "comment" : "Plans: plans you made, saved or started",
       "localizations" : {
@@ -52208,921 +53342,6 @@
         }
       }
     },
-    "Couldn't save" : {
-      "comment" : "Alert title: a change couldn't be saved",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht gesichert"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo guardar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Échec de l’enregistrement"
-          }
-        }
-      }
-    },
-    "Your last change couldn't be saved. Please try again. If this keeps happening, restart the app." : {
-      "comment" : "Alert message: a change couldn't be saved",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine letzte Änderung konnte nicht gesichert werden. Bitte versuche es erneut. Wenn das wieder passiert, starte die App neu."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo guardar tu último cambio. Inténtalo de nuevo. Si vuelve a pasar, reinicia la app."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ta dernière modification n’a pas pu être enregistrée. Réessaie. Si cela se reproduit, redémarre l’app."
-          }
-        }
-      }
-    },
-    "Heart rate zone %lld" : {
-      "comment" : "Live Activity: the watch's heart-rate zone, for VoiceOver",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Herzfrequenzzone %lld"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zona de frecuencia cardiaca %lld"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zone de fréquence cardiaque %lld"
-          }
-        }
-      }
-    },
-    "Next workout" : {
-      "comment" : "Watch widget: the next workout of a plan",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nächstes Training"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Próximo entrenamiento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prochaine séance"
-          }
-        }
-      }
-    },
-    "The next workout of your plan." : {
-      "comment" : "Watch widget: gallery description",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das nächste Training deines Plans."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El próximo entrenamiento de tu plan."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La prochaine séance de ton programme."
-          }
-        }
-      }
-    },
-    "Open TrainingLab on your iPhone" : {
-      "comment" : "Watch widget: nothing received from the iPhone yet",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffne TrainingLab auf deinem iPhone"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre TrainingLab en tu iPhone"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre TrainingLab sur ton iPhone"
-          }
-        }
-      }
-    },
-    "Set a goal on your iPhone" : {
-      "comment" : "Watch widget: the user has no weekly goals",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setze ein Ziel auf deinem iPhone"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fija un objetivo en tu iPhone"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixe un objectif sur ton iPhone"
-          }
-        }
-      }
-    },
-    "Start a plan on your iPhone" : {
-      "comment" : "Watch widget: no plan in progress",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Starte einen Plan auf deinem iPhone"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empieza un plan en tu iPhone"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Commence un programme sur ton iPhone"
-          }
-        }
-      }
-    },
-    "Opens today's workouts in TrainingLab." : {
-      "comment" : "Control Center: description of the Today's Workout control",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet die heutigen Trainings in TrainingLab."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre los entrenamientos de hoy en TrainingLab."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre les séances du jour dans TrainingLab."
-          }
-        }
-      }
-    },
-    "Pauses or resumes the workout running in TrainingLab." : {
-      "comment" : "Control Center: description of the pause/resume control",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausiert das laufende Training in TrainingLab oder setzt es fort."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausa o reanuda el entrenamiento en curso en TrainingLab."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Met en pause ou reprend la séance en cours dans TrainingLab."
-          }
-        }
-      }
-    },
-    "No workout" : {
-      "comment" : "Control Center: no workout is running",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Training"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin entrenamiento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucune séance"
-          }
-        }
-      }
-    },
-    "Pause or Resume Workout" : {
-      "comment" : "Control Center intent title",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Training pausieren oder fortsetzen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausar o reanudar entrenamiento"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mettre en pause ou reprendre la séance"
-          }
-        }
-      }
-    },
-    "Pauses the running workout, or resumes the paused one." : {
-      "comment" : "Control Center intent description",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausiert das laufende Training oder setzt das pausierte fort."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pausa el entrenamiento en curso o reanuda el pausado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Met en pause la séance en cours ou reprend celle en pause."
-          }
-        }
-      }
-    },
-    "Open Today's Workout" : {
-      "comment" : "Control Center intent title",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Heutiges Training öffnen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abrir el entrenamiento de hoy"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvrir la séance du jour"
-          }
-        }
-      }
-    },
-    "Opens TrainingLab on today's suggested workouts." : {
-      "comment" : "Control Center intent description",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Öffnet TrainingLab bei den heute vorgeschlagenen Trainings."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abre TrainingLab en los entrenamientos sugeridos para hoy."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ouvre TrainingLab sur les séances suggérées pour aujourd’hui."
-          }
-        }
-      }
-    },
-    "Back up all data" : {
-      "comment" : "Settings row: save everything as a backup file",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle Daten sichern"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copia de seguridad de todo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sauvegarder toutes les données"
-          }
-        }
-      }
-    },
-    "Restore from backup" : {
-      "comment" : "Settings row: read a backup file back in",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aus Backup wiederherstellen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurar desde copia de seguridad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurer une sauvegarde"
-          }
-        }
-      }
-    },
-    "Restore this backup?" : {
-      "comment" : "Restore backup: confirmation title",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Backup wiederherstellen?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Restaurar esta copia de seguridad?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurer cette sauvegarde ?"
-          }
-        }
-      }
-    },
-    "Backup from %@. Adds %@. Nothing on this iPhone is deleted or overwritten." : {
-      "comment" : "Restore backup: confirmation; the backup's date, then what it adds (\"12 workouts and 3 plans\")",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Backup vom %1$@. Fügt %2$@ hinzu. Auf diesem iPhone wird nichts gelöscht oder überschrieben."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copia de seguridad del %1$@. Añade %2$@. No se borra ni se sobrescribe nada en este iPhone."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sauvegarde du %1$@. Ajoute %2$@. Rien n’est supprimé ni remplacé sur cet iPhone."
-          }
-        }
-      }
-    },
-    "Backup from %@. Everything in it is already on this iPhone." : {
-      "comment" : "Restore backup: nothing to add; %@ is the backup's date",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Backup vom %@. Alles darin ist schon auf diesem iPhone."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copia de seguridad del %@. Todo su contenido ya está en este iPhone."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sauvegarde du %@. Tout son contenu est déjà sur cet iPhone."
-          }
-        }
-      }
-    },
-    "Restore with settings" : {
-      "comment" : "Restore backup: also restore the settings",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mit Einstellungen wiederherstellen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurar con ajustes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurer avec les réglages"
-          }
-        }
-      }
-    },
-    "Restore without settings" : {
-      "comment" : "Restore backup: keep this iPhone's settings",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ohne Einstellungen wiederherstellen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurar sin ajustes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurer sans les réglages"
-          }
-        }
-      }
-    },
-    "Restore settings" : {
-      "comment" : "Restore backup: only the settings, nothing else is new",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einstellungen wiederherstellen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurar ajustes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurer les réglages"
-          }
-        }
-      }
-    },
-    "Backup restored" : {
-      "comment" : "Restore backup: done",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Backup wiederhergestellt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copia de seguridad restaurada"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sauvegarde restaurée"
-          }
-        }
-      }
-    },
-    "Added %@." : {
-      "comment" : "Restore backup: what was added (\"12 workouts and 3 plans\")",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hinzugefügt: %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadido: %@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouté : %@."
-          }
-        }
-      }
-    },
-    "Settings restored." : {
-      "comment" : "Restore backup: the settings were restored too",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Einstellungen wiederhergestellt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes restaurados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Réglages restaurés."
-          }
-        }
-      }
-    },
-    "Nothing new to add." : {
-      "comment" : "Restore backup: everything was already here",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nichts Neues hinzuzufügen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay nada nuevo que añadir."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien de nouveau à ajouter."
-          }
-        }
-      }
-    },
-    "Couldn't read the backup" : {
-      "comment" : "Restore backup: error title",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Backup nicht lesbar"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo leer la copia de seguridad"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de lire la sauvegarde"
-          }
-        }
-      }
-    },
-    "This file isn't a TrainingLab backup." : {
-      "comment" : "Restore backup: wrong file",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Datei ist kein TrainingLab-Backup."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este archivo no es una copia de seguridad de TrainingLab."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce fichier n’est pas une sauvegarde TrainingLab."
-          }
-        }
-      }
-    },
-    "This backup was made by a newer version of TrainingLab. Update the app to restore it." : {
-      "comment" : "Restore backup: file from a newer app version",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dieses Backup stammt aus einer neueren Version von TrainingLab. Aktualisiere die App, um es wiederherzustellen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta copia de seguridad se hizo con una versión más reciente de TrainingLab. Actualiza la app para restaurarla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette sauvegarde vient d’une version plus récente de TrainingLab. Mets l’app à jour pour la restaurer."
-          }
-        }
-      }
-    },
-    "This file is too large to be a TrainingLab backup." : {
-      "comment" : "Restore backup: file too large",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Datei ist zu groß für ein TrainingLab-Backup."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este archivo es demasiado grande para ser una copia de seguridad de TrainingLab."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ce fichier est trop volumineux pour être une sauvegarde TrainingLab."
-          }
-        }
-      }
-    },
-    "The file couldn't be read." : {
-      "comment" : "Restore backup: file can't be opened",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Datei konnte nicht gelesen werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo leer el archivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le fichier n’a pas pu être lu."
-          }
-        }
-      }
-    },
-    "A backup holds your workouts, plans, history and settings, to bring them back on this or another iPhone; restoring one only adds what's missing. The history export is a CSV file with every set you logged, for a spreadsheet or another app. Restoring the preloaded content resets it to its original state without touching your own workouts. Deleting removes everything you created — your workout history stays." : {
-      "comment" : "Settings: data section footer",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein Backup enthält deine Trainings, Pläne, deinen Verlauf und deine Einstellungen, um sie auf diesem oder einem anderen iPhone zurückzuholen; beim Wiederherstellen wird nur ergänzt, was fehlt. Der Verlaufsexport ist eine CSV-Datei mit jedem protokollierten Satz, für eine Tabelle oder eine andere App. Das Wiederherstellen der vorinstallierten Inhalte setzt diese auf den Originalzustand zurück, ohne deine eigenen Trainings anzutasten. Beim Löschen wird alles entfernt, was du erstellt hast – dein Trainingsverlauf bleibt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una copia de seguridad guarda tus entrenamientos, planes, historial y ajustes para recuperarlos en este u otro iPhone; al restaurarla solo se añade lo que falta. La exportación del historial es un archivo CSV con cada serie registrada, para una hoja de cálculo u otra app. Restaurar el contenido precargado lo devuelve a su estado original sin tocar tus propios entrenamientos. Al borrar se elimina todo lo que has creado; tu historial de entrenamientos se conserva."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une sauvegarde contient tes séances, programmes, historique et réglages, pour les retrouver sur cet iPhone ou un autre ; la restaurer n’ajoute que ce qui manque. L’export de l’historique est un fichier CSV avec chaque série enregistrée, pour un tableur ou une autre app. Restaurer le contenu préchargé le remet dans son état d’origine sans toucher à tes propres séances. Supprimer efface tout ce que tu as créé ; ton historique d’entraînement est conservé."
-          }
-        }
-      }
-    },
-    "%lld history entries" : {
-      "comment" : "Restore backup: number of workout history entries",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Eintrag im Verlauf"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld Einträge im Verlauf"
-                }
-              }
-            }
-          }
-        },
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld history entry"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld history entries"
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld entrada del historial"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld entradas del historial"
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld entrée d’historique"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "%lld entrées d’historique"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Widgets on your watch face" : {
-      "comment" : "What's New 1.5: title, watch widgets",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Widgets fürs Zifferblatt"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Widgets en la esfera"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Widgets sur le cadran"
-          }
-        }
-      }
-    },
-    "See this week's goals and your plan's next workout on your watch face and in the Smart Stack." : {
-      "comment" : "What's New 1.5: detail, watch widgets",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sieh die Ziele dieser Woche und das nächste Workout deines Plans auf dem Zifferblatt und im Smart Stack."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Consulta los objetivos de esta semana y el próximo entrenamiento de tu plan en la esfera y en la pila inteligente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vois les objectifs de la semaine et la prochaine séance de ton programme sur le cadran et dans la pile intelligente."
-          }
-        }
-      }
-    },
     "Zone alerts on your watch" : {
       "comment" : "What's New 1.5: title, heart rate zone alerts on the watch",
       "extractionState" : "manual",
@@ -53147,122 +53366,1522 @@
         }
       }
     },
-    "With watchOS 27, your watch taps your wrist when a run, ride or swim moves into another heart rate zone, and the heart shows the zone's color." : {
-      "comment" : "What's New 1.5: detail, heart rate zone alerts on the watch",
+    "New styles" : {
+      "comment" : "What's New 1.5: title, new and recolored styles",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit watchOS 27 tippt dir die Watch aufs Handgelenk, wenn du beim Laufen, Radfahren oder Schwimmen in eine andere Herzfrequenzzone wechselst, und das Herz zeigt die Farbe der Zone."
+            "value" : "Neue Stile"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Con watchOS 27, el reloj te da un toque en la muñeca cuando al correr, pedalear o nadar pasas a otra zona de frecuencia cardiaca, y el corazón muestra el color de la zona."
+            "value" : "Nuevos estilos"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avec watchOS 27, ta montre te tapote le poignet quand tu passes dans une autre zone de fréquence cardiaque en course, à vélo ou en natation, et le cœur prend la couleur de la zone."
+            "value" : "Nouveaux styles"
           }
         }
       }
     },
-    "Control Center" : {
-      "comment" : "What's New 1.5: title, Control Center controls",
+    "Neon and Pistachio are new, and Clay, Ocean and Indigo have fresher colors. Earth is gone; if you used it, you now see Clay. In Settings, under Appearance." : {
+      "comment" : "What's New 1.5: detail, new and recolored styles",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kontrollzentrum"
+            "value" : "Neon und Pistazie sind neu, und Terrakotta, Ozean und Indigo haben frischere Farben. Erde gibt es nicht mehr; stattdessen siehst du jetzt Terrakotta. In den Einstellungen unter Darstellung."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Centro de control"
+            "value" : "Neón y Pistacho son nuevos, y Terracota, Océano e Índigo tienen colores más frescos. Tierra ya no está; en su lugar verás Terracota. En Ajustes, en Apariencia."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Centre de contrôle"
+            "value" : "Néon et Pistache sont nouveaux, et Terre cuite, Océan et Indigo ont des couleurs plus fraîches. Terre n’existe plus ; à sa place, tu vois Terre cuite. Dans Réglages, sous Apparence."
           }
         }
       }
     },
-    "Open today's workout, or pause and resume a running workout, from Control Center, the Lock Screen or the Action button." : {
-      "comment" : "What's New 1.5: detail, Control Center controls",
-      "extractionState" : "manual",
+    "Got it" : {
+      "comment" : "Workout summary: dismisses the recovery tip for good",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffne das heutige Workout oder pausiere ein laufendes Workout und setze es fort – im Kontrollzentrum, auf dem Sperrbildschirm oder mit der Aktionstaste."
+            "value" : "Verstanden"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre el entrenamiento de hoy, o pausa y reanuda un entrenamiento en curso, desde el centro de control, la pantalla bloqueada o el botón de acción."
+            "value" : "Entendido"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ouvre la séance du jour, ou mets en pause et reprends une séance en cours, depuis le centre de contrôle, l’écran verrouillé ou le bouton Action."
+            "value" : "Compris"
           }
         }
       }
     },
-    "Backup and restore" : {
-      "comment" : "What's New 1.5: title, backup and restore",
-      "extractionState" : "manual",
+    "Recovery tip" : {
+      "comment" : "Workout summary: title of a one-time tip card",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sichern und Wiederherstellen"
+            "value" : "Erholungstipp"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copia de seguridad"
+            "value" : "Consejo de recuperación"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sauvegarde et restauration"
+            "value" : "Conseil de récupération"
           }
         }
       }
     },
-    "Save all your workouts, plans and history in one file, and bring them back on any iPhone. In Settings, under Data." : {
-      "comment" : "What's New 1.5: detail, backup and restore",
-      "extractionState" : "manual",
+    "Studies show that an ice bath or cold plunge right after lifting reduces muscle and strength gains. If you use them, keep them away from your strength sessions." : {
+      "comment" : "Workout summary: tip about cold-water immersion after strength training",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sichere alle Workouts, Pläne und den Verlauf in einer Datei und hol sie auf jedem iPhone zurück. In den Einstellungen unter „Daten“."
+            "value" : "Studien zeigen: Ein Eisbad oder Kältebad direkt nach dem Krafttraining verringert die Muskel- und Kraftzuwächse. Wenn du sie nutzt, halte sie von deinen Krafteinheiten fern."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guarda todos tus entrenamientos, planes e historial en un archivo y recupéralos en cualquier iPhone. En Ajustes, en Datos."
+            "value" : "Los estudios muestran que un baño de hielo o de agua fría justo después de entrenar fuerza reduce las ganancias de músculo y fuerza. Si los usas, mantenlos alejados de tus entrenamientos de fuerza."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistre toutes tes séances, tes programmes et ton historique dans un fichier, et récupère-les sur n’importe quel iPhone. Dans Réglages, sous Données."
+            "value" : "Des études montrent qu’un bain glacé ou une immersion en eau froide juste après la musculation réduit les gains de muscle et de force. Si tu en prends, éloigne-les de tes séances de musculation."
+          }
+        }
+      }
+    },
+    "Readiness" : {
+      "comment" : "Siri / Shortcuts: today's readiness score",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsbereitschaft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forme du jour"
+          }
+        }
+      }
+    },
+    "Tells you how ready you are to train today, from 0 to 100." : {
+      "comment" : "Shortcuts: readiness action",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sagt dir, wie bereit du heute fürs Training bist, von 0 bis 100."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te dice cuánto te has recuperado para entrenar hoy, de 0 a 100."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te dit à quel point tu as récupéré pour t’entraîner aujourd’hui, de 0 à 100."
+          }
+        }
+      }
+    },
+    "There isn't enough data for a score today. Rough estimate: %@." : {
+      "comment" : "Siri: readiness without enough data, with the recovery band",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für einen Wert gibt es heute nicht genug Daten. Grobe Einschätzung: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy no hay datos suficientes para una puntuación. Estimación aproximada: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a pas assez de données pour un score aujourd’hui. Estimation approximative : %@."
+          }
+        }
+      }
+    },
+    "Your recovery is %lld out of 100: %@." : {
+      "comment" : "Siri: readiness score and recovery band",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Erholung liegt bei %lld von 100: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu recuperación es de %lld sobre 100: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta récupération est de %lld sur 100 : %@."
+          }
+        }
+      }
+    },
+    "your check-in" : {
+      "comment" : "Recovery signal in a list",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "deinem Check-in"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tu registro de hoy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ton bilan du jour"
+          }
+        }
+      }
+    },
+    "You rated it %d of 5" : {
+      "comment" : "Recovery factor detail: an answer of the check-in",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von dir mit %d von 5 bewertet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu valoración: %d de 5"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta note : %d sur 5"
+          }
+        }
+      }
+    },
+    "Muscle freshness" : {
+      "comment" : "Recovery factor: 5 means no soreness",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muskelfrische"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frescura muscular"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fraîcheur musculaire"
+          }
+        }
+      }
+    },
+    "Energy" : {
+      "comment" : "Recovery factor: how energetic the user feels",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energie"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energía"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Énergie"
+          }
+        }
+      }
+    },
+    "How did you sleep?" : {
+      "comment" : "Check-in question",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie hast du geschlafen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo has dormido?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment as-tu dormi ?"
+          }
+        }
+      }
+    },
+    "Badly" : {
+      "comment" : "Check-in: worst sleep",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlecht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mal"
+          }
+        }
+      }
+    },
+    "Very well" : {
+      "comment" : "Check-in: best sleep",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sehr gut"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy bien"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très bien"
+          }
+        }
+      }
+    },
+    "How do your muscles feel?" : {
+      "comment" : "Check-in question",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie fühlen sich deine Muskeln an?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo sientes los músculos?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment sont tes muscles ?"
+          }
+        }
+      }
+    },
+    "Very sore" : {
+      "comment" : "Check-in: worst soreness",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starker Muskelkater"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muchas agujetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Très courbaturés"
+          }
+        }
+      }
+    },
+    "Not sore" : {
+      "comment" : "Check-in: no soreness",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Muskelkater"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin agujetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de courbatures"
+          }
+        }
+      }
+    },
+    "How much energy do you have?" : {
+      "comment" : "Check-in question",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie viel Energie hast du?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cuánta energía tienes?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combien d’énergie as-tu ?"
+          }
+        }
+      }
+    },
+    "Lots" : {
+      "comment" : "Check-in: highest energy",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Viel"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mucha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beaucoup"
+          }
+        }
+      }
+    },
+    "Your answers count toward today's recovery score and stay on this iPhone." : {
+      "comment" : "Check-in footer",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Antworten fließen in den heutigen Erholungswert ein und bleiben auf diesem iPhone."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus respuestas cuentan para la puntuación de recuperación de hoy y se quedan en este iPhone."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tes réponses comptent pour le score de récupération du jour et restent sur cet iPhone."
+          }
+        }
+      }
+    },
+    "Check-in" : {
+      "comment" : "Screen title: how the user feels today",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de hoy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilan du jour"
+          }
+        }
+      }
+    },
+    "How do you feel today?" : {
+      "comment" : "Recovery card: opens the check-in",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie fühlst du dich heute?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo te sientes hoy?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment te sens-tu aujourd’hui ?"
+          }
+        }
+      }
+    },
+    "Change check-in" : {
+      "comment" : "Recovery card: edit today's check-in",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check-in ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el registro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le bilan"
+          }
+        }
+      }
+    },
+    "%@, last 8 weeks" : {
+      "comment" : "Progress: title of a muscle's weekly sets chart, e.g. 'Chest, last 8 weeks'",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, letzte 8 Wochen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, últimas 8 semanas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, 8 dernières semaines"
+          }
+        }
+      }
+    },
+    "Sets per muscle this week" : {
+      "comment" : "Progress: section header",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sätze pro Muskel diese Woche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Series por músculo esta semana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries par muscle cette semaine"
+          }
+        }
+      }
+    },
+    "Working sets only. A set counts half for muscles that just help. The shaded band, 10 to 20 sets a week, is common when training for muscle; fewer sets still work." : {
+      "comment" : "Progress: how sets per muscle are counted",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur Arbeitssätze. Für Muskeln, die nur mithelfen, zählt ein Satz halb. Der getönte Bereich, 10 bis 20 Sätze pro Woche, ist beim Muskelaufbau üblich; auch weniger Sätze wirken."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo series de trabajo. Una serie cuenta la mitad para los músculos que solo ayudan. La franja sombreada, de 10 a 20 series por semana, es habitual para ganar músculo; con menos series también se progresa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries de travail uniquement. Une série compte pour moitié pour les muscles qui ne font qu’aider. La bande ombrée, de 10 à 20 séries par semaine, est courante pour prendre du muscle ; moins de séries fonctionnent aussi."
+          }
+        }
+      }
+    },
+    "No new best since %@" : {
+      "comment" : "Progress: plateau row, with a date like 'Nov 12'",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine neue Bestleistung seit %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin nueva marca desde el %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de nouveau record depuis le %@"
+          }
+        }
+      }
+    },
+    "Shows it in the chart above" : {
+      "comment" : "Progress: plateau row a11y",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt sie im Diagramm darüber"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo muestra en el gráfico de arriba"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’affiche dans le graphique au-dessus"
+          }
+        }
+      }
+    },
+    "Plateaus" : {
+      "comment" : "Progress: exercises without a recent best",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plateaus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estancamientos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plateaux"
+          }
+        }
+      }
+    },
+    "Trained at least 3 times in the last 4 weeks without a better estimated 1RM. Other reps, another set or a lighter week can help." : {
+      "comment" : "Progress: what a plateau is",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den letzten 4 Wochen mindestens 3-mal trainiert, ohne besseres geschätztes 1RM. Andere Wiederholungszahlen, ein weiterer Satz oder eine leichtere Woche können helfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrenados al menos 3 veces en las últimas 4 semanas sin mejorar el 1RM estimado. Pueden ayudar otras repeticiones, una serie más o una semana más ligera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Travaillés au moins 3 fois ces 4 dernières semaines sans meilleur 1RM estimé. D’autres répétitions, une série de plus ou une semaine plus légère peuvent aider."
+          }
+        }
+      }
+    },
+    "Load" : {
+      "comment" : "Progress: weekly training load axis",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belastung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carga"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge"
+          }
+        }
+      }
+    },
+    "Weekly training load" : {
+      "comment" : "Progress: section header",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trainingsbelastung pro Woche"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carga de entrenamiento semanal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Charge d’entraînement par semaine"
+          }
+        }
+      }
+    },
+    "Minutes times effort, from all your workouts, including other apps'. Several rising weeks in a row are a good time for an easier one." : {
+      "comment" : "Progress: what training load is",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minuten mal Anstrengung, aus all deinen Workouts, auch aus anderen Apps. Steigt sie mehrere Wochen in Folge, ist eine leichtere Woche sinnvoll."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutos por esfuerzo, de todos tus entrenamientos, también los de otras apps. Si sube varias semanas seguidas, es buen momento para una más suave."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minutes multipliées par l’effort, pour toutes tes séances, y compris celles d’autres apps. Après plusieurs semaines de hausse, une semaine plus légère est bienvenue."
+          }
+        }
+      }
+    },
+    "Show less" : {
+      "comment" : "Progress: collapse the muscle list",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weniger zeigen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar menos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher moins"
+          }
+        }
+      }
+    },
+    "Import from Strong or Hevy (Beta)" : {
+      "comment" : "Settings row: read another app's exported history",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Strong oder Hevy importieren (Beta)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar de Strong o Hevy (beta)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer depuis Strong ou Hevy (bêta)"
+          }
+        }
+      }
+    },
+    "Import" : {
+      "comment" : "History import: title and confirm button",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importer"
+          }
+        }
+      }
+    },
+    "Couldn't import the file" : {
+      "comment" : "History import: error title",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datei konnte nicht importiert werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo importar el archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’importer le fichier"
+          }
+        }
+      }
+    },
+    "This isn't a workout export from Strong or Hevy. Export your workouts there as a CSV file, with the app set to English." : {
+      "comment" : "History import: wrong file",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist kein Workout-Export aus Strong oder Hevy. Exportiere deine Workouts dort als CSV-Datei, mit der App auf Englisch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo no es una exportación de entrenamientos de Strong o Hevy. Exporta allí tus entrenamientos como archivo CSV, con la app en inglés."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier n’est pas un export de séances de Strong ou Hevy. Exporte tes séances depuis cette app en fichier CSV, avec l’app réglée en anglais."
+          }
+        }
+      }
+    },
+    "This file is too large to import." : {
+      "comment" : "History import: file too large",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Datei ist zu groß zum Importieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este archivo es demasiado grande para importarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier est trop volumineux pour être importé."
+          }
+        }
+      }
+    },
+    "There are no workouts in this file." : {
+      "comment" : "History import: nothing in the file",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Datei sind keine Workouts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay entrenamientos en este archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce fichier ne contient aucune séance."
+          }
+        }
+      }
+    },
+    "Matched exercises" : {
+      "comment" : "History import: exercises found here",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zugeordnete Übungen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejercicios asignados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exercices associés"
+          }
+        }
+      }
+    },
+    "Workouts imported" : {
+      "comment" : "History import: done",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workouts importiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrenamientos importados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séances importées"
+          }
+        }
+      }
+    },
+    "From" : {
+      "comment" : "History import: the app the file comes from",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depuis"
+          }
+        }
+      }
+    },
+    "New workouts" : {
+      "comment" : "History import: number of workouts to add",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Workouts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrenamientos nuevos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelles séances"
+          }
+        }
+      }
+    },
+    "Already in your history" : {
+      "comment" : "History import: number of workouts skipped",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schon in deinem Verlauf"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya en tu historial"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà dans ton historique"
+          }
+        }
+      }
+    },
+    "Unreadable rows" : {
+      "comment" : "History import: number of lines left out",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht lesbare Zeilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filas ilegibles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lignes illisibles"
+          }
+        }
+      }
+    },
+    "Importing only adds. Nothing in your history is deleted or changed." : {
+      "comment" : "History import: footer",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Import wird nur hinzugefügt. In deinem Verlauf wird nichts gelöscht oder geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La importación solo añade. No se borra ni se cambia nada de tu historial."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’import ne fait qu’ajouter. Rien n’est supprimé ni modifié dans ton historique."
+          }
+        }
+      }
+    },
+    "The file doesn't say which unit its weights are in. Choose the one you used in %@." : {
+      "comment" : "History import: weight unit question; %@ is the other app's name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Datei steht nicht, in welcher Einheit die Gewichte sind. Wähle die, die du in %@ benutzt hast."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo no indica en qué unidad están los pesos. Elige la que usabas en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier n’indique pas l’unité des poids. Choisis celle que tu utilisais dans %@."
+          }
+        }
+      }
+    },
+    "Use all suggestions" : {
+      "comment" : "History import: take every suggested exercise",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Vorschläge übernehmen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar todas las sugerencias"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser toutes les suggestions"
+          }
+        }
+      }
+    },
+    "Please check" : {
+      "comment" : "History import: exercises without a clear match",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte prüfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para revisar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À vérifier"
+          }
+        }
+      }
+    },
+    "These are added as your own exercises. Tap one to use an exercise from the library instead, so its history continues there." : {
+      "comment" : "History import: footer under the exercises to check",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese werden als eigene Übungen hinzugefügt. Tippe auf eine, um stattdessen eine Übung aus der Bibliothek zu nehmen; ihr Verlauf geht dann dort weiter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos se añaden como ejercicios propios. Toca uno para usar en su lugar un ejercicio de la biblioteca; así su historial continúa allí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils sont ajoutés comme tes propres exercices. Touche l’un d’eux pour utiliser plutôt un exercice de la bibliothèque : son historique continuera là."
+          }
+        }
+      }
+    },
+    "Choose exercise" : {
+      "comment" : "History import: pick from the library",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung auswählen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir ejercicio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir un exercice"
+          }
+        }
+      }
+    },
+    "Keep as my own exercise" : {
+      "comment" : "History import: add the exercise under its name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als eigene Übung behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantener como ejercicio propio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder comme exercice perso"
+          }
+        }
+      }
+    },
+    "My own exercise" : {
+      "comment" : "History import: the exercise is added under its own name",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eigene Übung"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejercicio propio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exercice perso"
+          }
+        }
+      }
+    },
+    "Similar: %@" : {
+      "comment" : "History import: a suggested exercise",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ähnlich: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Similar: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Similaire : %@"
+          }
+        }
+      }
+    },
+    "Readiness and recovery are calculated from signals like heart-rate variability, resting heart rate, sleep, training load and your own check-in. These signals are noisy and vary between individuals, so the results are approximate indicators — not clinical measurements — and may be inaccurate." : {
+      "comment" : "Disclaimer body",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness und Erholung werden aus Signalen wie Herzfrequenzvariabilität, Ruhepuls, Schlaf, Trainingslast und deinem eigenen Check-in berechnet. Diese Signale sind störanfällig und individuell verschieden – die Ergebnisse sind daher ungefähre Anhaltspunkte, keine klinischen Messwerte, und können ungenau sein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La preparación y la recuperación se calculan a partir de señales como la variabilidad de la frecuencia cardiaca, la frecuencia cardiaca en reposo, el sueño, la carga de entrenamiento y tu propio check-in. Estas señales tienen ruido y varían entre personas, por lo que los resultados son indicadores aproximados, no mediciones clínicas, y pueden ser inexactos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La forme du jour et la récupération sont calculées à partir de signaux comme la variabilité de la fréquence cardiaque, la fréquence cardiaque au repos, le sommeil, la charge d’entraînement et ton propre check-in. Ces signaux sont bruités et varient d’une personne à l’autre : les résultats sont donc des indicateurs approximatifs — pas des mesures cliniques — et peuvent être inexacts."
+          }
+        }
+      }
+    },
+    "Readiness without a watch" : {
+      "comment" : "What's New in 1.5",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readiness ohne Watch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparación sin reloj"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forme du jour sans montre"
+          }
+        }
+      }
+    },
+    "Rate your sleep, muscles and energy in For You, and today's score and workout take it into account. You can also ask Siri for your readiness." : {
+      "comment" : "What's New in 1.5",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewerte in „Für dich“ Schlaf, Muskeln und Energie, und dein heutiger Wert und dein Workout richten sich danach. Du kannst auch Siri nach deiner Readiness fragen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Valora tu sueño, tus músculos y tu energía en Para ti, y la puntuación y el entrenamiento de hoy lo tendrán en cuenta. También puedes preguntar a Siri por tu preparación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Note ton sommeil, tes muscles et ton énergie dans Pour toi : ton score et ta séance du jour en tiennent compte. Tu peux aussi demander ta forme du jour à Siri."
+          }
+        }
+      }
+    },
+    "More in Progress" : {
+      "comment" : "What's New in 1.5",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr im Fortschritt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más en Progreso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progression plus complète"
+          }
+        }
+      }
+    },
+    "See your sets per muscle each week, exercises that have stalled, your weekly training load, your records and your body weight." : {
+      "comment" : "What's New in 1.5",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sieh deine Sätze pro Muskel und Woche, Übungen ohne Fortschritt, deine wöchentliche Trainingsbelastung, deine Rekorde und dein Körpergewicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consulta tus series por músculo cada semana, los ejercicios estancados, tu carga de entrenamiento semanal, tus récords y tu peso corporal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retrouve tes séries par muscle chaque semaine, les exercices qui stagnent, ta charge d’entraînement hebdomadaire, tes records et ton poids."
+          }
+        }
+      }
+    },
+    "Warm-up weights" : {
+      "comment" : "What's New in 1.5",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aufwärmgewichte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pesos de calentamiento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poids d’échauffement"
+          }
+        }
+      }
+    },
+    "Tap Warm-up before your first set, and the app fills in the weight and reps, step by step up to your working weight." : {
+      "comment" : "What's New in 1.5",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe vor dem ersten Satz auf „Aufwärmen“, und die App trägt Gewicht und Wiederholungen ein, Schritt für Schritt bis zu deinem Arbeitsgewicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca Calentamiento antes de la primera serie y la app rellena el peso y las repeticiones, paso a paso hasta tu peso de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touche Échauffement avant ta première série : l’app remplit le poids et les répétitions, étape par étape jusqu’à ton poids de travail."
+          }
+        }
+      }
+    },
+    "Import and backup" : {
+      "comment" : "What's New in 1.5",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import und Backup"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importación y copia de seguridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import et sauvegarde"
+          }
+        }
+      }
+    },
+    "Bring your history over from Strong or Hevy, or save everything in one file and restore it on any iPhone. In Settings, under Data." : {
+      "comment" : "What's New in 1.5",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hol deinen Verlauf aus Strong oder Hevy, oder sichere alles in einer Datei und stell es auf jedem iPhone wieder her. In den Einstellungen unter „Daten“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trae tu historial de Strong o Hevy, o guarda todo en un archivo y restáuralo en cualquier iPhone. En Ajustes, en Datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récupère ton historique depuis Strong ou Hevy, ou enregistre tout dans un fichier et restaure-le sur n’importe quel iPhone. Dans Réglages, sous Données."
           }
         }
       }

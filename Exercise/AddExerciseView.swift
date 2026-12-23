@@ -154,17 +154,19 @@ struct AddExerciseView: View {
             })
             
             .navigationTitle("Add Exercise")
-#if os(iOS) || os(watchOS) || os(tvOS)
-            .navigationBarItems(
-                leading: Button("Cancel") {
-                    showAddExerciseView = false
-                }, trailing: Button("Save") {
-                    ExerciseItemManager.addItem(fromDummy: addExerciseDummy, in: modelContext)
-                    showAddExerciseView = false
-                })
-#else
-            
-#endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") {
+                        showAddExerciseView = false
+                    }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        ExerciseItemManager.addItem(fromDummy: addExerciseDummy, in: modelContext)
+                        showAddExerciseView = false
+                    }
+                }
+            }
         }
     }
     

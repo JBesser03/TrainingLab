@@ -49,6 +49,18 @@ enum WhatsNew {
     }
 
     private static var allItems: [Item] { [
+        Item(symbol: "face.smiling",
+             title: "Readiness without a watch",
+             detail: "Rate your sleep, muscles and energy in For You, and today's score and workout take it into account. You can also ask Siri for your readiness."),
+        Item(symbol: "chart.bar.xaxis",
+             title: "More in Progress",
+             detail: "See your sets per muscle each week, exercises that have stalled, your weekly training load, your records and your body weight."),
+        Item(symbol: "flame",
+             title: "Warm-up weights",
+             detail: "Tap Warm-up before your first set, and the app fills in the weight and reps, step by step up to your working weight."),
+        Item(symbol: "square.and.arrow.down.on.square",
+             title: "Import and backup",
+             detail: "Bring your history over from Strong or Hevy, or save everything in one file and restore it on any iPhone. In Settings, under Data."),
         Item(symbol: "applewatch.watchface",
              title: "Widgets on your watch face",
              detail: "See this week's goals and your plan's next workout on your watch face and in the Smart Stack."),
@@ -59,9 +71,12 @@ enum WhatsNew {
         Item(symbol: "switch.2",
              title: "Control Center",
              detail: "Open today's workout, or pause and resume a running workout, from Control Center, the Lock Screen or the Action button."),
-        Item(symbol: "externaldrive.badge.checkmark",
-             title: "Backup and restore",
-             detail: "Save all your workouts, plans and history in one file, and bring them back on any iPhone. In Settings, under Data."),
+        Item(symbol: "gauge.with.dots.needle.67percent",
+             title: "Effort in Apple Health",
+             detail: "How hard a workout felt, rated from 1 to 10 on its summary, now also goes to Apple Health and the Fitness app."),
+        Item(symbol: "paintpalette",
+             title: "New styles",
+             detail: "Neon and Pistachio are new, and Clay, Ocean and Indigo have fresher colors. Earth is gone; if you used it, you now see Clay. In Settings, under Appearance."),
     ] }
 }
 

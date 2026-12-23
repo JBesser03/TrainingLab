@@ -62,25 +62,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TrainingLab speichert deine abgeschlossenen Workouts mit Herzfrequenz, Energie und Distanz in Apple Health."
+            "value" : "TrainingLab speichert deine abgeschlossenen Workouts mit Herzfrequenz, Energie, Distanz und Anstrengung in Apple Health."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "TrainingLab saves your completed workouts and their heart-rate, energy and distance to Apple Health."
+            "value" : "TrainingLab saves your completed workouts and their heart-rate, energy, distance and effort rating to Apple Health."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TrainingLab guarda tus entrenamientos completados con su frecuencia cardiaca, energía y distancia en Apple Health."
+            "value" : "TrainingLab guarda tus entrenamientos completados con su frecuencia cardiaca, energía, distancia y esfuerzo en Apple Health."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "TrainingLab enregistre tes séances terminées avec leur fréquence cardiaque, leur énergie et leur distance dans Apple Health."
+            "value" : "TrainingLab enregistre tes séances terminées avec leur fréquence cardiaque, leur énergie, leur distance et leur effort dans Apple Health."
           }
         }
       }

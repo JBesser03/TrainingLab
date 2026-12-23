@@ -150,6 +150,11 @@ class SettingsManager: ObservableObject {
         }
     }
 
+    /// The rest timer a new install starts with. Rests over 60 s give a
+    /// little more muscle growth, and nothing measurable is gained beyond
+    /// about 90 s (Singer et al. 2024, Bayesian meta-analysis).
+    nonisolated static let newInstallRestSeconds = 90
+
     /// Rest between the sets of a strength workout; 0 = no rest timer.
     @Published var restTimerSeconds: Int = 0 {
         didSet { userDefaults.set(restTimerSeconds, forKey: "restTimerSeconds") }
@@ -234,7 +239,7 @@ class SettingsManager: ObservableObject {
     }
 }
 
-/// The home screen icon: the style's (`AppIcon-Earth` and so on, Icon
+/// The home screen icon: the style's (`AppIcon-Clay` and so on, Icon
 /// Composer files registered as alternate icons) with "App icon in style
 /// colors" on, otherwise the primary one (`AppIcon`, warm white, also the App
 /// Store's and the watch's). iOS tells the user each time it changes.

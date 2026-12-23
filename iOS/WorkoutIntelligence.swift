@@ -79,6 +79,7 @@ struct RecoveryInputs {
     var restingHRHistory: [Double] = [] // bpm, one value per earlier day
     var sleepHoursLastNight: Double?
     var sleepHistory: [Double] = []   // hours asleep per earlier night; 0 = not tracked
+    var checkIn: MorningCheckIn?      // today's answers, when given
     var acuteLoad: Double = 0         // session-RPE load (minutes × effort), last 7 days
     var chronicLoad: Double?          // mean weekly load over the 3 weeks before; nil until there's enough history
 
@@ -98,6 +99,12 @@ enum HRVMetric {
 /// actually available rather than just how many.
 enum RecoverySignal: CaseIterable {
     case hrv, restingHeartRate, sleep, trainingLoad
+    /// The user's own answers (`MorningCheckIn`). Enough on its own for a
+    /// score: they were asked how they feel today and said so.
+    case checkIn
+
+    /// The ones measured or logged without asking.
+    static let automatic: Set<RecoverySignal> = [.hrv, .restingHeartRate, .sleep, .trainingLoad]
 
     var weight: Double {
         switch self {
@@ -105,6 +112,7 @@ enum RecoverySignal: CaseIterable {
         case .restingHeartRate: return 0.25
         case .sleep:            return 0.25
         case .trainingLoad:     return 0.15
+        case .checkIn:          return 0.5
         }
     }
 
@@ -115,6 +123,7 @@ enum RecoverySignal: CaseIterable {
         case .restingHeartRate: return NSLocalizedString("resting heart rate", comment: "Recovery signal in a list")
         case .sleep:            return NSLocalizedString("sleep", comment: "Recovery signal in a list")
         case .trainingLoad:     return NSLocalizedString("training load", comment: "Recovery signal in a list")
+        case .checkIn:          return NSLocalizedString("your check-in", comment: "Recovery signal in a list")
         }
     }
 }
@@ -132,7 +141,7 @@ struct RecoveryEstimate {
     var readiness: Double { Double(score) / 100.0 }
 
     /// 0…1: how much of the model's evidence was available.
-    var confidence: Double { signals.reduce(0) { $0 + $1.weight } }
+    var confidence: Double { min(signals.reduce(0) { $0 + $1.weight }, 1) }
 
     /// Below this, the UI flags the score as a rough estimate.
     static let lowConfidenceThreshold = 0.5
@@ -150,8 +159,8 @@ enum TodayRecovery {
     }
 
     /// True when today's recovery is low and the estimate is confident —
-    /// built on heart-rate variability, resting heart rate or sleep, not on
-    /// training load alone, since it lowers every lift's weight. False
+    /// built on heart-rate variability, resting heart rate, sleep or the
+    /// user's check-in, not on training load alone, since it lowers every lift's weight. False
     /// without an estimate from today.
     static func isLow(now: Date = .now, calendar: Calendar = .current) -> Bool {
         guard let latest, calendar.isDate(latest.at, inSameDayAs: now),
@@ -183,6 +192,8 @@ enum RecoveryEstimator {
     static let defaultSleepTarget = 7.5
     /// Nights shorter than this are almost always a watch taken off, not a night.
     static let minTrackedNightHours = 3.0
+    /// The most the training-load ratio can take off the score.
+    static let maxLoadPenalty = 10.0
 
     static func estimate(from inputs: RecoveryInputs) -> RecoveryEstimate {
         var score = 75.0
@@ -243,19 +254,45 @@ enum RecoveryEstimator {
                 systemImage: "moon.zzz.fill"))
         }
 
+        // Check-in — what the user said about today. Sleep they rated only
+        // counts when Health has no night to go by.
+        if let checkIn = inputs.checkIn {
+            signals.insert(.checkIn)
+            func add(_ answer: Int, _ range: (worst: Double, best: Double), _ label: String, _ symbol: String) {
+                let impact = MorningCheckIn.points(answer, range)
+                score += impact
+                factors.append(RecoveryFactor(
+                    label: label,
+                    detail: String(format: NSLocalizedString("You rated it %d of 5", comment: "Recovery factor detail: an answer of the check-in"), answer),
+                    impact: impact, systemImage: symbol))
+            }
+            if let sleep = checkIn.sleepQuality, inputs.sleepHoursLastNight == nil {
+                add(sleep, MorningCheckIn.sleepPoints,
+                    NSLocalizedString("Sleep", comment: "Recovery factor"), "bed.double.fill")
+            }
+            add(checkIn.freshness, MorningCheckIn.freshnessPoints,
+                NSLocalizedString("Muscle freshness", comment: "Recovery factor: 5 means no soreness"), "figure.cooldown")
+            add(checkIn.energy, MorningCheckIn.energyPoints,
+                NSLocalizedString("Energy", comment: "Recovery factor: how energetic the user feels"), "bolt.fill")
+        }
+
         // Training load — acute:chronic workload ratio (last 7 days vs your
-        // usual week). Above ~1.3 the risk of overreaching climbs; above 1.5
-        // it's a spike.
+        // usual week). Above ~1.3 the load is ramping up; above 1.5 it's a
+        // spike. Deliberately a small signal (at most `maxLoadPenalty`): the
+        // ratio's link to injury is modest and varies widely between studies
+        // (2026 multilevel meta-analysis, team sports), and its authors advise
+        // using it only next to recovery measures — so it never outweighs
+        // HRV, resting heart rate or sleep, and is never framed as injury risk.
         if let chronic = inputs.chronicLoad, chronic > 0 {
             signals.insert(.trainingLoad)
             let acwr = inputs.acuteLoad / chronic
             let impact: Double
             let detail: String
             if acwr >= 1.5 {
-                impact = -min(8 + (acwr - 1.5) * 24.0, 20)
+                impact = -min(5 + (acwr - 1.5) * 12.5, Self.maxLoadPenalty)
                 detail = NSLocalizedString("Recent load is spiking", comment: "Load factor detail")
             } else if acwr > 1.3 {
-                impact = -(acwr - 1.3) * 40.0
+                impact = -(acwr - 1.3) * 25.0
                 detail = NSLocalizedString("Load is ramping up quickly", comment: "Load factor detail")
             } else if acwr < 0.8 {
                 impact = 4
@@ -366,6 +403,13 @@ struct RecoveryMetricsProvider {
     /// there. The HealthKit queries below still run concurrently.
     @MainActor
     func loadInputs(history: [FinishedWorkout], now: Date = Date()) async -> RecoveryInputs {
+        var inputs = await measuredInputs(history: history, now: now)
+        inputs.checkIn = MorningCheckIn.today(now: now)
+        return inputs
+    }
+
+    @MainActor
+    private func measuredInputs(history: [FinishedWorkout], now: Date) async -> RecoveryInputs {
         #if DEBUG
         // Simulator has no HRV / sleep sensors, so the recovery model would
         // otherwise fall back to history-only. When the debug toggle is on we
@@ -714,8 +758,10 @@ enum TrainingLoad {
     static var historyDays: Int { acuteDays + chronicWeeks * 7 }
     /// Minimum history before the acute week, in weeks, before chronic load
     /// is trusted. With less, a normal first week would read as a huge spike
-    /// over an empty baseline.
-    static let minChronicWeeks = 1.5
+    /// over an empty baseline, and a short baseline makes the ratio swing.
+    /// Sessions are fetched for `historyDays` only, so this must stay below
+    /// `chronicWeeks`: 2.5 means about three and a half weeks of history.
+    static let minChronicWeeks = 2.5
 
     /// Each session's effort is the user's own rating when there is one,
     /// then the one its heart-rate zones show (`zoneSessions`, iOS 27), then
@@ -1629,6 +1675,17 @@ enum DebugHealthData {
             sleepHistory: [7.4, 7.9, 7.2, 8.1, 7.6, 7.5, 7.8, 0, 7.3, 7.7, 8.0, 7.4, 7.6, 7.9],
             acuteLoad: 1_300,
             chronicLoad: 1_400)
+    }
+
+    /// Three months of weigh-ins every few days, slowly going down, for the
+    /// body-weight chart in Progress.
+    static func mockBodyWeights(now: Date) -> [(date: Date, kg: Double)] {
+        let today = Calendar.current.startOfDay(for: now)
+        let wobble = [0.3, -0.2, 0.1, 0.4, -0.3, 0.0, 0.2, -0.1]
+        return (0..<30).reversed().map { step in
+            let date = Calendar.current.date(byAdding: .day, value: -step * 3, to: today) ?? today
+            return (date: date, kg: 76.8 + Double(step) * 0.06 + wobble[step % wobble.count])
+        }
     }
 
     /// A swim from Apple's Workout app two days ago and a Strava ride

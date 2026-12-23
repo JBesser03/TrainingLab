@@ -156,6 +156,47 @@
           }
         }
       }
+    },
+    "What's my readiness in ${applicationName}" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Wie ist meine Trainingsbereitschaft in ${applicationName}",
+              "${applicationName} Trainingsbereitschaft"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "What's my readiness in ${applicationName}",
+              "${applicationName} readiness"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Cuál es mi recuperación en ${applicationName}",
+              "Recuperación de ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Quelle est ma forme du jour dans ${applicationName}",
+              "Forme du jour ${applicationName}"
+            ]
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

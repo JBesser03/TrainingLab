@@ -41,7 +41,11 @@ enum ReviewPrompt {
         // A workout is running (a watch session the summary sits above), or
         // a "Couldn't save" alert is up or on its way.
         guard WorkoutControlState.current == .none, !SaveFailureAlert.isPending else { return false }
-        guard let count = try? context.fetchCount(FetchDescriptor<FinishedWorkout>()),
+        // Workouts done here: an import of years from another app says
+        // nothing about this one.
+        let prefix = HistoryImport.idPrefix
+        let doneHere = FetchDescriptor<FinishedWorkout>(predicate: #Predicate { !$0.id.starts(with: prefix) })
+        guard let count = try? context.fetchCount(doneHere),
               let milestone = milestone(savedWorkouts: count,
                                         askedMilestone: defaults.integer(forKey: askedMilestoneKey),
                                         askedVersion: defaults.string(forKey: askedVersionKey),

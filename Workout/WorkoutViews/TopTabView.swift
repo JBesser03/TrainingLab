@@ -25,16 +25,20 @@ struct TopTabView: View {
     
     var body: some View {
         TabView(selection: $tabViewSelection) {
-            ForEach(workouts.indices, id: \.self) { index in
+            // Pages keyed by workout, so a changed list doesn't show one
+            // workout's card under another's page; the tag keeps the
+            // selection a position.
+            ForEach(Array(workouts.enumerated()), id: \.element.id) { index, workout in
                 NavigationLink {
-                    WorkoutPreviewiOS(workout: workouts[index])
-                        .navigationTransition(.zoom(sourceID: workouts[index].id, in: zoom))
+                    WorkoutPreviewiOS(workout: workout)
+                        .navigationTransition(.zoom(sourceID: workout.id, in: zoom))
                 } label: {
-                    FeaturedWorkoutCard(workout: workouts[index])
-                        .zoomSource(id: workouts[index].id, in: zoom)
+                    FeaturedWorkoutCard(workout: workout)
+                        .zoomSource(id: workout.id, in: zoom)
                 }
                 .buttonStyle(.pressable)
                 .padding(.bottom, shadowRoom)
+                .tag(index)
             }
         }
         .tabViewStyle(.page(indexDisplayMode: .never))

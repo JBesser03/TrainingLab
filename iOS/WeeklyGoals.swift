@@ -218,15 +218,22 @@ struct RunningSessionPlan {
 }
 
 enum RunningSessionBuilder {
-    /// Rotates easy → tempo → intervals based on how many runs already
+    /// Which kind each run of the week is, by how many runs came before it.
+    /// Mostly easy, never two hard runs in a row, and still one quality
+    /// session for someone who runs twice a week: 2 runs → 1 of 2 hard,
+    /// 3 → 1 of 3, 5 → 2 of 5. Endurance research favours a large share of
+    /// easy training with a little hard work (polarized/pyramidal; Oliveira
+    /// et al. 2024 meta-analysis), not hard sessions every time.
+    static let rotation: [RunningSessionKind] = [.easy, .intervals, .easy, .tempo, .easy]
+
+    /// Picks the kind from `rotation` based on how many runs already
     /// happened this week (so consecutive sessions vary), and scales
     /// duration to today's readiness — the same recovery-band shape the gym
     /// generator already uses (`PersonalizedWorkoutGenerator`), just applied
     /// to minutes instead of exercise count. Low readiness always forces an
     /// easy run regardless of rotation.
     static func nextSession(completedThisWeek: Int, recovery: RecoveryEstimate) -> RunningSessionPlan {
-        let rotation: [RunningSessionKind] = [.easy, .tempo, .intervals]
-        var kind = rotation[completedThisWeek % rotation.count]
+        var kind = rotation[max(completedThisWeek, 0) % rotation.count]
         if recovery.band == .rest { kind = .easy }
 
         let multiplier: Double

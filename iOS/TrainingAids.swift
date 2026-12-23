@@ -154,6 +154,59 @@ enum PlateCalculator {
     }
 }
 
+// MARK: - Warm-up
+
+/// The warm-up sets before an exercise's working weight: a short ramp with
+/// fewer reps as the weight goes up.
+enum WarmupPlanner {
+
+    struct Step: Equatable {
+        let kg: Double
+        let reps: Int
+    }
+
+    /// Share of the working weight and reps of each step.
+    private static let ramp: [(share: Double, reps: Int)] = [(0.4, 8), (0.6, 5), (0.8, 3)]
+    static let emptyBarReps = 10
+
+    /// - Parameters:
+    ///   - barKg: the bar's weight for a barbell exercise, which then starts
+    ///     with the empty bar; nil for dumbbells, machines and cables.
+    ///   - stepKg: the smallest change in load (for a barbell, two of the
+    ///     smallest plates).
+    /// - Returns: lightest first. Empty when the weight is too light to warm
+    ///   up to: steps that round to nearly the same weight, or to nearly the
+    ///   working weight, are left out.
+    static func steps(workingKg: Double, barKg: Double?, stepKg: Double) -> [Step] {
+        guard workingKg > 0, stepKg > 0 else { return [] }
+        let base = barKg ?? 0
+        var candidates: [Step] = []
+        if let barKg, barKg > 0 { candidates.append(Step(kg: barKg, reps: emptyBarReps)) }
+        for (share, reps) in ramp {
+            let loads = ((workingKg * share - base) / stepKg).rounded()
+            if loads > 0 { candidates.append(Step(kg: base + loads * stepKg, reps: reps)) }
+        }
+        var steps: [Step] = []
+        for step in candidates where step.kg <= workingKg * 0.9 + 1e-6 {
+            if let last = steps.last, step.kg - last.kg < workingKg * 0.1 - 1e-6 { continue }
+            steps.append(step)
+        }
+        return steps
+    }
+
+    /// The step to do next, after `logged` warm-up sets; the last one again
+    /// for any further set.
+    static func next(in steps: [Step], logged: Int) -> Step? {
+        steps.isEmpty ? nil : steps[min(max(logged, 0), steps.count - 1)]
+    }
+
+    /// The smallest change in load of a barbell in kilograms: one more of
+    /// the lightest plate on each side.
+    static func barbellStepKg(for unit: WeightUnit) -> Double {
+        unit.toKilograms((PlateCalculator.availablePlates(for: unit).min() ?? 1.25) * 2)
+    }
+}
+
 // MARK: - Workout changes
 
 /// What a session changed about its workout — exercises swapped, added,
