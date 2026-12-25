@@ -1,6 +1,8 @@
 //
 //  GoalReminders.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Adaptive reminders for the weekly training goals in `WeeklyGoals.swift`.
 //

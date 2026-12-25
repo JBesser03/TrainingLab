@@ -1,8 +1,9 @@
 //
 //  Logger.swift
-//  Workout Multiplatform
+//  TrainingLab
 //
 //  Created by Justus Besser on 18.10.23.
+//  Copyright © 2023 Justus Besser. All rights reserved.
 //
 
 import Foundation

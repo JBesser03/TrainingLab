@@ -1,6 +1,8 @@
 //
 //  Workout_Watch_AppUITests.swift
-//  Workout Watch AppUITests
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  UI tests for the watch app. Drive the running app via XCUIApplication —
 //  cover the workout-list landing screen and the Health row that asks for

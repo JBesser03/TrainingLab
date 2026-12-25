@@ -1,6 +1,8 @@
 //
 //  PhotoWorkoutReader.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Reads a workout off a photo — a gym's whiteboard, a printed plan, a
 //  screenshot — with the on-device model (iOS 27: image input, plus Vision's

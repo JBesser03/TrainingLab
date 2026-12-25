@@ -2,6 +2,8 @@
 //  WeightUnit.swift
 //  TrainingLab
 //
+//  Copyright © 2026 Justus Besser. All rights reserved.
+//
 //  The user-facing unit for entering and displaying exercise weights. Weights are
 //  always *stored* in kilograms; this type only converts and formats at the UI
 //  boundary, so switching units never rewrites any persisted data.

@@ -1,6 +1,8 @@
 //
 //  WorkoutLiveActivity.swift
-//  Workout App
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Shared between the iOS app and the widget extension — the app builds and
 //  publishes the state, the widget renders it, and both need the same type

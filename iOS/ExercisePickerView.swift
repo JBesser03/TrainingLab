@@ -1,6 +1,8 @@
 //
 //  ExercisePickerView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The exercise library as a searchable list with muscle-group filters — for
 //  adding exercises to a workout (several at once) and for adding or swapping

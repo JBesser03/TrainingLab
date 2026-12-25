@@ -2,6 +2,8 @@
 //  AppTheme.swift
 //  TrainingLab
 //
+//  Copyright © 2026 Justus Besser. All rights reserved.
+//
 //  The styles a user can choose in Settings → Appearance. Each is a whole
 //  look, not just a color: an accent, the card and text tones that go with
 //  it, a font for titles and numbers, and a shape language — soft or sharp

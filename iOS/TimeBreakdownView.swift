@@ -1,6 +1,8 @@
 //
 //  TimeBreakdownView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Where the training time went: History's duration total, opened up into
 //  time over weeks or months, split by kind of training, and the share of

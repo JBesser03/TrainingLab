@@ -1,6 +1,8 @@
 //
 //  TrainingAids.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The calculations behind the gym helpers: what to try next time
 //  (`ProgressionAdvisor`), when a rest follows a set (`RestRule`), which

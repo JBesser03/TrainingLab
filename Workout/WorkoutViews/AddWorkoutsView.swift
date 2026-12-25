@@ -1,8 +1,9 @@
 //
-//  TestAddWorkoutsView.swift
-//  Workout Multiplatform
+//  AddWorkoutsView.swift
+//  TrainingLab
 //
 //  Created by Justus Besser on 03.04.23.
+//  Copyright © 2023 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

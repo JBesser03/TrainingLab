@@ -1,6 +1,8 @@
 //
 //  GoalReminderScheduler.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The impure shell around `GoalReminderPlanner`: reads authorization, turns
 //  planned reminders into `UNNotificationRequest`s, and keeps the pending set

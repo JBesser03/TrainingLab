@@ -1,6 +1,8 @@
 //
 //  ScreenshotTests.swift
-//  Tests iOS
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Takes the App Store screenshots in one language on the demo data
 //  (`iOS/DemoData.swift`). Skipped unless SCREENSHOT_LANG is set, so a

@@ -1,6 +1,8 @@
 //
 //  WhatsNewView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  One-time "What's New" sheet shown after an update. It remembers the version
 //  it was last shown for, so each release's sheet appears once. Fresh installs

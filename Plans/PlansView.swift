@@ -1,8 +1,9 @@
 //
-//  WorkoutPlansView.swift
-//  Workout Multiplatform
+//  PlansView.swift
+//  TrainingLab
 //
 //  Created by Justus Besser on 15.09.23.
+//  Copyright © 2023 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

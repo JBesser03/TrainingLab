@@ -1,6 +1,8 @@
 //
 //  WeeklyGoals.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Flexible weekly training-frequency goals per activity (e.g. "Running
 //  ×2/week", "Gym ×2/week") — the For You surface for users who want a

@@ -1,6 +1,8 @@
 //
 //  WorkoutIntelligenceView.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Foundation Models coaching layer shared by the intelligence features
 //  surfaced on the "For You" tab (see ForYouView, ForYouComponents):

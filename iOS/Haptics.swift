@@ -1,6 +1,8 @@
 //
 //  Haptics.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The Taptic Engine's feedback, one name per kind of moment, so the app
 //  feels the same wherever it happens: a light tap for a nudged value, a

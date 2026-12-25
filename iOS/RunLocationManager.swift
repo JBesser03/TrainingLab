@@ -1,6 +1,8 @@
 //
 //  RunLocationManager.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Records the GPS route of outdoor distance workouts (running, walking,
 //  cycling, hiking) and saves it to HealthKit as an HKWorkoutRoute when the

@@ -1,6 +1,8 @@
 //
 //  MorningCheckIn.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  How the user feels today, in up to three taps: sleep, soreness and energy
 //  from 1 to 5. It makes the recovery score work without an Apple Watch, and

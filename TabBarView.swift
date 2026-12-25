@@ -1,8 +1,9 @@
 //
 //  TabBarView.swift
-//  Workout in CoreData
+//  TrainingLab
 //
 //  Created by Justus Besser on 26.12.21.
+//  Copyright © 2021 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

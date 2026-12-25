@@ -1,6 +1,8 @@
 //
 //  TrainingTypes.swift
-//  Workout App
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The fixed vocabularies plans, workouts and exercises are tagged with.
 //  Each is stored by its raw value, so the values must not change.

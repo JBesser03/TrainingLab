@@ -1,6 +1,8 @@
 //
 //  ExerciseSymbol.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  An exercise's `symbol` names either one of the app's own figure assets or,
 //  for movements that have none (swimming, rowing, curls…), an SF Symbol such

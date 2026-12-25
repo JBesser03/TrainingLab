@@ -1,6 +1,8 @@
 //
 //  WorkoutLiveActivityWidget.swift
-//  TrainingLabWidget-iOS
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Lock Screen and Dynamic Island presentation of an in-progress workout.
 //  Reads `WorkoutActivityAttributes` (shared with the app); the app owns all

@@ -1,6 +1,8 @@
 //
 //  SharedHistoryImport.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Strong and Hevy export the history as a CSV file through the share
 //  sheet. TrainingLab is listed there because it opens CSV files

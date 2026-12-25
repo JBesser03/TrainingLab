@@ -2,6 +2,8 @@
 //  SaveFailure.swift
 //  TrainingLab
 //
+//  Copyright © 2026 Justus Besser. All rights reserved.
+//
 //  Saves that fail no longer vanish: `try? save()` dropped the error, and
 //  `appLog` is gone in release builds, so an edit could be lost on the next
 //  launch with nothing in the logs and nothing on screen.

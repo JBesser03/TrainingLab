@@ -1,6 +1,8 @@
 //
 //  HistoryImportView.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  What a history file from Strong or Hevy holds, before it's imported:
 //  how many workouts are new, and which exercise here each of its names

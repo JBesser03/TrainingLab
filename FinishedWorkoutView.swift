@@ -1,8 +1,9 @@
 //
-//  FinishedWorkout.swift
-//  Workout App
+//  FinishedWorkoutView.swift
+//  TrainingLab
 //
 //  Created by Justus Besser on 18.11.23.
+//  Copyright © 2023 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

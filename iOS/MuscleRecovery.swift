@@ -1,6 +1,8 @@
 //
 //  MuscleRecovery.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  How rested each muscle is, estimated from the sets it got and the time
 //  since. The recovery score is about the whole body; this tells the chest

@@ -1,6 +1,8 @@
 //
 //  WorkoutControls.swift
-//  TrainingLabWidget-iOS
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Control Center, Lock Screen and Action button controls: open today's
 //  workouts, and pause or resume the running one. The intents and the

@@ -1,8 +1,9 @@
 //
 //  HealthKitManager.swift
-//  WorkoutApp
+//  TrainingLab
 //
 //  Created by Justus Besser on 22.08.25.
+//  Copyright © 2025 Justus Besser. All rights reserved.
 //
 
 import Foundation

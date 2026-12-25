@@ -1,8 +1,9 @@
 //
 //  TrainingLabWidget_iOSBundle.swift
-//  TrainingLabWidget-iOS
+//  TrainingLab
 //
 //  Created by Justus Besser on 21.09.26.
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 
 import WidgetKit

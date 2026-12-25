@@ -1,6 +1,8 @@
 //
 //  WorkoutProgressView.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Progress-over-time charts built from logged weight/reps history: total
 //  training volume per session, per-exercise progression as best weight or

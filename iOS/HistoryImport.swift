@@ -1,6 +1,8 @@
 //
 //  HistoryImport.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Reads the workout history other apps export as CSV (Strong and Hevy) and
 //  turns it into backup records, so it goes into the store the way a backup

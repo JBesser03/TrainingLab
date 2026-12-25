@@ -2,6 +2,8 @@
 //  WeeklyGoalsSnapshot.swift
 //  TrainingLab
 //
+//  Copyright © 2026 Justus Besser. All rights reserved.
+//
 //  This week's goal progress as the app last computed it — the bridge to the
 //  Weekly Goals widget. The widget can read neither the app's UserDefaults nor
 //  its SwiftData store, so the app writes this small snapshot into the shared

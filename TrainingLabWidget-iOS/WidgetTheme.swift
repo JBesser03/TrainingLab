@@ -1,6 +1,8 @@
 //
 //  WidgetTheme.swift
-//  TrainingLabWidget-iOS
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The app's look for every widget in this extension: the accent, colors,
 //  fonts and corners of the style the user picked in Settings → Appearance

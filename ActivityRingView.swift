@@ -1,8 +1,9 @@
 //
 //  ActivityRingView.swift
-//  Workout App (iOS)
+//  TrainingLab
 //
 //  Created by Justus Besser on 28.12.23.
+//  Copyright © 2023 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

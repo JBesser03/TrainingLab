@@ -1,6 +1,8 @@
 //
 //  Workout_Watch_AppTests.swift
-//  Workout Watch AppTests
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Unit tests for the watch app. Uses Swift Testing per the project's
 //  testing convention. Covers the WatchConnectivity message-classification

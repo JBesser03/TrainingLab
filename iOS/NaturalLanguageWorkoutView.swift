@@ -1,6 +1,8 @@
 //
 //  NaturalLanguageWorkoutView.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  "Describe a workout" — the user types a request in plain language
 //  ("45-min upper body, dumbbells only, medium"). When Apple Intelligence is

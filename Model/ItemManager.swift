@@ -1,8 +1,9 @@
 //
 //  ItemManager.swift
-//  Workout App
+//  TrainingLab
 //
 //  Created by Justus Besser on 05.10.21.
+//  Copyright © 2021 Justus Besser. All rights reserved.
 //
 
 import Foundation

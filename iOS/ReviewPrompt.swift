@@ -2,6 +2,8 @@
 //  ReviewPrompt.swift
 //  TrainingLab
 //
+//  Copyright © 2026 Justus Besser. All rights reserved.
+//
 //  When the summary after a workout asks iOS for the App Store rating
 //  prompt. iOS decides whether it really appears (at most three times a
 //  year, never when turned off in Settings) and doesn't tell the app, so

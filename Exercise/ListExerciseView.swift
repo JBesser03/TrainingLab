@@ -1,8 +1,9 @@
 //
-//  ListUebungView.swift
-//  Workout in CoreData
+//  ListExerciseView.swift
+//  TrainingLab
 //
 //  Created by Justus Besser on 24.09.21.
+//  Copyright © 2021 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

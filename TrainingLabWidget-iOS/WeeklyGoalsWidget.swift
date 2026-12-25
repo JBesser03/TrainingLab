@@ -1,6 +1,8 @@
 //
 //  WeeklyGoalsWidget.swift
-//  TrainingLabWidget-iOS
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Home Screen and Lock Screen widget for this week's training goals
 //  ("Gym 1/2 · Swimming 0/1"). Renders the `WeeklyGoalsSnapshot` the app keeps

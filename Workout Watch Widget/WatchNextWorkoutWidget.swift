@@ -1,6 +1,8 @@
 //
 //  WatchNextWorkoutWidget.swift
-//  Workout Watch Widget
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The next workout of a plan in progress, on the watch face and in the
 //  Smart Stack. Tapping it opens the watch app, whose list starts with the

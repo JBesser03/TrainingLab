@@ -1,6 +1,8 @@
 //
 //  HeartRateZones.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Time a workout spent in each heart-rate zone, from HealthKit (iOS 27):
 //  the zones the user set in the Health app, or the ones the system

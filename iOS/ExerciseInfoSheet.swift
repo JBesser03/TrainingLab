@@ -1,6 +1,8 @@
 //
 //  ExerciseInfoSheet.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  An exercise's info: what it trains, how to do it, the mistake to avoid,
 //  and a link to a demo. Opened from the ⓘ on the For You card, during a

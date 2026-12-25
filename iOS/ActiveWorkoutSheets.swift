@@ -1,6 +1,8 @@
 //
 //  ActiveWorkoutSheets.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The sheets the strength flow of `ActiveWorkoutView` opens: the session's
 //  exercise list (jump, reorder, swap, remove, add), an exercise's last

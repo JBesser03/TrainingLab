@@ -1,8 +1,9 @@
 //
 //  DetailWorkoutView.swift
-//  Workout App (iOS)
+//  TrainingLab
 //
 //  Created by Justus Besser on 19.01.24.
+//  Copyright © 2024 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

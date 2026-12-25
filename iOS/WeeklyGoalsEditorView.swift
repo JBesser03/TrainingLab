@@ -1,6 +1,8 @@
 //
 //  WeeklyGoalsEditorView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Sheet for setting weekly training-frequency targets per activity (e.g.
 //  "Running ×2/week"). Goals are added from the sport catalog or as a named

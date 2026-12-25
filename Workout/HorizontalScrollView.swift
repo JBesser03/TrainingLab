@@ -1,8 +1,9 @@
 //
 //  HorizontalScrollView.swift
-//  Workout App
+//  TrainingLab
 //
 //  Created by Justus Besser on 17.11.23.
+//  Copyright © 2023 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

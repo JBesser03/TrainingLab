@@ -1,6 +1,8 @@
 //
 //  DataQuality.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  What the recovery score rests on: which sources have data, how complete
 //  and how recent it is, and what to do about the missing ones. The score

@@ -1,6 +1,8 @@
 //
 //  Backup.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  A backup of everything the user made and logged: exercises, workouts,
 //  plans, the workout history and the settings worth carrying to another

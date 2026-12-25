@@ -1,6 +1,8 @@
 //
 //  ForYouView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The app's default landing tab: a personalized surface built on top of the
 //  existing recovery/generator engine (WorkoutIntelligence.swift) instead of

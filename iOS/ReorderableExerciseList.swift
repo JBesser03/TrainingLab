@@ -1,6 +1,8 @@
 //
 //  ReorderableExerciseList.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  A drag-to-reorder / swipe-to-remove list of a workout's exercises, bound to an
 //  ordered `[Exercise]`. Rendered as `ForEach` rows (with `.onMove`/`.onDelete`) so

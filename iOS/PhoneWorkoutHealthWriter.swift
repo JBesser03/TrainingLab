@@ -1,6 +1,8 @@
 //
 //  PhoneWorkoutHealthWriter.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Writes a workout the iPhone ran on its own (no Apple Watch session) to
 //  Apple Health, so it shows up in Health / Fitness and counts toward the

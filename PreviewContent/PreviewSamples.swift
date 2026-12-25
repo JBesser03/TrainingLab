@@ -1,8 +1,9 @@
 //
 //  PreviewSamples.swift
-//  WorkoutApp (iOS)
+//  TrainingLab
 //
 //  Created by Justus Besser on 11.05.25.
+//  Copyright © 2025 Justus Besser. All rights reserved.
 //
 
 import Foundation

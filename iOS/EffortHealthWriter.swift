@@ -2,6 +2,8 @@
 //  EffortHealthWriter.swift
 //  TrainingLab
 //
+//  Copyright © 2026 Justus Besser. All rights reserved.
+//
 //  The summary's 1–10 "How hard was it?" rating, written to Apple Health as
 //  the workout's effort (`workoutEffortScore`), where the Fitness app and
 //  other apps show it. Only on workouts TrainingLab itself recorded, on the

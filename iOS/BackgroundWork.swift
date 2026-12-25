@@ -1,6 +1,8 @@
 //
 //  BackgroundWork.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Work that has to finish after the user leaves the app: the Health workout
 //  and the GPS route written when a workout ends. Locking the phone right

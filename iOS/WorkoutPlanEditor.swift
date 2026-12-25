@@ -1,6 +1,8 @@
 //
 //  WorkoutPlanEditor.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The exercise part of the add/edit workout forms: each exercise with its own
 //  sets and reps, supersets of neighbouring exercises, drag to reorder, and

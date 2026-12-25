@@ -1,6 +1,8 @@
 //
 //  WorkoutActivityTypes.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The HealthKit activity types the app offers (custom workouts, weekly
 //  goals) and the SF Symbol for each. One list, so the workout editor and the

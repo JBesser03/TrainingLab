@@ -1,6 +1,8 @@
 //
 //  Tests_iOS.swift
-//  Tests iOS
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  UI tests for the iOS app, on the running app. Each one checks something a
 //  user would notice, not just that a screen opens; launching and every tab

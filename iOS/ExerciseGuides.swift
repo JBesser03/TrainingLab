@@ -1,6 +1,8 @@
 //
 //  ExerciseGuides.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  How to do every catalog exercise:
 //  three cues, the common mistake and the muscles (`ExerciseInfoSheet`).

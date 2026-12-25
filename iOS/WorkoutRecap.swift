@@ -1,6 +1,8 @@
 //
 //  WorkoutRecap.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  A short coach's recap on the workout summary, written on-device by Apple
 //  Intelligence from facts the app computed (sets, volume, records, last time).

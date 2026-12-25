@@ -1,6 +1,8 @@
 //
 //  SavedWorkoutsView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Every bookmarked workout in one list, opened from the Browse toolbar. The
 //  "Saved Workouts" shelf in Browse shows them too, but only a few at a time.

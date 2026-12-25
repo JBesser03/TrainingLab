@@ -1,6 +1,8 @@
 //
 //  DemoData.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  DEBUG-only demo content for the App Store screenshots
 //  (`Tests iOS/ScreenshotTests.swift`). With `-UITestSeedDemoData` the app

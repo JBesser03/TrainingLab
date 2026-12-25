@@ -1,6 +1,8 @@
 //
 //  MuscleVolume.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  How many working sets each muscle got per week. A set counts fully for
 //  the muscles an exercise mainly trains and half for the ones that help

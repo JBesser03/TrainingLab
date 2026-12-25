@@ -1,6 +1,8 @@
 //
 //  SavedPlansView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Every bookmarked plan in one list, opened from the Plans toolbar — the
 //  plans counterpart of `SavedWorkoutsView`.

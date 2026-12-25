@@ -1,8 +1,9 @@
 //
-//  AddChangeUebungView.swift
-//  Workout in CoreData
+//  AddExerciseView.swift
+//  TrainingLab
 //
 //  Created by Justus Besser on 24.09.21.
+//  Copyright © 2021 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

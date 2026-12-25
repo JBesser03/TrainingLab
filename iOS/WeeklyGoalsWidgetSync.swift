@@ -1,6 +1,8 @@
 //
 //  WeeklyGoalsWidgetSync.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Keeps the Weekly Goals widget's snapshot (`WeeklyGoalsSnapshot`) in step
 //  with the user's goals and history. Driven from

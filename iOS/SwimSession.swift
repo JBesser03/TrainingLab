@@ -1,6 +1,8 @@
 //
 //  SwimSession.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Swimming, done the way a swimmer can: an iPhone lying next to the pool
 //  can't track a swim, so "Start Swimming" hands the swim to the Apple Watch

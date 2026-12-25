@@ -1,6 +1,8 @@
 //
 //  WorkoutIntelligence.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  On-device workout intelligence built on Apple's current frameworks:
 //   • HealthKit  — HRV (SDNN), resting heart rate, sleep, active energy.

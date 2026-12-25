@@ -2,7 +2,9 @@
 
 TrainingLab is a native workout tracker for iPhone and Apple Watch. It adapts workouts to how recovered you are, and all of its analysis runs on the device.
 
-Website: <https://traininglab.besser-siegen.de>
+TrainingLab is designed and developed by **Justus Besser**, an independent developer in Germany.
+
+[Website](https://traininglab.besser-siegen.de) · [App Store](https://apps.apple.com/app/id6762905533) · [Justus Besser on LinkedIn](https://www.linkedin.com/in/justus-besser-bonn)
 
 ## Features
 
@@ -57,3 +59,9 @@ The UI tests accept the launch argument `-UITestSkipHealthKit`, which skips the 
 ## Disclaimer
 
 The readiness and recovery features give general fitness guidance. They are not medical advice.
+
+## Copyright
+
+Copyright © 2021–2026 Justus Besser. All rights reserved.
+
+The source code is public so that you can read it and learn from it. It isn't open source: please ask before you reuse, change or redistribute any of it.

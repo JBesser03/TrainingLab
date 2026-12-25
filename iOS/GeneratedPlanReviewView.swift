@@ -1,6 +1,8 @@
 //
 //  GeneratedPlanReviewView.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Review step shown after generating a multi-week gym plan. Lists every
 //  generated workout; tapping one opens the full editor (`ChangeWorkoutView`)

@@ -1,6 +1,8 @@
 //
 //  WatchGoalsWidget.swift
-//  Workout Watch Widget
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  This week's training goals on the watch face and in the Smart Stack
 //  ("Gym 1/2 · Running 0/1"). Renders the snapshot the iPhone computes and the

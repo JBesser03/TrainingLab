@@ -1,6 +1,8 @@
 //
 //  ForYouComponents.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Reusable cards for the "For You" landing tab. Extracted from
 //  WorkoutIntelligenceView so the same recovery/generated-workout presentation

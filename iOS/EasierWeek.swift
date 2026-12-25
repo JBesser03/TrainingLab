@@ -1,6 +1,8 @@
 //
 //  EasierWeek.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Suggests a lighter training week (a deload) when the history gives reasons
 //  for one — never just because some weeks have passed. The user decides; once

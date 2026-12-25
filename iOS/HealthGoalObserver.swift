@@ -1,6 +1,8 @@
 //
 //  HealthGoalObserver.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Keeps weekly goal progress — the widget and the reminders — current when
 //  another app (Apple's Workout app, Strava, Garmin…) saves a workout to

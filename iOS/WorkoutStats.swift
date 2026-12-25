@@ -1,6 +1,8 @@
 //
 //  WorkoutStats.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Pure, deterministic aggregations over logged workout data — training volume
 //  and personal-record detection. Kept free of SwiftData/SwiftUI so the numbers

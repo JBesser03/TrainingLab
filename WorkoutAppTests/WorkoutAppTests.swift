@@ -1,6 +1,8 @@
 //
 //  WorkoutAppTests.swift
-//  WorkoutAppTests
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Unit tests for the iOS app's shared logic — workout state wire format,
 //  message classification, and the gym workout generator's pure helpers.

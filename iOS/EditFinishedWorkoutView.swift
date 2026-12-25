@@ -1,6 +1,8 @@
 //
 //  EditFinishedWorkoutView.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Lets the user correct a logged workout after the fact: rename it, change
 //  what sport it was (and so which weekly goal it counts toward), fix or

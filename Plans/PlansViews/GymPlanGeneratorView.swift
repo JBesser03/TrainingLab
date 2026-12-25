@@ -1,8 +1,9 @@
 //
 //  GymPlanGeneratorView.swift
-//  Workout App (iOS)
+//  TrainingLab
 //
 //  Created by Justus Besser on 22.05.26.
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

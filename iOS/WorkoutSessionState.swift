@@ -2,6 +2,8 @@
 //  WorkoutSessionState.swift
 //  TrainingLab
 //
+//  Copyright © 2026 Justus Besser. All rights reserved.
+//
 //  The data side of a running workout, taken out of `ActiveWorkoutView` so
 //  it can be tested without the view.
 //

@@ -1,6 +1,8 @@
 //
 //  StraightSetSequencer.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Where a strength session goes after a working set: stay on the exercise
 //  while it has sets left, alternate between the members of a superset, then

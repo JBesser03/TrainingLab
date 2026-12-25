@@ -2,6 +2,8 @@
 //  WatchWidgetData.swift
 //  TrainingLab
 //
+//  Copyright © 2026 Justus Besser. All rights reserved.
+//
 //  What the watch widgets show besides the weekly goals: the next workout of
 //  each plan in progress. The watch app writes it into the watch's App Group
 //  container whenever the iPhone sends its workout list (`WatchLibrary`); the

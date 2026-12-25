@@ -1,6 +1,8 @@
 //
 //  PlanCredit.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Which plans the workout that just ended counted toward, so the summary
 //  can say so and offer an undo. Kept in memory only: the summary is shown

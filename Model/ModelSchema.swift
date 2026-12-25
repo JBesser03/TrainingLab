@@ -1,6 +1,8 @@
 //
 //  ModelSchema.swift
-//  Workout App
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The SwiftData schema the iPhone and the watch open their store with.
 //

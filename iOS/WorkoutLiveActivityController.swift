@@ -1,6 +1,8 @@
 //
 //  WorkoutLiveActivityController.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Owns the `Activity` handle for the in-progress workout. App-target only —
 //  the widget renders the state but never starts or ends it.

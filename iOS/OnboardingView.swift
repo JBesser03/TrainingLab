@@ -1,6 +1,8 @@
 //
 //  OnboardingView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The first-run setup, three short pages: weekly goals, gym equipment, and
 //  Apple Health with reminders — so For You can pick a fitting workout from

@@ -1,6 +1,8 @@
 //
 //  WorkoutParserEvaluation.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Fixed sets of "Describe a workout" requests with what each should produce:
 //   • `WorkoutParserEvalCase`: whole requests (areas, length, intensity,

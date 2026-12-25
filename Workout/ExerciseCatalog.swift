@@ -1,6 +1,8 @@
 //
 //  ExerciseCatalog.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Single source of truth for every seed exercise (gym-equipment and
 //  bodyweight/cardio/yoga/mobility alike), plus the preset-catalog generator.

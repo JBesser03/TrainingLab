@@ -1,8 +1,9 @@
 //
-//  MatchedGeometryViewModel.swift
-//  Workout App (iOS)
+//  PlanViewModel.swift
+//  TrainingLab
 //
 //  Created by Justus Besser on 20.01.24.
+//  Copyright © 2024 Justus Besser. All rights reserved.
 //
 
 import SwiftUI

@@ -1,6 +1,8 @@
 //
 //  GoalSportPickerView.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Picking what a new weekly goal tracks: a sport from the catalog (popular
 //  ones first, then every HealthKit activity type the app offers) or a named

@@ -1,6 +1,8 @@
 //
 //  BodyWeight.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The user's current body weight: Apple Health's latest reading from the
 //  last few months, else what they typed in Settings. A session records it so

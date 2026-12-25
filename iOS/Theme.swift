@@ -1,6 +1,8 @@
 //
 //  Theme.swift
-//  Workout App (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  The design system. Its colors and title font come from the style the user
 //  picked in Settings → Appearance (`AppTheme`, Terrakotta by default): an accent,

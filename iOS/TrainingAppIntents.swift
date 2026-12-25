@@ -1,6 +1,8 @@
 //
 //  TrainingAppIntents.swift
-//  TrainingLab (iOS)
+//  TrainingLab
+//
+//  Copyright © 2026 Justus Besser. All rights reserved.
 //
 //  Siri, Shortcuts, Spotlight and the Action button: workouts as entities
 //  (indexed for Spotlight and the system's semantic search), starting one,

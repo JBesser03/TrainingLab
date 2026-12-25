@@ -1,8 +1,9 @@
 //
-//  Workout_MultiplatformApp.swift
-//  Shared
+//  Workout_App.swift
+//  TrainingLab
 //
 //  Created by Justus Besser on 22.01.22.
+//  Copyright © 2022 Justus Besser. All rights reserved.
 //
 
 import SwiftUI
