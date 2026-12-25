@@ -3170,7 +3170,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine volle %1$d-Übungen-%2$@-Session für die Muskeln, die am längsten geruht haben."
+            "value" : "Eine volle %2$@-Session mit %1$d Übungen für die Muskeln, die am längsten geruht haben."
           }
         },
         "es" : {
@@ -39218,7 +39218,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erholung ist gering, daher leichtere %@ Session."
+            "value" : "Deine Erholung ist gering, daher eine leichtere %@-Session."
           }
         },
         "es" : {
@@ -39241,7 +39241,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erholung ist moderat, daher balancierte %@ Session."
+            "value" : "Deine Erholung ist mittel, daher eine ausgewogene %@-Session."
           }
         },
         "es" : {
@@ -55682,7 +55682,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du bist gut erholt, hier eine volle %1$d-übungs %2$@ Session."
+            "value" : "Du bist gut erholt, also eine volle %2$@-Session mit %1$d Übungen."
           }
         },
         "en" : {
