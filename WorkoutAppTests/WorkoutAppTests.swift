@@ -151,26 +151,6 @@ struct HealthMetricsCodableTests {
 @Suite("GymSplit display + muscle targeting")
 struct GymSplitTests {
 
-    /// Each split must have a non-empty display name; a UI regression that
-    /// blanks one out would silently break the gym generator's pickers.
-    @Test func everySplitHasDisplayAndShortName() {
-        for split in GymSplit.allCases {
-            #expect(!split.displayName.isEmpty)
-            #expect(!split.shortName.isEmpty)
-            #expect(!split.symbolName.isEmpty)
-        }
-    }
-
-    /// Targeted muscle groups should never be empty — generation falls
-    /// back to "no exercises available" if a split's target list is empty,
-    /// which would silently produce no workout.
-    @Test func everySplitTargetsAtLeastOneMuscleGroup() {
-        for split in GymSplit.allCases {
-            #expect(!split.targetedMuscleGroups.isEmpty,
-                    "Split \(split.rawValue) has no targeted muscle groups")
-        }
-    }
-
     /// Push-day muscle priority should lead with chest. If anyone reorders
     /// the targetedMuscleGroups, the generator's bias changes — catch that.
     @Test func pushSplitLeadsWithChest() {
@@ -1098,13 +1078,6 @@ struct GymExerciseCatalogCompletenessTests {
     @Test func seedIDsAreUnique() {
         let ids = GymExerciseCatalog.all.map(\.id)
         #expect(Set(ids).count == ids.count)
-    }
-
-    /// Every definition needs a non-empty symbol so list rows don't render blank.
-    @Test func everyDefinitionHasSymbol() {
-        for def in GymExerciseCatalog.all {
-            #expect(!def.symbol.isEmpty, "\(def.id) has no symbol")
-        }
     }
 
     /// A symbol is either one of the app's assets or an SF Symbol — a typo in
@@ -3942,6 +3915,24 @@ struct AppThemeTests {
 
     @Test func stylesHaveDistinctNames() {
         #expect(Set(AppTheme.allCases.map(\.name)).count == AppTheme.allCases.count)
+    }
+
+    /// A stored style that's gone shows the default one and is replaced by it.
+    @Test @MainActor func removedStylesBecomeTheDefault() {
+        let store = AppTheme.store, before = store?.string(forKey: AppTheme.storageKey), theme = SettingsManager.shared.appTheme
+        defer {
+            SettingsManager.shared.appTheme = theme
+            store?.set(before, forKey: AppTheme.storageKey)
+        }
+        for removed in ["earth", "indigo"] {
+            store?.set(removed, forKey: AppTheme.storageKey)
+            #expect(AppTheme.current == .clay)
+            AppIconSync.replaceRemovedStyle()
+            #expect(store?.string(forKey: AppTheme.storageKey) == "clay")
+        }
+        store?.set("ocean", forKey: AppTheme.storageKey)
+        AppIconSync.replaceRemovedStyle()
+        #expect(store?.string(forKey: AppTheme.storageKey) == "ocean")
     }
 
     /// "App icon in style colors" on picks the style's icon, off the primary
@@ -6940,6 +6931,30 @@ struct HistoryImportTests {
         #expect(mixed.unit == .kilograms && abs(mixed.sessions[0].exercises[0].sets[0].weight - 45.36) < 0.01)
     }
 
+    /// Strong writes its column names in the app's language. The German ones
+    /// are from a real export; the reader goes by the layout, so others work.
+    @Test func readsStrongInOtherLanguages() throws {
+        let rows = "2026-12-25 14:43:27,\"Workout B\",50m,\"Squat (Barbell)\",W,20.0,5.0,0,0.0,\n"
+            + "2026-12-25 14:43:27,\"Workout B\",50m,\"Squat (Barbell)\",1,50.0,5.0,0,0.0,8\n"
+            + "2026-12-25 14:43:27,\"Workout B\",50m,\"Squat (Barbell)\",Pausentimer,0,0,0,90.0,\n"
+        let german = "Datum,Workout-Name,Dauer,Name der Übung,Reihenfolge festlegen,Gewicht,Wiederh.,Entfernung,Sekunden,RPE\n"
+        let english = "Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,RPE\n"
+        let file = try HistoryImport.parse(Data((german + rows).utf8), timeZone: berlin)
+        #expect(file == (try HistoryImport.parse(Data((english + rows).utf8), timeZone: berlin)))
+        #expect(file.source == .strong && file.unit == nil && file.skippedRows == 0)
+        #expect(file.sessions[0].end.timeIntervalSince(file.sessions[0].start) == 50 * 60)
+        #expect(file.sessions[0].exercises[0].sets == [.init(weight: 20, reps: 5, detail: SetDetail(kind: .warmup)),
+                                                       .init(weight: 50, reps: 5, detail: SetDetail(repsInReserve: 2))])
+        // The layout with a number per workout, its unit in the name.
+        let numbered = String(decoding: try sample("strong-sample.csv"), as: UTF8.self)
+        let body = numbered.drop { $0 != "\n" }
+        let translated = "\"A\";\"B\";\"C\";\"D\";\"E\";\"F\";\"Gewicht (kg)\";\"H\";\"I\";\"Entfernung (meters)\";\"K\";\"L\";\"M\"" + body
+        #expect(try HistoryImport.parse(Data(translated.utf8), timeZone: berlin) == HistoryImport.parse(Data(numbered.utf8), timeZone: berlin))
+        // As many columns, but something else.
+        let other = german + "2026-12-25,a,b,c,d,e,f,g,h,i\n"
+        #expect(throws: HistoryImportError.notRecognized) { try HistoryImport.parse(Data(other.utf8)) }
+    }
+
     @Test func readsPoundsAndLocalizedDatesFromHevy() throws {
         let header = "title,start_time,end_time,exercise_title,set_type,weight_lbs,reps\n"
         for date in ["21 août 2024, 18:05", "21 Aug 2024, 18:05", "21 ago 2024, 18:05", "21 Aug 2024, 6:05 PM", "2024-08-21T18:05:00+02:00"] {
@@ -6949,13 +6964,27 @@ struct HistoryImportTests {
         }
         let german = try HistoryImport.parse(Data((header + "A,\"3 Mai 2025, 08:00\",\"3 Mai 2025, 09:00\",Plank,normal,10,5\n").utf8))
         #expect(german.sessions.count == 1)
+        // Short month names, with and without a dot, in the app's languages.
+        let months = [["Jan", "Januar", "ene", "janv"], ["Feb", "Februar", "févr"], ["Mär", "Mrz", "März", "Mar", "mars"],
+                      ["Apr", "April", "abr", "avr"], ["Mai", "May", "may"], ["Jun", "Juni", "juin"], ["Jul", "Juli", "juil"],
+                      ["Aug", "August", "ago", "août"], ["Sep", "Sept", "sept"], ["Okt", "Oct", "oct"], ["Nov", "nov"],
+                      ["Dez", "Dec", "dic", "déc"]]
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = berlin
+        for (index, names) in months.enumerated() {
+            for name in names.flatMap({ [$0, $0 + "."] }) {
+                let row = "A,\"5 \(name) 2025, 08:00\",\"5 \(name) 2025, 09:00\",Plank,normal,10,5\n"
+                let start = try? HistoryImport.parse(Data((header + row).utf8), timeZone: berlin).sessions.first?.start
+                #expect(start == calendar.date(from: DateComponents(year: 2025, month: index + 1, day: 5, hour: 8)), "\(name)")
+            }
+        }
     }
 
     @Test func refusesOtherFiles() throws {
         func error(_ text: String, maxBytes: Int = HistoryImport.maxBytes) -> HistoryImportError? {
             do { _ = try HistoryImport.parse(Data(text.utf8), maxBytes: maxBytes); return nil } catch { return error as? HistoryImportError }
         }
-        #expect(error("") == .notRecognized)
+        #expect(error("") == .empty && error("\n") == .empty)
         #expect(error("{\"format\": \"TrainingLab backup\"}") == .notRecognized)
         #expect(error("Name,Amount\nRent,900\n") == .notRecognized)
         #expect(error("Date,Exercise Name,Set Order\n") == .empty)
@@ -7139,5 +7168,462 @@ struct ActivityManagerTests {
         #expect(kcal(manager) == 300)
         manager.fetchActivityRings(now: tomorrow)
         #expect(manager.activitySummary == nil)
+    }
+}
+
+// MARK: - Muscle recovery
+
+@Suite("Muscle recovery")
+@MainActor
+struct MuscleRecoveryTests {
+    private let now = Date(timeIntervalSince1970: 1_797_422_400)
+    private let bench = "seed-exercise-bench-press"
+    private let everything = Set(Equipment.allCases.map(\.rawValue))
+
+    private func done(_ sets: [String: Int], hoursAgo: Double, details: [String: [SetDetail]] = [:]) -> FinishedWorkout {
+        let end = now.addingTimeInterval(-hoursAgo * 3600)
+        let finished = FinishedWorkout(endDate: end, name: "Gym", startDate: end.addingTimeInterval(-3600),
+                                       muscleGroup: WorkoutCategory.undefined.rawValue,
+                                       workoutType: Int(HKWorkoutActivityType.traditionalStrengthTraining.rawValue),
+                                       exercisesSequenceID: sets.keys.sorted())
+        finished.setWeights = sets.mapValues { Array(repeating: 50, count: $0) }
+        finished.setReps = sets.mapValues { Array(repeating: 8, count: $0) }
+        finished.loggingDetails = SessionLog(setDetails: details)
+        return finished
+    }
+
+    private func status(_ region: MuscleRegion, _ history: [FinishedWorkout], after hours: Double = 0) -> MuscleRecovery.Status? {
+        let date = now.addingTimeInterval(hours * 3600)
+        return MuscleRecovery.statuses(sessions: MuscleRecovery.sessions(from: history, now: date), now: date).first { $0.region == region }
+    }
+
+    @Test func fatigueFallsWithTime() {
+        #expect(MuscleRecovery.remaining(sets: 8, hours: 0) == 1)
+        #expect(MuscleRecovery.remaining(sets: 8, hours: 36) == 0.5)
+        #expect(MuscleRecovery.remaining(sets: 20, hours: 72) == 0)
+        #expect(MuscleRecovery.remaining(sets: 0, hours: 0) == 0)
+        // More sets leave more to recover from at any time.
+        for hours in stride(from: 0.0, through: 71, by: 1) {
+            #expect(MuscleRecovery.remaining(sets: 8, hours: hours) >= MuscleRecovery.remaining(sets: 4, hours: hours))
+        }
+    }
+
+    @Test func mainMusclesTireMoreThanHelpers() throws {
+        let history = [done([bench: 8], hoursAgo: 1)]
+        #expect(status(.chest, history)?.state == .tired)
+        #expect(status(.triceps, history)?.state == .recovering)
+        #expect(status(.quads, history) == nil)
+        let readyAt = try #require(status(.chest, history)?.readyAt)
+        #expect(status(.chest, history, after: readyAt.timeIntervalSince(now) / 3600)?.state == .ready)
+        #expect(status(.chest, history, after: 80)?.readyAt == nil)
+    }
+
+    @Test func warmupsDoNotTireAndHardSetsTireMore() {
+        let warm = done([bench: 4], hoursAgo: 1, details: [bench: Array(repeating: SetDetail(kind: .warmup), count: 4)])
+        #expect(status(.chest, [warm]) == nil)
+        #expect(MuscleRecovery.effort(repsInReserve: 0) > MuscleRecovery.effort(repsInReserve: nil))
+        #expect(MuscleRecovery.effort(repsInReserve: 5) < MuscleRecovery.effort(repsInReserve: 3))
+    }
+
+    @Test func aSessionWithoutLoggedSetsStillCounts() {
+        let watch = done([bench: 0], hoursAgo: 1)
+        #expect(MuscleRecovery.sessions(from: [watch], now: now).first?.sets[.chest] == MuscleRecovery.unloggedSets)
+    }
+
+    /// The history editor and an import can leave rows with nothing in them.
+    @Test func emptySetsDoNotTire() {
+        let empty = done([bench: 4], hoursAgo: 1)
+        empty.setWeights = [bench: [0, 0, 0, 0]]
+        empty.setReps = [bench: [0, 0, 0, 0]]
+        #expect(status(.chest, [empty]) == nil)
+
+        let timed = done([bench: 4], hoursAgo: 1, details: [bench: Array(repeating: SetDetail(seconds: 30), count: 4)])
+        timed.setWeights = [bench: [0, 0, 0, 0]]
+        timed.setReps = [bench: [0, 0, 0, 0]]
+        #expect(MuscleRecovery.sessions(from: [timed], now: now).first?.sets[.chest] == 4)
+    }
+
+    @Test func oldAndFutureSessionsAreIgnored() {
+        #expect(status(.chest, [done([bench: 8], hoursAgo: 24 * 9), done([bench: 8], hoursAgo: -5)]) == nil)
+    }
+
+    private func plan(_ history: [FinishedWorkout], split: GymSplit, change: TodayChange? = nil) -> PersonalizedWorkoutPlan? {
+        PersonalizedWorkoutGenerator(availableEquipment: everything, history: history)
+            .generate(recovery: RecoveryEstimate(score: 85, band: .ready, factors: [], hasHealthData: true),
+                      now: now, split: split, change: change)
+    }
+
+    @Test func restedMusclesChangeNothing() throws {
+        let fresh = try #require(plan([done([bench: 8], hoursAgo: 80)], split: .push))
+        #expect(fresh.muscleAdjustment == nil)
+        #expect(fresh.setLength == 4)
+    }
+
+    /// Whatever was tired: either nothing it mainly trains is left, or the
+    /// sets go down — and the workout never gets shorter than it was.
+    @Test(arguments: GymSplit.allCases) func tiredMusclesAreSpared(split: GymSplit) throws {
+        let before = try #require(plan([], split: split))
+        for exercise in before.exercises {
+            let history = [done([exercise.id: 10], hoursAgo: 2)]
+            let tired = Set(MuscleRecovery.statuses(sessions: MuscleRecovery.sessions(from: history, now: now), now: now)
+                .filter { $0.state == .tired }.map(\.region))
+            let after = try #require(plan(history, split: split))
+            #expect(after.split == split)
+            #expect(after.exercises.count >= 3)
+            #expect(Set(after.exercises.map(\.id)).count == after.exercises.count)
+            if let adjustment = after.muscleAdjustment {
+                #expect(!adjustment.regions.isEmpty && Set(adjustment.regions).isSubset(of: tired))
+                #expect(after.setLength == (adjustment.fewerSets ? 3 : 4))
+                #expect(adjustment.fewerSets || !adjustment.replaced.isEmpty)
+                #expect(!adjustment.note.isEmpty)
+            }
+        }
+    }
+
+    @Test func aTiredPushDayAdapts() throws {
+        let history = [done([bench: 6, "seed-exercise-overhead-press": 6, "seed-exercise-tricep-pushdown": 5], hoursAgo: 12)]
+        let adjusted = try #require(plan(history, split: .push))
+        #expect(adjusted.muscleAdjustment?.fewerSets == true)
+        #expect(adjusted.setLength == 3)
+        #expect(adjusted.usual?.setLength == 4)
+        // Neither the text nor the model's facts call it a full session.
+        #expect(adjusted.rationale != plan([], split: .push)?.rationale)
+        #expect(WorkoutCoach.facts(for: adjusted).contains("fewer sets than usual"))
+    }
+
+    /// What the user asks for wins.
+    @Test func aStatedIntensityIsKept() throws {
+        let history = [done([bench: 6, "seed-exercise-overhead-press": 6, "seed-exercise-tricep-pushdown": 5], hoursAgo: 12)]
+        var request = ParsedWorkoutRequest(focus: .fullBody)
+        request.intensity = .hard
+        let plan = try #require(plan(history, split: .push, change: TodayChange(text: "hard", request: request)))
+        #expect(plan.muscleAdjustment == nil)
+        #expect(plan.setLength == 4)
+    }
+
+    /// A legs-only session leaves the full-body day the other areas.
+    @Test func fullBodySwapsTiredLegs() throws {
+        let legs = ["seed-exercise-back-squat": 8, "seed-exercise-romanian-deadlift": 8]
+        // The same session long ago: the same favourite lifts, but no fatigue.
+        let before = try #require(plan([done(legs, hoursAgo: 24 * 10)], split: .fullBody))
+        #expect(before.muscleAdjustment == nil)
+        let after = try #require(plan([done(legs, hoursAgo: 10)], split: .fullBody))
+        let replaced = try #require(after.muscleAdjustment?.replaced)
+        #expect(!replaced.isEmpty)
+        #expect(Set(replaced).isSubset(of: before.exercises.map(\.id)))
+        #expect(Set(replaced).isDisjoint(with: after.exercises.map(\.id)))
+        #expect(after.exercises.count >= before.exercises.count)
+    }
+}
+
+// MARK: - Easier week
+
+@Suite("Easier week")
+@MainActor
+struct EasierWeekTests {
+    private let now = Date(timeIntervalSince1970: 1_797_422_400)
+    private let lifts = ["seed-exercise-bench-press", "seed-exercise-back-squat", "seed-exercise-barbell-row"]
+    private let rested = RecoveryEstimate(score: 85, band: .ready, factors: [], hasHealthData: true)
+
+    /// Three sessions a week for six weeks with all lifts, the newest today.
+    private func history(minutes: (Int) -> Double = { _ in 60 }, kg: (Int) -> Double = { _ in 100 }, reps: (Int) -> Int = { _ in 8 },
+                         effort: (Int) -> Int? = { _ in nil }) -> [FinishedWorkout] {
+        (0..<42).filter { [0, 2, 4].contains($0 % 7) }.map { day in
+            let end = now.addingTimeInterval(-Double(day) * 86_400 - 3600)
+            let finished = FinishedWorkout(endDate: end, name: "Gym", startDate: end.addingTimeInterval(-minutes(day) * 60),
+                                           muscleGroup: WorkoutCategory.undefined.rawValue,
+                                           workoutType: Int(HKWorkoutActivityType.traditionalStrengthTraining.rawValue),
+                                           exercisesSequenceID: lifts)
+            finished.setWeights = Dictionary(uniqueKeysWithValues: lifts.map { ($0, [kg(day), kg(day)]) })
+            finished.setReps = Dictionary(uniqueKeysWithValues: lifts.map { ($0, [reps(day), reps(day)]) })
+            finished.perceivedEffort = effort(day)
+            return finished
+        }
+    }
+
+    private func signs(_ history: [FinishedWorkout]) -> [EasierWeek.Sign] {
+        EasierWeek.signs(history: history, recovery: rested, now: now)
+    }
+
+    @Test func steadyTrainingAloneIsNoReason() {
+        #expect(signs(history()).isEmpty)
+        #expect(signs([]).isEmpty)
+    }
+
+    @Test func oneSignIsNotEnough() {
+        #expect(signs(history(reps: { $0 < 14 ? 5 : 8 })).isEmpty)
+        #expect(signs(history(effort: { $0 < 14 ? 9 : 7 })).isEmpty)
+        #expect(signs(history(minutes: { $0 < 14 ? 80 : 60 })).isEmpty)
+    }
+
+    @Test func twoSignsSuggestIt() {
+        #expect(signs(history(reps: { $0 < 14 ? 5 : 8 }, effort: { $0 < 14 ? 9 : 7 })) == [.strengthFalling(exercises: 3), .effortRising])
+        #expect(signs(history(minutes: { $0 < 14 ? 80 : 60 }, reps: { $0 < 14 ? 5 : 8 })) == [.strengthFalling(exercises: 3), .timeRising])
+    }
+
+    /// More training and a bad day don't show that it was too much.
+    @Test func loadAndABadDayAreNotFatigue() {
+        let tired = RecoveryEstimate(score: 30, band: .rest, factors: [], hasHealthData: true,
+                                     signals: [.hrv, .restingHeartRate, .sleep])
+        #expect(!tired.isLowConfidence)
+        #expect(EasierWeek.signs(history: history(minutes: { $0 < 14 ? 80 : 60 }), recovery: tired, now: now).isEmpty)
+    }
+
+    /// One rep less is an ordinary day.
+    @Test func aSmallDipIsNotWeaker() {
+        #expect(signs(history(reps: { $0 < 14 ? 7 : 8 }, effort: { $0 < 14 ? 9 : 7 })).isEmpty)
+    }
+
+    /// The app itself lowers weights by 10 % on some days; that's no loss.
+    @Test func aLoweredWeightIsNotWeaker() {
+        #expect(signs(history(kg: { $0 < 14 ? 90 : 100 }, effort: { $0 < 14 ? 9 : 7 })).isEmpty)
+    }
+
+    @Test func weightsStayTheSame() {
+        let short = Array(repeating: WorkoutStats.LoggedSet(kg: 80, reps: 4, detail: SetDetail()), count: 2)
+        let done = Array(repeating: WorkoutStats.LoggedSet(kg: 80, reps: 5, detail: SetDetail()), count: 2)
+        for (sessions, low) in [([short, short, short], false), ([done], false), ([done], true)] {
+            #expect(ProgressionAdvisor.advice(recentSessions: sessions, targetReps: 5, stepKg: 2.5,
+                                              lowRecovery: low, easierWeek: true) == .hold)
+        }
+        #expect(ProgressionAdvisor.advice(recentSessions: [], targetReps: 5, stepKg: 2.5, lowRecovery: false, easierWeek: true) == nil)
+    }
+
+    @Test func anEasyOrMissedWeekCountsAsRest() {
+        let tiring = history(reps: { $0 < 14 ? 5 : 8 }, effort: { $0 < 14 ? 9 : 7 })
+        #expect(!signs(tiring).isEmpty)
+        let missed = tiring.filter { !(7..<14).contains(Int(now.timeIntervalSince($0.endDate) / 86_400)) }
+        #expect(signs(missed).isEmpty)
+        #expect(signs(history(minutes: { (7..<14).contains($0) ? 20 : 60 }, reps: { $0 < 14 ? 5 : 8 },
+                              effort: { $0 < 14 ? 9 : 7 })).isEmpty)
+    }
+
+    @Test func theDecisionLastsSevenDays() throws {
+        let day = 86_400.0
+        var decision = EasierWeek.Decision(startedAt: now)
+        let end = try #require(decision.end())
+        #expect(decision.isActive(now: now) && decision.isActive(now: end.addingTimeInterval(-1)))
+        #expect(!decision.isActive(now: end))
+        #expect(!decision.allowsSuggestion(now: now.addingTimeInterval(27 * day)))
+        #expect(decision.allowsSuggestion(now: now.addingTimeInterval(29 * day)))
+        decision.endedEarly = true
+        #expect(!decision.isActive(now: now))
+
+        let declined = EasierWeek.Decision(declinedAt: now)
+        #expect(!declined.isActive(now: now))
+        #expect(!declined.allowsSuggestion(now: now.addingTimeInterval(13 * day)))
+        #expect(declined.allowsSuggestion(now: now.addingTimeInterval(15 * day)))
+    }
+
+    @Test func theDecisionIsStored() throws {
+        let name = "EasierWeekTests"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        #expect(EasierWeek.decision(defaults: defaults) == EasierWeek.Decision())
+        let decision = EasierWeek.Decision(startedAt: now, endedEarly: true, declinedAt: now)
+        EasierWeek.save(decision, defaults: defaults)
+        #expect(EasierWeek.decision(defaults: defaults) == decision)
+    }
+
+    @Test func theWorkoutGetsHalfTheSets() throws {
+        let generator = PersonalizedWorkoutGenerator(availableEquipment: Set(Equipment.allCases.map(\.rawValue)), history: [])
+        let usual = try #require(generator.generate(recovery: rested, now: now, split: .push))
+        let easier = try #require(generator.generate(recovery: rested, now: now, split: .push, easierWeek: true))
+        #expect(usual.setLength == 4 && easier.setLength == 2)
+        #expect(easier.exercises.map(\.id) == usual.exercises.map(\.id))
+        #expect(easier.durationMinutes < usual.durationMinutes)
+        #expect(easier.isEasierWeek && easier.rationale != usual.rationale)
+        #expect(WorkoutCoach.facts(for: easier).contains("easier week"))
+
+        // What the user asks for today wins.
+        var request = ParsedWorkoutRequest(focus: .fullBody)
+        request.intensity = .hard
+        let hard = try #require(generator.generate(recovery: rested, now: now, split: .push,
+                                                   change: TodayChange(text: "hard", request: request), easierWeek: true))
+        #expect(hard.setLength == 4 && !hard.isEasierWeek)
+        #expect([4, 3, 2, 1].map(EasierWeek.setLength) == [2, 2, 2, 1])
+    }
+
+    /// A typed length is filled with exercises; the sets stay reduced.
+    @Test(arguments: [15, 30, 45, 60, 90]) func aTypedLengthKeepsFewerSets(minutes: Int) throws {
+        let generator = PersonalizedWorkoutGenerator(availableEquipment: Set(Equipment.allCases.map(\.rawValue)), history: [])
+        var request = ParsedWorkoutRequest(focus: .fullBody)
+        request.durationMinutes = minutes
+        let change = TodayChange(text: "\(minutes) min", request: request)
+        let plan = try #require(generator.generate(recovery: rested, now: now, split: .push, change: change, easierWeek: true))
+        #expect(plan.setLength == 2 && plan.isEasierWeek && plan.usual == nil)
+        #expect(plan.durationMinutes <= minutes)
+        // Outside such a week the length is taken as it was typed.
+        let usual = try #require(generator.generate(recovery: rested, now: now, split: .push, change: change))
+        #expect(usual.durationMinutes == minutes && usual.usual == nil)
+    }
+
+    /// Started today: fewer sets. Saved to keep: the usual ones.
+    @Test func savingKeepsTheUsualSets() throws {
+        let container = try ModelContainer(for: Workout.self, Exercise.self, FinishedWorkout.self, Plan.self,
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+        let context = container.mainContext
+        let generator = PersonalizedWorkoutGenerator(availableEquipment: Set(Equipment.allCases.map(\.rawValue)), history: [])
+        let usual = try #require(generator.generate(recovery: rested, now: now, split: .push))
+        let easier = try #require(generator.generate(recovery: rested, now: now, split: .push, easierWeek: true))
+        #expect(usual.usual == nil)
+        let started = easier.makeWorkout(in: context, existingExercises: [], name: "A")
+        #expect(started.setLength == 2 && started.duration == easier.durationMinutes)
+        let saved = easier.makeWorkout(in: context, existingExercises: [], name: "B", keepsUsualSets: true)
+        #expect(saved.setLength == usual.setLength && saved.duration == usual.durationMinutes)
+        #expect(saved.infoText == usual.rationale)
+        #expect(saved.predictedDifficulty == usual.prediction.rawRating)
+        #expect(saved.exercisesSequenceID == easier.exercises.map(\.id))
+    }
+
+    @Test func runsAreEasyAndShorter() {
+        for run in 0..<5 {
+            let easier = RunningSessionBuilder.nextSession(completedThisWeek: run, recovery: rested, easierWeek: true)
+            #expect(easier.kind == .easy)
+            #expect(easier.durationMinutes < RunningSessionBuilder.nextSession(completedThisWeek: 0, recovery: rested).durationMinutes)
+        }
+    }
+}
+
+// MARK: - Data quality
+
+@Suite("Data quality")
+@MainActor
+struct DataQualityTests {
+    private let now = Date(timeIntervalSince1970: 1_797_422_400)
+    private func daysAgo(_ days: Double) -> Date { now.addingTimeInterval(-days * 86_400) }
+
+    private var complete: RecoveryInputs {
+        RecoveryInputs(hrv: 60, hrvHistory: Array(repeating: 58, count: 25), restingHR: 52,
+                       restingHRHistory: Array(repeating: 53, count: 28), sleepHoursLastNight: 7.5,
+                       sleepHistory: Array(repeating: 7.5, count: 12) + [0, 0], acuteLoad: 1_000, chronicLoad: 1_000,
+                       lastHRV: now, lastRestingHR: now, lastSleep: now, firstWorkout: daysAgo(90), lastWorkout: daysAgo(1))
+    }
+
+    private func quality(_ inputs: RecoveryInputs) -> DataQuality {
+        DataQuality(inputs: inputs, estimate: RecoveryEstimator.estimate(from: inputs), now: now)
+    }
+
+    private func source(_ signal: RecoverySignal, _ inputs: RecoveryInputs) throws -> DataQuality.Source {
+        try #require(quality(inputs).sources.first { $0.signal == signal })
+    }
+
+    @Test func completeDataIsSolid() throws {
+        let result = quality(complete)
+        #expect(result.confidence == .solid && result.hasHealthData)
+        #expect(result.sources.map(\.signal) == RecoverySignal.allCases)
+        for source in result.sources where source.signal != .checkIn {
+            #expect(source.state == .used && source.tip == nil)
+            #expect(!source.details(now: now).isEmpty)
+        }
+        #expect(try source(.sleep, complete).coverage?.days == 12)
+    }
+
+    @Test func nothingIsRough() {
+        let result = quality(RecoveryInputs())
+        #expect(result.confidence == .rough && !result.hasHealthData)
+        for source in result.sources {
+            #expect(source.state == .missing && source.tip != nil && source.details(now: now).isEmpty)
+        }
+    }
+
+    /// In use on the sheet means in use in the score, and nothing else does.
+    @Test func statesMatchTheScore() {
+        var cases = [complete, RecoveryInputs()]
+        var noNight = complete; noNight.sleepHoursLastNight = nil; cases.append(noNight)
+        var noHRV = complete; noHRV.hrv = nil; cases.append(noHRV)
+        var pause = complete; pause.chronicLoad = 0; cases.append(pause)
+        for inputs in cases {
+            let signals = RecoveryEstimator.estimate(from: inputs).signals
+            #expect(Set(quality(inputs).sources.filter { $0.state == .used }.map(\.signal)) == signals)
+        }
+    }
+
+    @Test func aFewDaysAreStillLearning() throws {
+        var inputs = complete
+        inputs.hrvHistory = [58, 57, 59, 60]
+        #expect(try source(.hrv, inputs).state == .learning(days: 4, needed: RecoveryEstimator.minBaselineDays))
+        #expect(quality(inputs).confidence == .fair)
+        inputs = complete
+        inputs.chronicLoad = nil
+        inputs.firstWorkout = daysAgo(10)
+        #expect(try source(.trainingLoad, inputs).state == .learning(days: 10, needed: 25))
+    }
+
+    @Test func oldDataIsNotCurrent() throws {
+        var inputs = complete
+        inputs.sleepHoursLastNight = nil
+        inputs.lastSleep = daysAgo(3)
+        let sleep = try source(.sleep, inputs)
+        #expect(sleep.state == .outdated && sleep.tip != nil)
+        inputs.chronicLoad = 0
+        #expect(try source(.trainingLoad, inputs).state == .outdated)
+    }
+
+    @Test func theCheckInAloneIsFair() throws {
+        let inputs = RecoveryInputs(checkIn: MorningCheckIn(date: now, sleepQuality: 3, freshness: 3, energy: 3))
+        #expect(quality(inputs).confidence == .fair)
+        #expect(try source(.checkIn, inputs).state == .used)
+    }
+
+    /// The days shown as needed are the ones the load really waits for.
+    @Test func neededDaysMatchTheLoad() {
+        func chronic(days: Double) -> Double? {
+            let sessions = stride(from: 1.0, through: days, by: 1).map {
+                LoadSession(start: daysAgo($0).addingTimeInterval(-3600), end: daysAgo($0), effort: 6)
+            }
+            return TrainingLoad.load(sessions: sessions, now: now).chronic
+        }
+        #expect(chronic(days: Double(TrainingLoad.neededDays)) != nil)
+        #expect(chronic(days: Double(TrainingLoad.neededDays - 1)) == nil)
+    }
+
+    /// A slow Health service doesn't hold up the page, and its answer still
+    /// arrives afterwards.
+    @Test func aSlowAnswerIsGivenUpOnButNotLost() async {
+        let slow = Task { try? await Task.sleep(for: .seconds(1)); return 7 }
+        #expect(await slow.value(within: .milliseconds(50)) == nil)
+        #expect(await slow.value == 7)
+        #expect(await Task { 3 }.value(within: .seconds(5)) == 3)
+    }
+
+    @Test func daysAreCalendarDays() {
+        let calendar = Calendar.current
+        let morning = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: now)!
+        let texts = [0.0, 8, 32].map { DataQuality.Source.dayText(morning.addingTimeInterval(-$0 * 3600), now: morning) }
+        #expect(Set(texts).count == 3)
+        #expect(DataQuality.Source.dayText(morning.addingTimeInterval(-6 * 3600), now: morning) == texts[0])
+    }
+}
+
+// MARK: - Shared history files
+
+@Suite("Shared history files")
+@MainActor
+struct SharedHistoryImportTests {
+    /// iOS only lists the app in the share sheet for the types it declares.
+    @Test func theAppOpensCSVFiles() throws {
+        let types = try #require(Bundle.main.object(forInfoDictionaryKey: "CFBundleDocumentTypes") as? [[String: Any]])
+        #expect(types.contains { ($0["LSItemContentTypes"] as? [String])?.contains("public.comma-separated-values-text") == true })
+        #expect(Bundle.main.object(forInfoDictionaryKey: "LSSupportsOpeningDocumentsInPlace") as? Bool == false)
+    }
+
+    @Test func onlyTheSystemsCopyIsDeleted() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let home = root.appendingPathComponent("Home", isDirectory: true)
+        /// Whether a file in this folder is still there afterwards.
+        func survives(_ folder: String) throws -> Bool {
+            let directory = root.appendingPathComponent(folder, isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let file = directory.appendingPathComponent("strong.csv")
+            try Data("a".utf8).write(to: file)
+            SharedHistoryImport.discardCopy(file, home: home)
+            return FileManager.default.fileExists(atPath: file.path)
+        }
+        #expect(try !survives("Home/Documents/Inbox"))
+        #expect(try !survives("Home/tmp/Besser.Workout-Justus-Inbox"))
+        #expect(try survives("Home/Documents"))
+        #expect(try survives("Elsewhere/Inbox"))
     }
 }

@@ -82,6 +82,13 @@ struct RecoveryInputs {
     var checkIn: MorningCheckIn?      // today's answers, when given
     var acuteLoad: Double = 0         // session-RPE load (minutes × effort), last 7 days
     var chronicLoad: Double?          // mean weekly load over the 3 weeks before; nil until there's enough history
+    // When each source last had something, today or not (`DataQuality`). Nil
+    // when there's nothing in the days looked at.
+    var lastHRV: Date?
+    var lastRestingHR: Date?
+    var lastSleep: Date?
+    var firstWorkout: Date?
+    var lastWorkout: Date?
 
     var hasHealthData: Bool {
         hrv != nil || restingHR != nil || sleepHoursLastNight != nil
@@ -408,6 +415,29 @@ struct RecoveryMetricsProvider {
         return inputs
     }
 
+    /// How long a screen waits for Health before going on without it. It
+    /// usually answers well within a second, but can take minutes, or not
+    /// answer at all, on a device that was just set up.
+    static let healthPatience: Duration = .seconds(4)
+
+    /// `loadInputs`, or `historyInputs` when Health doesn't answer in time.
+    @MainActor
+    func promptInputs(history: [FinishedWorkout], now: Date = Date()) async -> RecoveryInputs {
+        let measured = Task { await loadInputs(history: history, now: now) }
+        return await measured.value(within: Self.healthPatience) ?? historyInputs(history: history, now: now)
+    }
+
+    /// What's known without Health: this app's workouts and the check-in.
+    @MainActor
+    func historyInputs(history: [FinishedWorkout], now: Date = Date()) -> RecoveryInputs {
+        let sessions = TrainingLoad.sessions(history: history, external: [])
+        let load = TrainingLoad.load(sessions: sessions, now: now)
+        return RecoveryInputs(checkIn: MorningCheckIn.today(now: now),
+                              acuteLoad: load.acute, chronicLoad: load.chronic,
+                              firstWorkout: sessions.map(\.end).min(),
+                              lastWorkout: sessions.map(\.end).filter { $0 <= now }.max())
+    }
+
     @MainActor
     private func measuredInputs(history: [FinishedWorkout], now: Date) async -> RecoveryInputs {
         #if DEBUG
@@ -450,9 +480,11 @@ struct RecoveryMetricsProvider {
 
         let windows = HRVWindows(night: night, pastNights: pastNights,
                                  last24h: last24h, pastDayBlocks: pastDayBlocks)
+        let sdnn = await hrvSamples
+        let rmssd = await rmssdSamples
         let (hrvReading, hrvMetric) = Self.preferredHRV(
-            rmssd: Self.hrvReading(await rmssdSamples, asleep: asleep, windows: windows),
-            sdnn: Self.hrvReading(await hrvSamples, asleep: asleep, windows: windows))
+            rmssd: Self.hrvReading(rmssd, asleep: asleep, windows: windows),
+            sdnn: Self.hrvReading(sdnn, asleep: asleep, windows: windows))
         let hrvHistory = hrvReading.history
 
         // Resting HR: Apple Watch writes about one value per day.
@@ -480,7 +512,12 @@ struct RecoveryMetricsProvider {
             sleepHoursLastNight: lastNightSleep > 0 ? lastNightSleep : nil,
             sleepHistory: sleepHistory,
             acuteLoad: load.acute,
-            chronicLoad: load.chronic
+            chronicLoad: load.chronic,
+            lastHRV: (sdnn + rmssd).map(\.date).max(),
+            lastRestingHR: rhr.map(\.date).max(),
+            lastSleep: asleep.map(\.end).max(),
+            firstWorkout: sessions.map(\.end).min(),
+            lastWorkout: sessions.map(\.end).filter { $0 <= now }.max()
         )
     }
 
@@ -708,6 +745,36 @@ struct RecoveryMetricsProvider {
     }
 }
 
+extension Task where Failure == Never {
+    /// The value, or nil when it isn't there within `limit`. The task goes on,
+    /// so its value can still be awaited later. Not a task group: that would
+    /// wait for the slow child too.
+    @MainActor
+    func value(within limit: Duration) async -> Success? {
+        await withCheckedContinuation { continuation in
+            let answer = FirstAnswer(continuation)
+            Task<Void, Never> { answer.give(await self.value) }
+            Task<Void, Never> {
+                try? await Task<Never, Never>.sleep(for: limit)
+                answer.give(nil)
+            }
+        }
+    }
+}
+
+/// Resumes its continuation with the first answer and ignores the rest.
+@MainActor
+private final class FirstAnswer<Value: Sendable> {
+    private var continuation: CheckedContinuation<Value?, Never>?
+
+    init(_ continuation: CheckedContinuation<Value?, Never>) { self.continuation = continuation }
+
+    func give(_ value: Value?) {
+        continuation?.resume(returning: value)
+        continuation = nil
+    }
+}
+
 // MARK: - Training load
 
 /// A workout another app recorded in HealthKit.
@@ -762,6 +829,8 @@ enum TrainingLoad {
     /// Sessions are fetched for `historyDays` only, so this must stay below
     /// `chronicWeeks`: 2.5 means about three and a half weeks of history.
     static let minChronicWeeks = 2.5
+    /// Days since the first workout until there's a usual week to compare with.
+    static var neededDays: Int { acuteDays + Int((minChronicWeeks * 7).rounded(.up)) }
 
     /// Each session's effort is the user's own rating when there is one,
     /// then the one its heart-rate zones show (`zoneSessions`, iOS 27), then
@@ -1014,6 +1083,20 @@ struct PersonalizedWorkoutPlan {
     /// Recommended as a full-body day because the user trains about this
     /// many times a week (`PersonalizedWorkoutGenerator.fullBodyMaxSessions`).
     var fullBodyForSessionsPerWeek: Int? = nil
+    /// What was changed for muscles that are still tired; nil for nothing.
+    var muscleAdjustment: MuscleAdjustment? = nil
+    /// Fewer sets because the user is in a lighter week (`EasierWeek`).
+    var isEasierWeek = false
+    /// The session without today's fewer sets, for saving it to keep; nil
+    /// when nothing was taken off.
+    var usual: UsualSize? = nil
+
+    struct UsualSize {
+        let setLength: Double
+        let durationMinutes: Int
+        let rationale: String
+        let predictedDifficulty: Double
+    }
 
     var isUserChosenSplit: Bool { recommendedSplit.map { $0 != split } ?? false }
 }
@@ -1208,8 +1291,12 @@ struct PersonalizedWorkoutGenerator {
     /// - Parameter change: what the user asked to change today. Its length,
     ///   intensity, equipment and exclusions win over recovery and settings,
     ///   and a named area picks the type of day that trains it first.
+    /// - Parameter easierWeek: about half the sets, unless the user asked for
+    ///   an intensity today. A length they asked for is filled with more
+    ///   exercises instead of sets.
     func generate(recovery: RecoveryEstimate, now: Date = Date(), variation: Int = 0,
-                  split chosenSplit: GymSplit? = nil, change: TodayChange? = nil) -> PersonalizedWorkoutPlan? {
+                  split chosenSplit: GymSplit? = nil, change: TodayChange? = nil,
+                  easierWeek: Bool = false) -> PersonalizedWorkoutPlan? {
 
         // 1. Scale the session to readiness — or to the intensity asked for.
         let readiness = recovery.readiness
@@ -1231,6 +1318,9 @@ struct PersonalizedWorkoutGenerator {
         case .rest:
             targetCount = 3; setLength = 2; maxDifficulty = 1
         }
+        let isEasier = easierWeek && change?.request.intensity == nil
+        var usualSetLength = setLength
+        if isEasier { setLength = EasierWeek.setLength(setLength) }
         // A stated length sets the number of exercises, at this user's pace
         // per set; below three exercises, the sets go down instead.
         let minutesPerSet = Self.minutesPerSet(history: history)
@@ -1242,6 +1332,8 @@ struct PersonalizedWorkoutGenerator {
                 setLength = max((Double(statedMinutes) / (3 * minutesPerSet)).rounded(), 2)
             }
         }
+        // A stated length was sized to today's sets: more would overrun it.
+        if statedMinutes != nil { usualSetLength = setLength }
         let equipment = change?.request.allowedEquipment(available: availableEquipment) ?? availableEquipment
         let excluded = change?.request.excluded ?? []
 
@@ -1288,40 +1380,76 @@ struct PersonalizedWorkoutGenerator {
         }
         let (split, selected, freshness) = candidates.first { $0.split == chosenSplit } ?? requested ?? recommended
         let isChosen = split != recommended.split
-        // Exercises taken out by name just go; the rest stays as it was.
-        let removed = change?.removedExercises ?? []
-        let kept = selected.filter { !removed.contains($0.id) }
-        let picked = kept.isEmpty ? selected : kept
 
-        let duration = statedMinutes
-            ?? Self.roundedMinutes(Double(picked.count) * setLength * minutesPerSet)
+        // Muscles still tired from the last days make way, or get fewer sets
+        // — not when the user asked for an area or an intensity.
+        var adapted = selected
+        var adjustment: MuscleAdjustment?
+        if wanted == nil, change?.request.intensity == nil {
+            let statuses = MuscleRecovery.statuses(sessions: MuscleRecovery.sessions(from: history, now: now), now: now)
+            let tired = Set(statuses.filter { $0.state == .tired }.map(\.region))
+            (adapted, adjustment) = MuscleAdjustment.adapt(selected, tired: tired,
+                                                           canReduceSets: statedMinutes == nil && setLength > 2) { isAllowed in
+                let pool = GymExerciseCatalog.exercises(for: split, availableEquipment: equipment)
+                    .filter { !excluded.contains($0.muscleGroup) && isAllowed($0) }
+                return selectExercises(from: pool, split: split, count: targetCount, maxDifficulty: maxDifficulty,
+                                       now: now, variation: variation, preference: preference)
+            }
+            if adjustment?.fewerSets == true { setLength -= 1 }
+        }
+        // Exercises taken out by name just go; the rest stays as it was. Last,
+        // as they were named from the adapted card.
+        let removed = change?.removedExercises ?? []
+        let kept = adapted.filter { !removed.contains($0.id) }
+        let picked = kept.isEmpty ? adapted : kept
+
+        func minutes(setLength: Double) -> Int { Self.roundedMinutes(Double(picked.count) * setLength * minutesPerSet) }
+        // An easier week can't always fill a long session: then it's shorter.
+        let duration = statedMinutes.map { isEasier ? min($0, minutes(setLength: setLength)) : $0 }
+            ?? minutes(setLength: setLength)
         let sessionDifficulty = Int((Double(picked.map(\.difficultyInt).reduce(0, +)) / Double(picked.count)).rounded())
 
         // 4. Predict how hard it will feel for this user today, factoring in the
         //    logged-volume progression trend from their history.
         let progression = WorkoutStats.progressionScore(
             history: WorkoutStats.snapshots(from: history), now: now)
-        let prediction = WorkoutDifficultyPredictor.predict(
-            exerciseDifficulties: picked.map(\.difficultyInt),
-            exerciseCount: picked.count,
-            setLength: setLength,
-            // The duration term was tuned on 6 minutes an exercise; a slower
-            // pace (longer rests) shows a longer session, not a harder one.
-            durationMinutes: max(picked.count * 6, 18),
-            recovery: readiness,
-            history: history,
-            progression: progression,
-            calibration: WorkoutDifficultyPredictor.calibrationOffset(history: history))
+        let calibration = WorkoutDifficultyPredictor.calibrationOffset(history: history)
+        func predict(setLength: Double) -> DifficultyPrediction {
+            WorkoutDifficultyPredictor.predict(
+                exerciseDifficulties: picked.map(\.difficultyInt),
+                exerciseCount: picked.count,
+                setLength: setLength,
+                // The duration term was tuned on 6 minutes an exercise; a slower
+                // pace (longer rests) shows a longer session, not a harder one.
+                durationMinutes: max(picked.count * 6, 18),
+                recovery: readiness,
+                history: history,
+                progression: progression,
+                calibration: calibration)
+        }
+        let prediction = predict(setLength: setLength)
 
         let fullBodyForSessions = split == .fullBody && recommended.split == .fullBody && prefersFullBody
             ? sessionsPerWeek : nil
         let rationale: String
         if change != nil {
             rationale = String(format: NSLocalizedString("Changed as you asked: a %d-exercise %@ session.", comment: "For You rationale after the user typed a change to today's workout, e.g. 'Changed as you asked: a 5-exercise Push session.'"), picked.count, split.displayName)
+        } else if isEasier {
+            rationale = String(format: NSLocalizedString("%d exercises for %@ with fewer sets, for your easier week.", comment: "For You rationale during a lighter week, e.g. '6 exercises for Push with fewer sets, …'"), picked.count, split.displayName)
+        } else if adjustment != nil {
+            // Not "well recovered, here's a full session" above "still tired".
+            rationale = String(format: NSLocalizedString("%d exercises for %@, adapted to the muscles that need rest.", comment: "For You rationale when the workout was changed for tired muscles, e.g. '6 exercises for Push, adapted …'"), picked.count, split.displayName)
         } else if let sessions = fullBodyForSessions, recovery.signals.isEmpty {
             rationale = String(format: NSLocalizedString("At about %d sessions a week, a full-body day trains every area each time.", comment: "For You rationale: full-body day recommended because the user trains up to three times a week, e.g. 'At about 2 sessions a week, …'"), sessions)
         } else {
             rationale = buildRationale(split: split, recovery: recovery, count: picked.count, isChosen: isChosen)
+        }
+        var usual: PersonalizedWorkoutPlan.UsualSize?
+        if setLength < usualSetLength {
+            usual = .init(setLength: usualSetLength, durationMinutes: minutes(setLength: usualSetLength),
+                          rationale: change != nil ? rationale
+                              : buildRationale(split: split, recovery: recovery, count: picked.count, isChosen: isChosen),
+                          predictedDifficulty: predict(setLength: usualSetLength).rawRating)
         }
         let intensity: NLIntensity = band == .ready ? .hard : (band == .moderate ? .moderate : .easy)
 
@@ -1340,7 +1468,10 @@ struct PersonalizedWorkoutGenerator {
             change: change,
             changeAreaUnmatched: wanted != nil && requested == nil,
             intensity: intensity,
-            fullBodyForSessionsPerWeek: fullBodyForSessions)
+            fullBodyForSessionsPerWeek: fullBodyForSessions,
+            muscleAdjustment: adjustment,
+            isEasierWeek: isEasier,
+            usual: usual)
     }
 
     // MARK: Pace and frequency
@@ -1617,31 +1748,36 @@ extension PersonalizedWorkoutPlan {
     /// Creates (or reuses) `Exercise` records and returns a ready-to-insert
     /// `Workout`. Mirrors the seed-id reuse strategy of the gym generator so we
     /// don't create duplicate exercise rows. The caller inserts + saves.
+    ///
+    /// `keepsUsualSets` leaves out today's reduction (tired muscles, an easier
+    /// week): a workout saved to keep shouldn't stay reduced for good.
     func makeWorkout(in context: ModelContext,
                      existingExercises: [Exercise],
-                     name: String) -> Workout {
+                     name: String,
+                     keepsUsualSets: Bool = false) -> Workout {
+        let usual = keepsUsualSets ? self.usual : nil
         let entities: [Exercise] = exercises.map {
             $0.materialize(in: context, existing: existingExercises)
         }
 
         let workout = Workout(
             id: UUID().uuidString,
-            infoText: rationale,
+            infoText: usual?.rationale ?? rationale,
             isUserGenerated: true,
             isNew: true,
             muscleGroup: split.primaryMuscleGroup,
-            setLength: setLength,
+            setLength: usual?.setLength ?? setLength,
             straightSets: false,
             difficultyInt: difficultyInt,
             name: name,
-            duration: durationMinutes,
+            duration: usual?.durationMinutes ?? durationMinutes,
             exercisesSequenceID: entities.map { $0.id },
             finishedExercisesSequence: [],
             exercises: entities,
             plan: [],
             workoutActivityType: Int(HKWorkoutActivityType.traditionalStrengthTraining.rawValue),
             workoutSessionLocation: Int(HKWorkoutSessionLocationType.indoor.rawValue))
-        workout.predictedDifficulty = prediction.rawRating
+        workout.predictedDifficulty = usual?.predictedDifficulty ?? prediction.rawRating
         return workout
     }
 }
@@ -1674,7 +1810,9 @@ enum DebugHealthData {
             sleepHoursLastNight: 7.8,
             sleepHistory: [7.4, 7.9, 7.2, 8.1, 7.6, 7.5, 7.8, 0, 7.3, 7.7, 8.0, 7.4, 7.6, 7.9],
             acuteLoad: 1_300,
-            chronicLoad: 1_400)
+            chronicLoad: 1_400,
+            lastHRV: now, lastRestingHR: now, lastSleep: now,
+            firstWorkout: now.addingTimeInterval(-60 * 86_400), lastWorkout: now.addingTimeInterval(-86_400))
     }
 
     /// Three months of weigh-ins every few days, slowly going down, for the

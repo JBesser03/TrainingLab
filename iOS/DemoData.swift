@@ -27,6 +27,8 @@ enum DemoData {
     static func seedIfRequested(into context: ModelContext) {
         guard isActive else { return }
         applyTheme()
+        // Each demo launch starts without today's check-in.
+        UserDefaults.standard.removeObject(forKey: MorningCheckIn.key)
         let history = (try? context.fetch(FetchDescriptor<FinishedWorkout>())) ?? []
         guard !history.contains(where: { $0.id.hasPrefix("demo-") }) else { return }
         seedSettings()
@@ -232,8 +234,10 @@ enum DemoData {
         let day = calendar.date(byAdding: .day, value: -daysAgo, to: today) ?? today
         let time = daysAgo == 0 ? DateComponents(hour: 7, minute: 15)
                                 : DateComponents(hour: 18, minute: (daysAgo * 13) % 40)
-        let start = calendar.date(byAdding: time, to: day) ?? day
-        return (start, start.addingTimeInterval(Double(minutes * 60)))
+        // Early in the morning that would still be ahead: a session just over.
+        let length = Double(minutes * 60)
+        let start = min(calendar.date(byAdding: time, to: day) ?? day, now.addingTimeInterval(-length - 600))
+        return (start, start.addingTimeInterval(length))
     }
 
     /// A believable top weight for a lift without its own entry.

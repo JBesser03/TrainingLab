@@ -20,6 +20,7 @@ import HealthKit
 struct ForYouView: View {
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @EnvironmentObject private var workoutObserver: iOSWorkoutObserver
     @EnvironmentObject private var healthManager: HealthKitManager
 
@@ -30,8 +31,15 @@ struct ForYouView: View {
     @StateObject private var settings = SettingsManager.shared
 
     @State private var isLoading = true
+    @State private var loadedAt: Date?
+    /// Counts the loads, so a late Health answer to an earlier one is dropped.
+    @State private var loadCount = 0
     @State private var recovery: RecoveryEstimate?
     @State private var plan: PersonalizedWorkoutPlan?
+    @State private var muscleStatuses: [MuscleRecovery.Status] = []
+    /// Reasons for a lighter week; empty when none is suggested.
+    @State private var easierWeekSigns: [EasierWeek.Sign] = []
+    @State private var easierWeek = EasierWeek.decision()
     @State private var narrative: CoachNarrative?
     /// Narratives already written for a plan, keyed by `narrativeKey` — every
     /// sheet dismissal re-runs `load()`, and an unchanged plan shouldn't cost
@@ -52,6 +60,8 @@ struct ForYouView: View {
     @State private var externalThisWeek: [ExternalWorkout] = []
     @State private var showSwimSheet = false
     @State private var showCheckIn = false
+    @State private var dataQuality: DataQuality?
+    @State private var showDataQuality = false
     /// Bumped by the toolbar's Regenerate so it yields a different exercise
     /// selection instead of rebuilding the day's identical plan.
     @State private var variation = 0
@@ -93,11 +103,21 @@ struct ForYouView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text(NSLocalizedString("Analyzing your recovery…", comment: "Loading")))
                 } else {
+                    // Above the sessions, as it changes them.
+                    easierWeekCard
+
                     // Today's sessions first, with their Start buttons.
                     sessionCards
 
                     if let recovery {
-                        RecoveryScoreCard(recovery: recovery, onConnectHealth: connectHealth) { showCheckIn = true }
+                        RecoveryScoreCard(recovery: recovery, onConnectHealth: connectHealth,
+                                          onCheckIn: { showCheckIn = true },
+                                          onShowData: { showDataQuality = true })
+                            .padding(.horizontal)
+                    }
+
+                    if !muscleStatuses.isEmpty {
+                        MuscleRecoveryCard(statuses: muscleStatuses)
                             .padding(.horizontal)
                     }
 
@@ -171,12 +191,51 @@ struct ForYouView: View {
                 Task { await load() }
             }
         }
+        .sheet(isPresented: $showDataQuality) {
+            if let dataQuality { DataQualitySheet(quality: dataQuality) }
+        }
         .sheet(item: $describeRequest) { request in
             NaturalLanguageWorkoutView(initialText: request.text)
         }
         .task {
             WorkoutCoach.prewarm()
             await load()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Left open overnight, the screen would still show yesterday.
+            guard phase == .active, let loadedAt, !Calendar.current.isDateInToday(loadedAt) else { return }
+            Task { await load() }
+        }
+    }
+
+    @ViewBuilder
+    private var easierWeekCard: some View {
+        if easierWeek.isActive(), let end = easierWeek.end() {
+            EasierWeekActiveCard(lastDay: end.addingTimeInterval(-1)) {
+                decideEasierWeek { $0.endedEarly = true }
+            }
+            .padding(.horizontal)
+        } else if !easierWeekSigns.isEmpty {
+            EasierWeekSuggestionCard(signs: easierWeekSigns) {
+                decideEasierWeek { $0 = EasierWeek.Decision(startedAt: .now) }
+            } onDecline: {
+                decideEasierWeek { $0.declinedAt = .now }
+            }
+            .padding(.horizontal)
+        }
+    }
+
+    /// Stores the decision and rebuilds today's sessions with it.
+    private func decideEasierWeek(_ change: (inout EasierWeek.Decision) -> Void) {
+        guard let recovery else { return }
+        Haptics.select()
+        change(&easierWeek)
+        EasierWeek.save(easierWeek)
+        didSave = false
+        withAnimation {
+            easierWeekSigns = []
+            buildGymPlan(recovery: recovery, history: finishedWorkouts)
+            buildRun(recovery: recovery, history: finishedWorkouts)
         }
     }
 
@@ -326,13 +385,54 @@ struct ForYouView: View {
 
     private func load() async {
         isLoading = true
+        loadedAt = .now
         didSave = false
+        loadCount += 1
+        let current = loadCount
         let history = finishedWorkouts
-        externalThisWeek = await externalWorkoutsThisWeek()
-        let inputs = await RecoveryMetricsProvider().loadInputs(history: history)
+        let provider = RecoveryMetricsProvider()
+        let health = Task {
+            HealthAnswer(external: await externalWorkoutsThisWeek(), inputs: await provider.loadInputs(history: history))
+        }
+        if let answer = await health.value(within: RecoveryMetricsProvider.healthPatience) {
+            guard current == loadCount else { return }
+            await show(answer, history: history)
+            return
+        }
+        // Health is slow: go on with the history, and update once it answers.
+        guard current == loadCount else { return }
+        build(from: provider.historyInputs(history: history), history: history)
+        Task {
+            let answer = await health.value
+            guard current == loadCount else { return }
+            await show(answer, history: finishedWorkouts)
+        }
+    }
+
+    private struct HealthAnswer {
+        let external: [ExternalWorkout]
+        let inputs: RecoveryInputs
+    }
+
+    private func show(_ answer: HealthAnswer, history: [FinishedWorkout]) async {
+        externalThisWeek = answer.external
+        TodayRecovery.record(build(from: answer.inputs, history: history))
+        // A second pass after TabBarView's foreground refresh, by which point
+        // a CloudKit import triggered on activation has had a chance to land.
+        // Cheap — the history is already in hand.
+        await GoalReminderScheduler.shared.refresh(goals: settings.weeklyGoals, history: history,
+                                                   external: externalThisWeek)
+    }
+
+    /// Everything on the page that follows from the recovery and the history.
+    @discardableResult
+    private func build(from inputs: RecoveryInputs, history: [FinishedWorkout]) -> RecoveryEstimate {
         let estimate = RecoveryEstimator.estimate(from: inputs)
         recovery = estimate
-        TodayRecovery.record(estimate)
+        dataQuality = DataQuality(inputs: inputs, estimate: estimate)
+        muscleStatuses = MuscleRecovery.statuses(sessions: MuscleRecovery.sessions(from: history))
+        easierWeek = EasierWeek.decision()
+        easierWeekSigns = EasierWeek.suggestion(history: history, recovery: estimate)
 
         // A hand-picked type only holds until the history moves on — a workout
         // finished here, in Browse, from a plan or on the watch — or the day
@@ -352,23 +452,23 @@ struct ForYouView: View {
         // "Gym" goal's next session.
         buildGymPlan(recovery: estimate, history: history)
 
-        // Running: only worth computing while that goal is open.
-        if isGoalOpen(.running) {
-            let completed = completedThisWeek(.running, history: history, external: externalThisWeek)
-            let sessionPlan = RunningSessionBuilder.nextSession(completedThisWeek: completed, recovery: estimate)
-            let name = uniqueWorkoutName(NSLocalizedString(sessionPlan.kind.nameKey, comment: "Running session kind"))
-            runningSessionPreview = sessionPlan.makeWorkout(uniqueName: name)
-        } else {
-            runningSessionPreview = nil
-        }
+        buildRun(recovery: estimate, history: history)
 
         isLoading = false
+        return estimate
+    }
 
-        // A second pass after TabBarView's foreground refresh, by which point
-        // a CloudKit import triggered on activation has had a chance to land.
-        // Cheap — the history is already in hand.
-        await GoalReminderScheduler.shared.refresh(goals: settings.weeklyGoals, history: history,
-                                                   external: externalThisWeek)
+    /// Only worth computing while the running goal is open.
+    private func buildRun(recovery: RecoveryEstimate, history: [FinishedWorkout]) {
+        guard isGoalOpen(.running) else {
+            runningSessionPreview = nil
+            return
+        }
+        let completed = completedThisWeek(.running, history: history, external: externalThisWeek)
+        let sessionPlan = RunningSessionBuilder.nextSession(completedThisWeek: completed, recovery: recovery,
+                                                            easierWeek: easierWeek.isActive())
+        let name = uniqueWorkoutName(NSLocalizedString(sessionPlan.kind.nameKey, comment: "Running session kind"))
+        runningSessionPreview = sessionPlan.makeWorkout(uniqueName: name)
     }
 
     private func buildGymPlan(recovery: RecoveryEstimate, history: [FinishedWorkout]) {
@@ -378,7 +478,7 @@ struct ForYouView: View {
             history: history,
             sessionsPerWeek: PersonalizedWorkoutGenerator.sessionsPerWeek(goalTarget: gymGoal, history: history))
         let generated = generator.generate(recovery: recovery, variation: variation, split: chosenSplit,
-                                           change: todayChange)
+                                           change: todayChange, easierWeek: easierWeek.isActive())
         // The equipment may no longer build the chosen type; the generator then
         // fell back to the recommendation, so stop asking for it.
         if chosenSplit != nil, generated?.split != chosenSplit {
@@ -470,7 +570,7 @@ struct ForYouView: View {
     private func narrativeKey(_ plan: PersonalizedWorkoutPlan) -> String {
         let daysSinceTrained = plan.hoursSinceTrained.map { "\(Int($0 / 24))" } ?? "-"
         return ([plan.split.rawValue, "\(plan.isUserChosenSplit)", "\(plan.recovery.score)", plan.prediction.label, daysSinceTrained,
-                 plan.change?.text ?? ""]
+                 plan.change?.text ?? "", "\(plan.setLength)", "\(plan.isEasierWeek)"]
                 + plan.exercises.map(\.id)).joined(separator: "|")
     }
 
@@ -552,7 +652,8 @@ struct ForYouView: View {
 
     private func save(_ plan: PersonalizedWorkoutPlan) {
         let name = uniqueWorkoutName(plan.split.displayName)
-        let workout = plan.makeWorkout(in: modelContext, existingExercises: existingExercises, name: name)
+        let workout = plan.makeWorkout(in: modelContext, existingExercises: existingExercises, name: name,
+                                       keepsUsualSets: true)
         workout.isSaved = true
         modelContext.insert(workout)
         guard modelContext.saveOrAlert("the saved For You workout") else { return }

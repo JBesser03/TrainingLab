@@ -99,6 +99,17 @@ struct WeeklyGoalsWidgetView: View {
     }
 }
 
+private extension View {
+    /// Shrinks a title instead of wrapping it: Neon's wide font is too long
+    /// for the small widget in German, and a second line pushes the goals out.
+    func widgetTitle(lines: Int = 1) -> some View {
+        lineLimit(lines).minimumScaleFactor(0.6)
+            // Only for width: three goals fill the height, which would
+            // shrink titles that fit.
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 /// "This week" plus one progress row per goal — the For You card in miniature.
 private struct GoalsList: View {
     let goals: [WeeklyGoalsSnapshot.Goal]
@@ -107,6 +118,7 @@ private struct GoalsList: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(NSLocalizedString("This week", comment: "Weekly goals card title"))
                 .font(typography.title(.headline))
+                .widgetTitle()
             ForEach(goals.prefix(WeeklyGoalsWidgetView.maxRows)) { goal in
                 GoalRow(goal: goal)
             }
@@ -181,8 +193,11 @@ private struct MediumGoalsView: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(NSLocalizedString("This week", comment: "Weekly goals card title"))
                     .font(typography.title(.headline))
+                    .widgetTitle()
                 Spacer(minLength: 8)
                 WeekStatus(allDone: goals.allSatisfy(\.isDone), date: date)
+                    .lineLimit(1)
+                    .layoutPriority(1)
             }
             // Up to three fit one full-width column; two columns only once
             // there are more, so a short list doesn't leave half the widget empty.
@@ -274,6 +289,7 @@ private struct NoGoalsView: View {
                 Spacer(minLength: 0)
                 Text(NSLocalizedString("Weekly goals", comment: "Weekly goals editor title"))
                     .font(typography.title(.headline))
+                    .widgetTitle(lines: 2)
                 Text(NSLocalizedString("Set a goal", comment: "Set-goal prompt title"))
                     .font(.caption)
                     .foregroundStyle(.secondary)

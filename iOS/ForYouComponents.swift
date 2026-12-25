@@ -19,6 +19,8 @@ struct RecoveryScoreCard: View {
     var onConnectHealth: (() -> Void)?
     /// Opens the check-in; nil hides it.
     var onCheckIn: (() -> Void)?
+    /// Opens what the score rests on; nil hides it.
+    var onShowData: (() -> Void)?
 
     @ScaledMetric(relativeTo: .largeTitle) private var scoreSize: CGFloat = 30
     /// Counts up from 0 when the card appears.
@@ -80,6 +82,22 @@ struct RecoveryScoreCard: View {
                         }
                     }
                 }
+            }
+
+            if let onShowData {
+                Button(action: onShowData) {
+                    HStack {
+                        Label(NSLocalizedString("Your data", comment: "Data quality: sheet title and the button that opens it"),
+                              systemImage: "checklist")
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("forYou.data")
             }
         }
         .card(padding: 18)
@@ -150,6 +168,7 @@ struct RecoveryScoreCard: View {
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("\(recovery.score) \(NSLocalizedString("recovery", comment: "Recovery unit label"))"))
+            .accessibilityIdentifier("forYou.score")
         }
     }
 
@@ -218,6 +237,12 @@ struct GeneratedWorkoutCard: View {
                 Text(narrative?.summary ?? plan.rationale)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                if let adjustment = plan.muscleAdjustment {
+                    Label(adjustment.note, systemImage: "battery.25percent")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("forYou.muscleNote")
+                }
             }
 
             stats
@@ -263,7 +288,8 @@ struct GeneratedWorkoutCard: View {
 
             Button(action: onSave) {
                 Label(didSave
-                      ? NSLocalizedString("Saved", comment: "")
+                      ? (plan.usual == nil ? NSLocalizedString("Saved", comment: "")
+                         : NSLocalizedString("Saved with your usual sets", comment: "For You: today's workout has fewer sets, but was saved without that reduction"))
                       : NSLocalizedString("Save to my workouts", comment: ""),
                       systemImage: didSave ? "checkmark" : "square.and.arrow.down")
                     .font(.subheadline.weight(.semibold))
@@ -273,6 +299,7 @@ struct GeneratedWorkoutCard: View {
             }
             .buttonStyle(.plain)
             .disabled(didSave)
+            .accessibilityIdentifier("forYou.save")
         }
         .card(padding: 18)
         .sheet(item: $infoExercise) { ExerciseInfoSheet(info: $0) }
@@ -363,6 +390,7 @@ struct GeneratedWorkoutCard: View {
                                             ? Text(String(format: NSLocalizedString("%@, recommended", comment: "Accessibility: workout type chip for the recommended type"), split.displayName))
                                             : Text(split.displayName))
                         .accessibilityAddTraits(isSelected ? .isSelected : [])
+                        .accessibilityIdentifier("forYou.split.\(split.rawValue)")
                     }
                 }
             }

@@ -45,7 +45,6 @@
 		879168862A99FC6500026079 /* Preview Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 879168852A99FC6500026079 /* Preview Assets.xcassets */; };
 		879168902A99FC6500026079 /* Workout_Watch_AppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8791688F2A99FC6500026079 /* Workout_Watch_AppTests.swift */; };
 		8791689A2A99FC6500026079 /* Workout_Watch_AppUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879168992A99FC6500026079 /* Workout_Watch_AppUITests.swift */; };
-		8791689C2A99FC6500026079 /* Workout_Watch_AppUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8791689B2A99FC6500026079 /* Workout_Watch_AppUITestsLaunchTests.swift */; };
 		8791689F2A99FC6500026079 /* Workout Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 8791687C2A99FC6000026079 /* Workout Watch App.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		879251A529BCA953004351E2 /* SettingsManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879251A429BCA953004351E2 /* SettingsManager.swift */; };
 		8796653B2AB4BD8800E303C7 /* PlansView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8796653A2AB4BD8700E303C7 /* PlansView.swift */; };
@@ -69,7 +68,6 @@
 		87AC70000000000000000013 /* WeeklyGoalsSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87AA3001310000000000A001 /* WeeklyGoalsSnapshot.swift */; };
 		87AC70000000000000000014 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 870E16032AF6A897007AC855 /* Localizable.xcstrings */; };
 		87B29136279C4C3900E321E1 /* Tests_iOS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B29135279C4C3900E321E1 /* Tests_iOS.swift */; };
-		87B29138279C4C3900E321E1 /* Tests_iOSLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B29137279C4C3900E321E1 /* Tests_iOSLaunchTests.swift */; };
 		87B29147279C4C3900E321E1 /* Workout_App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B2911C279C4C3500E321E1 /* Workout_App.swift */; };
 		87B29181279C520000E321E1 /* TabBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B2917C279C51FF00E321E1 /* TabBarView.swift */; };
 		87B29183279C520000E321E1 /* ActiveWorkoutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87B2917D279C51FF00E321E1 /* ActiveWorkoutView.swift */; };
@@ -96,7 +94,6 @@
 		87EE01020000000000000000 /* AppIcon-Pistachio.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87EE01010000000000000000 /* AppIcon-Pistachio.icon */; };
 		87EE01120000000000000000 /* AppIcon-Neon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87EE01110000000000000000 /* AppIcon-Neon.icon */; };
 		87EE02020000000000000000 /* AppIcon-Ocean.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87EE02010000000000000000 /* AppIcon-Ocean.icon */; };
-		87EE03020000000000000000 /* AppIcon-Indigo.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87EE03010000000000000000 /* AppIcon-Indigo.icon */; };
 		87EE04020000000000000000 /* AppIcon-Pink.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87EE04010000000000000000 /* AppIcon-Pink.icon */; };
 		87EE05020000000000000000 /* AppIcon-Clay.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87EE05010000000000000000 /* AppIcon-Clay.icon */; };
 		87EE06020000000000000000 /* AppIcon-Graphite.icon in Resources */ = {isa = PBXBuildFile; fileRef = 87EE06010000000000000000 /* AppIcon-Graphite.icon */; };
@@ -227,7 +224,6 @@
 		8791688F2A99FC6500026079 /* Workout_Watch_AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workout_Watch_AppTests.swift; sourceTree = "<group>"; };
 		879168952A99FC6500026079 /* Workout Watch AppUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Workout Watch AppUITests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		879168992A99FC6500026079 /* Workout_Watch_AppUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workout_Watch_AppUITests.swift; sourceTree = "<group>"; };
-		8791689B2A99FC6500026079 /* Workout_Watch_AppUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workout_Watch_AppUITestsLaunchTests.swift; sourceTree = "<group>"; };
 		879251A429BCA953004351E2 /* SettingsManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsManager.swift; sourceTree = "<group>"; };
 		8796653A2AB4BD8700E303C7 /* PlansView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlansView.swift; sourceTree = "<group>"; };
 		8797A7D02B87DDDB00266F6F /* PlanPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanPreview.swift; sourceTree = "<group>"; };
@@ -245,7 +241,6 @@
 		87B29124279C4C3900E321E1 /* Workout Multiplatform.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Workout Multiplatform.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		87B29131279C4C3900E321E1 /* Tests iOS.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Tests iOS.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		87B29135279C4C3900E321E1 /* Tests_iOS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests_iOS.swift; sourceTree = "<group>"; };
-		87B29137279C4C3900E321E1 /* Tests_iOSLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests_iOSLaunchTests.swift; sourceTree = "<group>"; };
 		87B2917C279C51FF00E321E1 /* TabBarView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TabBarView.swift; sourceTree = "<group>"; };
 		87B2917D279C51FF00E321E1 /* ActiveWorkoutView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ActiveWorkoutView.swift; sourceTree = "<group>"; };
 		87B29191279C52B600E321E1 /* AddExerciseView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AddExerciseView.swift; sourceTree = "<group>"; };
@@ -269,7 +264,6 @@
 		87EE01010000000000000000 /* AppIcon-Pistachio.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon-Pistachio.icon"; sourceTree = "<group>"; };
 		87EE01110000000000000000 /* AppIcon-Neon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon-Neon.icon"; sourceTree = "<group>"; };
 		87EE02010000000000000000 /* AppIcon-Ocean.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon-Ocean.icon"; sourceTree = "<group>"; };
-		87EE03010000000000000000 /* AppIcon-Indigo.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon-Indigo.icon"; sourceTree = "<group>"; };
 		87EE04010000000000000000 /* AppIcon-Pink.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon-Pink.icon"; sourceTree = "<group>"; };
 		87EE05010000000000000000 /* AppIcon-Clay.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon-Clay.icon"; sourceTree = "<group>"; };
 		87EE06010000000000000000 /* AppIcon-Graphite.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "AppIcon-Graphite.icon"; sourceTree = "<group>"; };
@@ -436,7 +430,6 @@
 			isa = PBXGroup;
 			children = (
 				879168992A99FC6500026079 /* Workout_Watch_AppUITests.swift */,
-				8791689B2A99FC6500026079 /* Workout_Watch_AppUITestsLaunchTests.swift */,
 			);
 			path = "Workout Watch AppUITests";
 			sourceTree = "<group>";
@@ -505,7 +498,6 @@
 				87EE01010000000000000000 /* AppIcon-Pistachio.icon */,
 				87EE01110000000000000000 /* AppIcon-Neon.icon */,
 				87EE02010000000000000000 /* AppIcon-Ocean.icon */,
-				87EE03010000000000000000 /* AppIcon-Indigo.icon */,
 				87EE04010000000000000000 /* AppIcon-Pink.icon */,
 				87EE05010000000000000000 /* AppIcon-Clay.icon */,
 				87EE06010000000000000000 /* AppIcon-Graphite.icon */,
@@ -537,7 +529,6 @@
 			children = (
 				87B29135279C4C3900E321E1 /* Tests_iOS.swift */,
 				A1B2C3D4E5F60718293A4B5D /* ScreenshotTests.swift */,
-				87B29137279C4C3900E321E1 /* Tests_iOSLaunchTests.swift */,
 			);
 			path = "Tests iOS";
 			sourceTree = "<group>";
@@ -761,7 +752,7 @@
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
 				LastSwiftUpdateCheck = 2660;
-				LastUpgradeCheck = 2700;
+				LastUpgradeCheck = 2730;
 				TargetAttributes = {
 					875066E43061AA8500A5467E = {
 						CreatedOnToolsVersion = 26.6;
@@ -867,7 +858,6 @@
 				87EE01020000000000000000 /* AppIcon-Pistachio.icon in Resources */,
 				87EE01120000000000000000 /* AppIcon-Neon.icon in Resources */,
 				87EE02020000000000000000 /* AppIcon-Ocean.icon in Resources */,
-				87EE03020000000000000000 /* AppIcon-Indigo.icon in Resources */,
 				87EE04020000000000000000 /* AppIcon-Pink.icon in Resources */,
 				87EE05020000000000000000 /* AppIcon-Clay.icon in Resources */,
 				87EE06020000000000000000 /* AppIcon-Graphite.icon in Resources */,
@@ -923,7 +913,6 @@
 		879168912A99FC6500026079 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
-				8791689C2A99FC6500026079 /* Workout_Watch_AppUITestsLaunchTests.swift in Sources */,
 				8791689A2A99FC6500026079 /* Workout_Watch_AppUITests.swift in Sources */,
 			);
 		};
@@ -988,7 +977,6 @@
 		87B2912D279C4C3900E321E1 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
-				87B29138279C4C3900E321E1 /* Tests_iOSLaunchTests.swift in Sources */,
 				87B29136279C4C3900E321E1 /* Tests_iOS.swift in Sources */,
 				A1B2C3D4E5F60718293A4B5C /* ScreenshotTests.swift in Sources */,
 			);
@@ -1305,6 +1293,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
 				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp.WatchWidget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1340,6 +1329,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MACOSX_DEPLOYMENT_TARGET = "$(RECOMMENDED_MACOSX_DEPLOYMENT_TARGET)";
 				MARKETING_VERSION = 1.5;
 				PRODUCT_BUNDLE_IDENTIFIER = "Besser.Workout-Justus.watchkitapp.WatchWidget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1495,7 +1485,7 @@
 		87B29152279C4C3900E321E1 /* Debug configuration for PBXNativeTarget "WorkoutApp (iOS)" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Pistachio AppIcon-Ocean AppIcon-Indigo AppIcon-Pink AppIcon-Clay AppIcon-Neon AppIcon-Graphite";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Pistachio AppIcon-Ocean AppIcon-Pink AppIcon-Clay AppIcon-Neon AppIcon-Graphite";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = accentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
@@ -1543,7 +1533,7 @@
 		87B29153279C4C3900E321E1 /* Release configuration for PBXNativeTarget "WorkoutApp (iOS)" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Pistachio AppIcon-Ocean AppIcon-Indigo AppIcon-Pink AppIcon-Clay AppIcon-Neon AppIcon-Graphite";
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIcon-Pistachio AppIcon-Ocean AppIcon-Pink AppIcon-Clay AppIcon-Neon AppIcon-Graphite";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = accentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;

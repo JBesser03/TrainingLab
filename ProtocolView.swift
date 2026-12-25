@@ -255,14 +255,13 @@ final class ExternalWorkoutStore {
     /// in memory: nothing of it is saved or leaves the device.
     func refresh() async {
         if let loading { return await loading.value }
-        // Asking before Health access was ever requested never gets an answer.
-        guard Self.healthAccessAsked else { return }
         // Unstructured, so a caller that's cancelled (History closed) doesn't
         // cancel the load the others wait for. On the main actor, so it starts
         // only after `loading` is set.
         let load = Task {
-            // When Health can't answer, the last list stays.
-            if let loaded = await RecoveryMetricsProvider().loadExternalWorkouts(from: .distantPast, to: .now) {
+            // Asking before Health access was ever requested never gets an
+            // answer. When Health can't answer, the last list stays.
+            if await Self.healthAccessAsked(), let loaded = await RecoveryMetricsProvider().loadExternalWorkouts(from: .distantPast, to: .now) {
                 workouts = loaded
                 revision += 1
             }
@@ -272,11 +271,11 @@ final class ExternalWorkoutStore {
         await load.value
     }
 
-    private static var healthAccessAsked: Bool {
+    private static func healthAccessAsked() async -> Bool {
         #if DEBUG
         if DebugHealthData.isEnabled { return true }
         #endif
-        return HKHealthStore.shared.authorizationStatus(for: .workoutType()) != .notDetermined
+        return await HKHealthStore.workoutSharingStatus() != .notDetermined
     }
 }
 

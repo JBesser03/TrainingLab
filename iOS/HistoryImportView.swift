@@ -16,7 +16,7 @@ struct PendingImport: Identifiable {
     let id = UUID()
     let file: HistoryImport
 
-    /// Reads the picked file off the main thread: years of training can
+    /// Reads the shared file off the main thread: years of training can
     /// take a moment.
     static func read(_ url: URL) async throws -> PendingImport {
         let file = try await Task.detached(priority: .userInitiated) {

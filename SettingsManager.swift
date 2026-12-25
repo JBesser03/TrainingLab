@@ -250,6 +250,14 @@ enum AppIconSync {
         enabled ? "AppIcon-" + theme.rawValue.capitalized : nil
     }
 
+    /// Someone whose style is gone (Earth, Indigo) sees the default one. Store
+    /// it, so the icon in style colors, the widget and the watch follow, and
+    /// iOS doesn't keep an icon the app no longer has.
+    static func replaceRemovedStyle() {
+        guard let stored = AppTheme.store?.string(forKey: AppTheme.storageKey), AppTheme(rawValue: stored) == nil else { return }
+        SettingsManager.shared.appTheme = .defaultStyle
+    }
+
     static func apply(theme: AppTheme, enabled: Bool) {
         #if DEBUG
         // iOS's "You have changed the icon" alert blocks UI tests (and would

@@ -75,6 +75,10 @@ enum WorkoutStats {
         let kg: Double
         let reps: Int
         let detail: SetDetail
+
+        /// Whether anything was done: the history editor and imports can
+        /// leave rows without reps, weight or time.
+        var isPerformed: Bool { reps > 0 || kg > 0 || (detail.seconds ?? 0) > 0 }
     }
 
     /// Total volume (kg) for a single session snapshot.

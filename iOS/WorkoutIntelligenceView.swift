@@ -170,6 +170,14 @@ enum WorkoutCoach {
         }
         lines.append("Exercises: " + plan.exercises.map { NSLocalizedString($0.name, comment: "Gym exercise name") }
             .joined(separator: ", "))
+        if plan.isEasierWeek {
+            lines.append("The person is in a planned easier week: about half the usual sets, at the same weights")
+        }
+        if let adjustment = plan.muscleAdjustment {
+            lines.append("Muscles still tired from recent sessions: \(adjustment.regions.map(\.displayName).joined(separator: ", "))")
+            lines.append(adjustment.fewerSets ? "Because of that, the session has fewer sets than usual"
+                                              : "Because of that, other exercises were picked")
+        }
         lines.append("Recovery score: \(recovery.score)/100 (\(recovery.band.title))")
         if recovery.signals.isEmpty {
             lines.append("Recovery data: none — the score is only a default estimate")

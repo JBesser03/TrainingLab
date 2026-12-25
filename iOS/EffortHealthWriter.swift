@@ -94,7 +94,9 @@ enum EffortHealthWriter {
     /// workout synced, or before Health access was granted.
     @MainActor
     static func catchUp(context: ModelContext) async {
-        guard isAuthorized else { return }
+        // Off the main thread: this runs whenever the app is opened, and the
+        // question waits for the Health service.
+        guard await Task.detached(operation: { isAuthorized }).value else { return }
         let since = Date.now.addingTimeInterval(-catchUpWindow)
         let descriptor = FetchDescriptor<FinishedWorkout>(predicate: #Predicate { $0.endDate >= since })
         let ratings = ((try? context.fetch(descriptor)) ?? []).compactMap { session in

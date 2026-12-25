@@ -231,13 +231,15 @@ enum RunningSessionBuilder {
     /// duration to today's readiness — the same recovery-band shape the gym
     /// generator already uses (`PersonalizedWorkoutGenerator`), just applied
     /// to minutes instead of exercise count. Low readiness always forces an
-    /// easy run regardless of rotation.
-    static func nextSession(completedThisWeek: Int, recovery: RecoveryEstimate) -> RunningSessionPlan {
+    /// easy run regardless of rotation, and so does a lighter week.
+    static func nextSession(completedThisWeek: Int, recovery: RecoveryEstimate,
+                            easierWeek: Bool = false) -> RunningSessionPlan {
         var kind = rotation[max(completedThisWeek, 0) % rotation.count]
-        if recovery.band == .rest { kind = .easy }
+        let band = easierWeek ? .rest : recovery.band
+        if band == .rest { kind = .easy }
 
         let multiplier: Double
-        switch recovery.band {
+        switch band {
         case .ready:    multiplier = 1.2
         case .moderate: multiplier = 1.0
         case .rest:     multiplier = 0.7

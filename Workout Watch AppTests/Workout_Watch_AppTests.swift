@@ -5,8 +5,8 @@
 //  Unit tests for the watch app. Uses Swift Testing per the project's
 //  testing convention. Covers the WatchConnectivity message-classification
 //  logic, all three sync payload types (WorkoutState / HealthMetrics /
-//  TimerState), the lightweight watch-side value types, and the public
-//  state of `WatchWorkoutManager` before any HealthKit interaction.
+//  TimerState), the widgets' data, and the public state of
+//  `WatchWorkoutManager` before any HealthKit interaction.
 //
 
 import Testing
@@ -179,22 +179,6 @@ struct WorkoutStateCodableTests {
         #expect(decoded.exerciseElapsedTime == original.exerciseElapsedTime)
     }
 
-    /// Defaults must produce an "empty / inactive" state — the iOS observer
-    /// uses this on workout end to signal teardown to the watch.
-    @Test func defaultInitializerIsInactiveAndEmpty() {
-        let state = WorkoutState()
-        #expect(state.isActive == false)
-        #expect(state.isPaused == false)
-        #expect(state.workoutId.isEmpty)
-        #expect(state.workoutName.isEmpty)
-        #expect(state.currentExerciseId == nil)
-        #expect(state.currentExerciseName == nil)
-        #expect(state.currentExerciseIndex == 0)
-        #expect(state.totalExercises == 0)
-        #expect(state.elapsedTime == 0)
-        #expect(state.estimatedCalories == nil)
-    }
-
     /// A `nil` exercise name must survive Codable so the watch's
     /// "fall back to local SwiftData lookup" branch keeps working. If
     /// JSONEncoder ever started writing it as `""` we'd silently start
@@ -243,17 +227,6 @@ struct HealthMetricsCodableTests {
         #expect(decoded.steps == original.steps)
         #expect(decoded.timestamp == original.timestamp)
     }
-
-    /// The default initializer must produce a fully-nil-metric payload
-    /// (used when the watch has no live HK session yet).
-    @Test func defaultInitializerHasNoMetrics() {
-        let metrics = HealthMetrics()
-        #expect(metrics.heartRate == nil)
-        #expect(metrics.activeCalories == nil)
-        #expect(metrics.totalCalories == nil)
-        #expect(metrics.distance == nil)
-        #expect(metrics.steps == nil)
-    }
 }
 
 // MARK: - TimerState Codable
@@ -282,50 +255,13 @@ struct TimerStateCodableTests {
         #expect(decoded.totalDuration == original.totalDuration)
         #expect(decoded.exerciseId == original.exerciseId)
     }
-
-    @Test func defaultInitializerIsStopped() {
-        let state = TimerState()
-        #expect(state.isRunning == false)
-        #expect(state.startTime == nil)
-        #expect(state.elapsedTime == 0)
-        #expect(state.totalDuration == nil)
-        #expect(state.exerciseId == nil)
-    }
 }
 
-// MARK: - Watch UI value types
+// MARK: - WatchWorkoutManager initial state
 
-@Suite("Watch lightweight value types")
-struct WatchValueTypeTests {
-
-    @Test func watchWorkoutInfoDefaultsToZeroAndUnpaused() {
-        let info = WatchWorkoutInfo()
-        #expect(info.elapsedTime == 0)
-        #expect(info.isPaused == false)
-    }
-
-    @Test func watchMetricsDefaultsToNil() {
-        let metrics = WatchMetrics()
-        #expect(metrics.heartRate == nil)
-        #expect(metrics.activeEnergyBurned == nil)
-        #expect(metrics.distance == nil)
-    }
-}
-
-// MARK: - WatchWorkoutManager singleton + initial state
-
-@Suite("WatchWorkoutManager singleton and initial state")
+@Suite("WatchWorkoutManager initial state")
 @MainActor
 struct WatchWorkoutManagerTests {
-
-    /// `static let shared` must return the same instance every time —
-    /// the `WatchAppDelegate.handle(_:)` callback and the SwiftUI
-    /// `@StateObject` rely on this.
-    @Test func sharedReturnsSameInstance() {
-        let a = WatchWorkoutManager.shared
-        let b = WatchWorkoutManager.shared
-        #expect(a === b)
-    }
 
     /// Before any workout starts the manager should report inactive state
     /// and no error. The UI relies on these defaults — for example

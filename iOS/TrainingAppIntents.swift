@@ -228,7 +228,7 @@ struct TodaysWorkoutIntent: AppIntent {
         let generator = PersonalizedWorkoutGenerator(
             availableEquipment: settings.availableGymEquipment, history: history,
             sessionsPerWeek: PersonalizedWorkoutGenerator.sessionsPerWeek(goalTarget: gymGoal, history: history))
-        guard let plan = generator.generate(recovery: recovery) else {
+        guard let plan = generator.generate(recovery: recovery, easierWeek: EasierWeek.isActive()) else {
             return .result(dialog: IntentDialog("Your gym equipment doesn't cover a workout yet. Choose it in Settings."),
                            view: EmptyView())
         }
@@ -272,7 +272,7 @@ extension TodayRecovery {
         let context = Workout_App.sharedContainer.mainContext
         let history = (try? context.fetch(FetchDescriptor<FinishedWorkout>(
             sortBy: [SortDescriptor(\.endDate, order: .reverse)]))) ?? []
-        let inputs = await RecoveryMetricsProvider().loadInputs(history: history)
+        let inputs = await RecoveryMetricsProvider().promptInputs(history: history)
         let recovery = RecoveryEstimator.estimate(from: inputs)
         record(recovery)
         return (recovery, history)

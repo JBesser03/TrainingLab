@@ -808,7 +808,7 @@ struct NaturalLanguageWorkoutView: View {
     private func buildDraft(from request: ParsedWorkoutRequest) async {
         // Fill in what the user didn't say from today's recovery.
         if request.needsRecovery && recoveryBand == nil {
-            let inputs = await RecoveryMetricsProvider().loadInputs(history: finishedWorkouts)
+            let inputs = await RecoveryMetricsProvider().promptInputs(history: finishedWorkouts)
             let estimate = RecoveryEstimator.estimate(from: inputs)
             TodayRecovery.record(estimate)
             recoveryBand = estimate.band

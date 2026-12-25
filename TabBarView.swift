@@ -36,6 +36,8 @@ struct TabBarView: View {
     @State private var intentWorkout: IntentWorkout?
     @ObservedObject private var intentNavigator = IntentNavigator.shared
     @ObservedObject private var openRequest = AppOpenRequest.shared
+    /// A history file shared to the app, until it can be shown.
+    @State private var sharedFile: URL?
     
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -152,6 +154,22 @@ struct TabBarView: View {
             guard !showOnboarding, resumeWorkout == nil, let match = workout(id: request.workoutID) else { return }
             intentWorkout = IntentWorkout(workout: match, start: request.start)
         }
+        // A Strong or Hevy export shared to TrainingLab. The first-run setup and
+        // What's New come first.
+        .onOpenURL { url in
+            if url.isFileURL { sharedFile = url }
+        }
+        .onChange(of: showOnboarding || showWhatsNew ? nil : sharedFile, initial: true) { _, url in
+            guard let url else { return }
+            sharedFile = nil
+            Task { await SharedHistoryImport.open(url) }
+        }
+        #if DEBUG
+        // UI tests can't drive another app's share sheet reliably.
+        .task {
+            if let path = UserDefaults.standard.string(forKey: "UITestImportFile") { sharedFile = URL(fileURLWithPath: path) }
+        }
+        #endif
         // Marked seen however it's closed (button or swipe), so it shows once.
         .sheet(isPresented: $showWhatsNew, onDismiss: WhatsNew.markSeen) {
             WhatsNewView()
@@ -195,6 +213,7 @@ struct TabBarView: View {
             // This lives on TabBarView rather than ForYouView because it is
             // always mounted, whichever tab the user left the app on.
             guard phase == .active else { return }
+            AppIconSync.replaceRemovedStyle()
             Task {
                 await GoalReminderScheduler.shared.refresh(context: modelContext)
                 // Picks up plans added, edited or deleted on another device.

@@ -49,9 +49,18 @@ enum WhatsNew {
     }
 
     private static var allItems: [Item] { [
+        Item(symbol: "figure.strengthtraining.traditional",
+             title: "Rest for tired muscles",
+             detail: "For You shows which muscles are still tired. Today's workout gives them a break with other exercises or fewer sets, and tells you why."),
+        Item(symbol: "leaf",
+             title: "Easier week",
+             detail: "When your strength drops or workouts feel harder, For You can suggest a lighter week: about half the sets at the same weights. You decide."),
         Item(symbol: "face.smiling",
              title: "Readiness without a watch",
              detail: "Rate your sleep, muscles and energy in For You, and today's score and workout take it into account. You can also ask Siri for your readiness."),
+        Item(symbol: "checklist",
+             title: "Your data",
+             detail: "See what your recovery score is based on, how complete the data is and what's missing. Tap “Your data” on the recovery card."),
         Item(symbol: "chart.bar.xaxis",
              title: "More in Progress",
              detail: "See your sets per muscle each week, exercises that have stalled, your weekly training load, your records and your body weight."),
@@ -60,7 +69,7 @@ enum WhatsNew {
              detail: "Tap Warm-up before your first set, and the app fills in the weight and reps, step by step up to your working weight."),
         Item(symbol: "square.and.arrow.down.on.square",
              title: "Import and backup",
-             detail: "Bring your history over from Strong or Hevy, or save everything in one file and restore it on any iPhone. In Settings, under Data."),
+             detail: "Bring your history over from Strong or Hevy: export it there and choose TrainingLab in the share sheet. Or save everything in one file, in Settings under Data, and restore it on any iPhone."),
         Item(symbol: "applewatch.watchface",
              title: "Widgets on your watch face",
              detail: "See this week's goals and your plan's next workout on your watch face and in the Smart Stack."),
@@ -76,7 +85,7 @@ enum WhatsNew {
              detail: "How hard a workout felt, rated from 1 to 10 on its summary, now also goes to Apple Health and the Fitness app."),
         Item(symbol: "paintpalette",
              title: "New styles",
-             detail: "Neon and Pistachio are new, and Clay, Ocean and Indigo have fresher colors. Earth is gone; if you used it, you now see Clay. In Settings, under Appearance."),
+             detail: "Neon and Pistachio are new, and Clay and Ocean have fresher colors. Earth and Indigo are gone; if you used one of them, you now see Clay. In Settings, under Appearance."),
     ] }
 }
 

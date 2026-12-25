@@ -106,8 +106,8 @@ struct ActiveWorkoutView: View {
     /// Why the weight or reps were raised from last time, e.g. "+2.5 kg:
     /// every rep done last time".
     @State private var progressionHint: String?
-    /// The hint starts lighter than last time (arrow down instead of up).
-    @State private var progressionLowers = false
+    /// Up, down or the same as last time.
+    @State private var progressionIcon = "arrow.up.right"
     /// From Apple Health or Settings, for the volume of bodyweight exercises.
     @State private var sessionBodyWeightKg: Double?
 
@@ -409,7 +409,7 @@ struct ActiveWorkoutView: View {
         lastTimeSet = previous?.sets.last
         lastTimeNote = previous?.note
         progressionHint = nil
-        progressionLowers = false
+        progressionIcon = "arrow.up.right"
         let plan = plan(for: id)
         if isTimedStrengthSet {
             currentSetSeconds = plannedSeconds(for: id)
@@ -429,15 +429,19 @@ struct ActiveWorkoutView: View {
         guard isStraightSets, let previous else { return }
         let advice = ProgressionAdvisor.advice(recentSessions: recentSessions(forExerciseID: id),
                                                targetReps: plan.reps, stepKg: weightStepKg,
-                                               lowRecovery: TodayRecovery.isLow())
+                                               lowRecovery: TodayRecovery.isLow(),
+                                               easierWeek: EasierWeek.isActive())
         switch advice {
+        case .hold?:
+            progressionIcon = "equal"
+            progressionHint = NSLocalizedString("Easier week: same as last time", comment: "Active workout: weight and reps stay the same during a lighter week")
         case .lighten(let kg, let reason)?:
             let heaviest = previous.sets.map(\.kg).max() ?? kg
             let step = SettingsManager.shared.weightUnit.format(kilograms: heaviest - kg)
             progressionHint = reason == .lowRecovery
                 ? String(format: NSLocalizedString("−%@: your recovery is low today", comment: "Active workout: weight lowered from last session because today's recovery score is low, e.g. '−5 kg: your recovery is low today'"), step)
                 : String(format: NSLocalizedString("−%@: reps fell short 3 times, build back up", comment: "Active workout: weight lowered after three sessions that missed their reps at the same weight, e.g. '−5 kg: reps fell short 3 times, build back up'"), step)
-            progressionLowers = true
+            progressionIcon = "arrow.down.right"
             currentSetWeightKg = kg
             currentSetReps = plan.reps
         case .addWeight(let kg)?:
@@ -1618,7 +1622,7 @@ struct ActiveWorkoutView: View {
                                 .accessibilityHint(Text(NSLocalizedString("Shows your last sessions of this exercise", comment: "Active workout: last-time hint a11y")))
                             }
                             if let progressionHint, (currentExerciseID.flatMap { session.completedSets[$0] } ?? 0) == 0 {
-                                Label(progressionHint, systemImage: progressionLowers ? "arrow.down.right" : "arrow.up.right")
+                                Label(progressionHint, systemImage: progressionIcon)
                                     .font(.caption.weight(.semibold))
                                     .foregroundStyle(Theme.accent)
                                     .accessibilityIdentifier("activeWorkout.progression")

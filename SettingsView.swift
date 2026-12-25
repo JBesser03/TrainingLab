@@ -33,10 +33,6 @@ struct SettingsView: View {
     @State private var bodyWeightText = ""
     @State private var exportFile: ExportFile?
     @State private var showBackupImporter = false
-    /// What the one file picker is open for: two on a view don't work.
-    @State private var picksHistory = false
-    @State private var pendingImport: PendingImport?
-    @State private var importError: String?
     @State private var pendingRestore: PendingRestore?
     @State private var restoreResult: String?
     @State private var restoreError: String?
@@ -253,7 +249,6 @@ struct SettingsView: View {
                 }
                 .accessibilityIdentifier("settings.backup")
                 Button {
-                    picksHistory = false
                     showBackupImporter = true
                 } label: {
                     Label(NSLocalizedString("Restore from backup", comment: "Settings row: read a backup file back in"),
@@ -261,22 +256,6 @@ struct SettingsView: View {
                         .foregroundColor(.themePrimary)
                 }
                 .accessibilityIdentifier("settings.restoreBackup")
-                Button {
-                    #if DEBUG
-                    // UI tests can't drive the system's file picker.
-                    if let path = UserDefaults.standard.string(forKey: "UITestImportFile") {
-                        readHistory(at: URL(fileURLWithPath: path))
-                        return
-                    }
-                    #endif
-                    picksHistory = true
-                    showBackupImporter = true
-                } label: {
-                    Label(NSLocalizedString("Import from Strong or Hevy (Beta)", comment: "Settings row: read another app's exported history"),
-                          systemImage: "square.and.arrow.down.on.square")
-                        .foregroundColor(.themePrimary)
-                }
-                .accessibilityIdentifier("settings.importHistory")
                 Button {
                     exportFile = ExportFile.history(context: modelContext)
                 } label: {
@@ -301,8 +280,12 @@ struct SettingsView: View {
             } header: {
                 Text("Data")
             } footer: {
-                Text(NSLocalizedString("A backup holds your workouts, plans, history and settings, to bring them back on this or another iPhone; restoring one only adds what's missing. The history export is a CSV file with every set you logged, for a spreadsheet or another app. Restoring the preloaded content resets it to its original state without touching your own workouts. Deleting removes everything you created — your workout history stays.",
-                                       comment: "Settings: data section footer"))
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(NSLocalizedString("To bring your history over from Strong or Hevy (beta), export it there as a CSV file and choose TrainingLab in the share sheet.",
+                                           comment: "Settings: data section footer, importing from another app"))
+                    Text(NSLocalizedString("A backup holds your workouts, plans, history and settings, to bring them back on this or another iPhone; restoring one only adds what's missing. The history export is a CSV file with every set you logged, for a spreadsheet or another app. Restoring the preloaded content resets it to its original state without touching your own workouts. Deleting removes everything you created — your workout history stays.",
+                                           comment: "Settings: data section footer"))
+                }
             }
 
             Section {
@@ -337,24 +320,14 @@ struct SettingsView: View {
             ShareSheet(items: [file.url])
         }
         .fileImporter(isPresented: $showBackupImporter,
-                      allowedContentTypes: picksHistory ? [.commaSeparatedText, .plainText] : [.json]) { result in
+                      allowedContentTypes: [.json]) { result in
             switch result {
             case .success(let url):
-                if picksHistory { readHistory(at: url) } else { readBackup(at: url) }
-            case .failure(let error) where picksHistory:
-                appLog("Picking a history file failed: \(error)")
-                importError = HistoryImportError.unreadable.message
+                readBackup(at: url)
             case .failure(let error):
                 appLog("Picking a backup failed: \(error)")
                 restoreError = BackupError.unreadable.message
             }
-        }
-        .sheet(item: $pendingImport) { HistoryImportView(file: $0.file) }
-        .alert(NSLocalizedString("Couldn't import the file", comment: "History import: error title"),
-               isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
-            Button(NSLocalizedString("OK", comment: "")) {}
-        } message: {
-            Text(importError ?? "")
         }
         .alert(NSLocalizedString("Restore this backup?", comment: "Restore backup: confirmation title"),
                isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
@@ -637,17 +610,6 @@ struct PendingRestore {
 }
 
 extension SettingsView {
-    /// Reads another app's history; the import sheet shows what's in it.
-    fileprivate func readHistory(at url: URL) {
-        Task {
-            do {
-                pendingImport = try await PendingImport.read(url)
-            } catch {
-                importError = (error as? HistoryImportError ?? .unreadable).message
-            }
-        }
-    }
-
     /// Reads the picked file; a backup goes to the confirmation, anything
     /// else to an error.
     fileprivate func readBackup(at url: URL) {

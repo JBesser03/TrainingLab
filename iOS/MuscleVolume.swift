@@ -100,7 +100,7 @@ enum MuscleVolume {
         for snapshot in history where snapshot.endDate >= first && snapshot.endDate <= now {
             guard let index = weeks.lastIndex(where: { $0.start <= snapshot.endDate }) else { continue }
             for id in Set(snapshot.setWeights.keys).union(snapshot.setReps.keys) {
-                let sets = snapshot.workingSets(id).filter { $0.reps > 0 || $0.kg > 0 || ($0.detail.seconds ?? 0) > 0 }.count
+                let sets = snapshot.workingSets(id).filter(\.isPerformed).count
                 guard sets > 0 else { continue }
                 let group = muscleGroups[id] ?? WorkoutCategory.undefined.rawValue
                 for (region, share) in shares(exerciseID: id, muscleGroup: group) {

@@ -41,7 +41,7 @@ struct MorningCheckIn: Codable, Equatable {
     // MARK: Storage
 
     /// Only the latest one is kept, on this device: nothing uses older ones.
-    private static let key = "morningCheckIn"
+    static let key = "morningCheckIn"
 
     func save(to defaults: UserDefaults = .standard) {
         defaults.set(try? JSONEncoder().encode(self), forKey: Self.key)

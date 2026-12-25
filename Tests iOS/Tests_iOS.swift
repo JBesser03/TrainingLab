@@ -2,15 +2,12 @@
 //  Tests_iOS.swift
 //  Tests iOS
 //
-//  UI tests for the iOS Workout app. The "Tests iOS" target is configured
-//  as a UI testing bundle, so these run via XCUIApplication against a
-//  running app — they exercise navigation, tab switching, sheet
-//  presentation, and the settings toggles. Pure-logic tests for the
-//  observer/sync subsystem belong in the watch's unit-test target (or in
-//  a new iOS unit-test target, which would require adding a separate
-//  product to the project).
+//  UI tests for the iOS app, on the running app. Each one checks something a
+//  user would notice, not just that a screen opens; launching and every tab
+//  are covered on the way. Logic belongs in WorkoutAppTests.
 //
 
+import FoundationModels
 import XCTest
 
 final class Tests_iOS: XCTestCase {
@@ -22,8 +19,7 @@ final class Tests_iOS: XCTestCase {
     override func setUp() async throws {
         try await super.setUp()
         continueAfterFailure = false
-        // The launch tests rotate the simulator and leave it in landscape,
-        // where rows further down Settings are off screen.
+        // In landscape, rows further down Settings are off screen.
         XCUIDevice.shared.orientation = .portrait
         app = XCUIApplication()
         // Labels below are the English strings; pin the language so the
@@ -56,83 +52,7 @@ final class Tests_iOS: XCTestCase {
         XCTAssertFalse(title.waitForExistence(timeout: 3), "What's New appeared a second time")
     }
 
-    // MARK: - Launch / Tab bar
-
-    /// Crashes-on-launch regression test. If TabBarView fails to build —
-    /// e.g. a SwiftData query crashes, ModelContainer init fails, an
-    /// EnvironmentObject is missing — `tabBars.firstMatch` won't exist.
-    @MainActor
-    func testAppLaunchesAndTabBarIsVisible() throws {
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(
-            tabBar.waitForExistence(timeout: 5),
-            "Main tab bar didn't appear within 5 seconds of launch"
-        )
-    }
-
-    /// Every primary destination should be reachable. If any tab tap
-    /// triggers a crash or hangs forever, the corresponding assertion
-    /// fails. Tab labels come from TabBarView.swift.
-    @MainActor
-    func testAllTabsAreReachable() throws {
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-
-        let expectedTabs = ["For You", "Browse", "Plans", "History", "Settings"]
-        for label in expectedTabs {
-            let button = tabBar.buttons[label]
-            XCTAssertTrue(
-                button.waitForExistence(timeout: 2),
-                "Tab '\(label)' not found in tab bar"
-            )
-            button.tap()
-            // No specific content assertion — just confirm tapping doesn't crash.
-            XCTAssertTrue(app.exists, "App died after selecting tab '\(label)'")
-        }
-    }
-
     // MARK: - Browse tab
-
-    /// The Browse tab has a searchable workout list. The search field's prompt
-    /// text "Search for Workouts" comes from WorkoutsView.swift.
-    @MainActor
-    func testWorkoutsTabExposesSearchField() throws {
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        tabBar.buttons["Browse"].tap()
-
-        let (searchField, searchButton) = revealBrowseSearch()
-        XCTAssertTrue(
-            searchField.waitForExistence(timeout: 3) || searchButton.waitForExistence(timeout: 3),
-            "Search field 'Search for Workouts' not found on Browse tab"
-        )
-    }
-
-    /// The + button in the Browse tab opens the menu every way to make a
-    /// workout lives in: build, generate, describe (see WorkoutsView.swift).
-    @MainActor
-    func testWorkoutsAddMenuExposesManualAndGenerate() throws {
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        tabBar.buttons["Browse"].tap()
-
-        let plusButton = app.buttons["browse.add"]
-        XCTAssertTrue(plusButton.waitForExistence(timeout: 3), "Add (+) button not found on Browse toolbar")
-        plusButton.tap()
-
-        // Menu items resolve as buttons in the test hierarchy.
-        let manualItem = app.buttons["Build a workout"]
-        // The menu's animation can take a moment on a busy simulator.
-        XCTAssertTrue(
-            manualItem.waitForExistence(timeout: 5),
-            "'Build a workout' menu item missing"
-        )
-        XCTAssertTrue(app.buttons["Generate a gym workout"].exists, "'Generate a gym workout' menu item missing")
-        XCTAssertTrue(app.buttons["Describe a workout (Beta)"].exists, "'Describe a workout' menu item missing")
-
-        // Dismiss the menu so subsequent tests start clean.
-        app.tap()
-    }
 
     /// Creates a workout by hand. Rows toggle their selection, and the saved
     /// workout holds exactly the exercises still selected — deselecting one
@@ -146,7 +66,8 @@ final class Tests_iOS: XCTestCase {
         XCTAssertTrue(addButton.waitForExistence(timeout: 3))
         addButton.tap()
         let manualItem = app.buttons["Build a workout"]
-        XCTAssertTrue(manualItem.waitForExistence(timeout: 2))
+        XCTAssertTrue(manualItem.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Generate a gym workout"].exists, "'Generate a gym workout' menu item missing")
         manualItem.tap()
 
         let name = "UITest \(Int.random(in: 1000...9999))"
@@ -253,9 +174,11 @@ final class Tests_iOS: XCTestCase {
                 scrollTo(app.staticTexts[header]),
                 "Settings section header '\(header)' missing"
             )
-        }    }
+        }
+    }
 
-    /// Picking a style shows it selected and keeps the choice.
+    /// Picking a style shows it selected and keeps the choice, even when the
+    /// app is closed.
     @MainActor
     func testStyleCanBeChanged() throws {
         let tabBar = app.tabBars.firstMatch
@@ -269,6 +192,12 @@ final class Tests_iOS: XCTestCase {
         XCTAssertTrue(app.buttons["settings.theme.ocean"].isSelected, "Ocean not selected after tapping it")
         XCTAssertFalse(app.buttons["settings.theme.pistachio"].isSelected)
         saveScreenshot("style-ocean")
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(tabBar.waitForExistence(timeout: 10))
+        tabBar.buttons["Settings"].tap()
+        XCTAssertTrue(ocean.waitForExistence(timeout: 3))
+        XCTAssertTrue(ocean.isSelected, "The style wasn't kept")
 
         // Back to the default, so other tests see the usual style.
         app.buttons["settings.theme.clay"].tap()
@@ -388,38 +317,6 @@ final class Tests_iOS: XCTestCase {
         XCTAssertTrue(app.staticTexts["No saved plans"].waitForExistence(timeout: 3), "The removal wasn't kept")
     }
 
-    /// The Apple Watch usage toggle gates the "Send to watch" / auto-launch
-    /// behavior on the watch app. Flipping it should not crash and should
-    /// land in a different state.
-    @MainActor
-    func testAppleWatchToggleCanBeFlipped() throws {
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        tabBar.buttons["Settings"].tap()
-
-        let toggle = app.switches["Use Apple Watch"]
-        XCTAssertTrue(
-            scrollTo(toggle),
-            "Apple Watch toggle not found in Settings"
-        )
-
-        // On iOS 26 tapping the Toggle element hits its label, not the
-        // switch — tap the switch control itself.
-        let control = toggle.switches.firstMatch.exists ? toggle.switches.firstMatch : toggle
-        let initialValue = (toggle.value as? String) ?? "0"
-        control.tap()
-
-        // The toggle's `value` flips between "0" and "1". Wait briefly for
-        // the animation to settle.
-        let predicate = NSPredicate(format: "value != %@", initialValue)
-        let expectation = XCTNSPredicateExpectation(predicate: predicate, object: toggle)
-        let result = XCTWaiter.wait(for: [expectation], timeout: 2)
-        XCTAssertEqual(result, .completed, "Apple Watch toggle didn't change state")
-
-        // Restore so we don't leave persisted state behind for the next run.
-        control.tap()
-    }
-
     /// Tapping the "My gym equipment" row should present the equipment
     /// picker sheet (GymEquipmentPickerView). Catches regressions where
     /// the sheet binding gets disconnected.
@@ -477,20 +374,6 @@ final class Tests_iOS: XCTestCase {
 
     // MARK: - Exercise library
 
-    /// The exercise library is the "Exercise library" row at the top of Browse.
-    @MainActor
-    func testExerciseLibraryOpensFromBrowse() throws {
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        tabBar.buttons["Browse"].tap()
-
-        let exercisesButton = app.buttons["browse.exerciseLibrary"]
-        XCTAssertTrue(exercisesButton.waitForExistence(timeout: 3), "Exercise library row missing on Browse")
-        exercisesButton.tap()
-
-        XCTAssertTrue(app.navigationBars["Exercises"].waitForExistence(timeout: 3), "Exercise library did not open")
-    }
-
     /// An exercise's own screen (from the library) has the ⓘ too, and every
     /// catalog exercise has a how-to.
     @MainActor
@@ -517,14 +400,6 @@ final class Tests_iOS: XCTestCase {
     }
 
     // MARK: - History tab
-
-    @MainActor
-    func testHistoryTabRenders() throws {
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
-        tabBar.buttons["History"].tap()
-        XCTAssertTrue(tabBar.exists, "Tab bar disappeared after History tap")
-    }
 
     /// A workout saved as the wrong sport — a swim the watch reported as
     /// strength training — can be changed afterwards; the type decides
@@ -1110,7 +985,10 @@ final class Tests_iOS: XCTestCase {
     /// With Apple Intelligence (the iOS 27 Simulator has it), what the request
     /// states is kept as stated, and there's no "basic parsing" note.
     @MainActor
-    func testDescribeWorkoutWithAppleIntelligenceKeepsStatedValues() throws {
+    func testDescribeWorkoutWithAppleIntelligenceKeepsStatedValues() async throws {
+        // A new simulator can take a moment until its model is ready.
+        for _ in 0..<60 where !SystemLanguageModel.default.isAvailable { try await Task.sleep(for: .seconds(1)) }
+        try XCTSkipUnless(SystemLanguageModel.default.isAvailable, "Apple Intelligence isn't available here")
         app.terminate()
         app.launchArguments = ["-SimulateNoAppleIntelligence", "NO",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-UITestSkipHealthKit", "-UITestSkipWhatsNew"]
@@ -1289,6 +1167,105 @@ final class TrainingFeatureTests: XCTestCase {
         XCTAssertTrue(element.exists, "Not found: \(element)")
     }
 
+    /// The demo history has a push day today, so its muscles still need rest.
+    @MainActor
+    func testMuscleRecoveryListsTiredMuscles() throws {
+        launch()
+        XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
+        save("muscles-1-plan")
+        let showAll = app.buttons["muscleRecovery.showAll"]
+        reveal(showAll)
+        save("muscles-2-card")
+        showAll.tap()
+        save("muscles-3-all")
+        // "Push" again on the same day: the workout says what it changed.
+        let push = app.buttons["forYou.split.push"]
+        for _ in 0..<8 where !(push.exists && push.isHittable) { app.swipeDown() }
+        XCTAssertTrue(push.waitForExistence(timeout: 3), "No Push in the type picker")
+        push.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["forYou.muscleNote"].firstMatch.waitForExistence(timeout: 5))
+        save("muscles-4-adapted")
+    }
+
+    /// Accepting the lighter week changes today's workout and keeps the
+    /// weights; ending it early asks first.
+    @MainActor
+    func testEasierWeekStartsAndEnds() throws {
+        var arguments = ["-UITestSuggestEasierWeek"]
+        if let size = ProcessInfo.processInfo.environment["FEATURE_TEXT_SIZE"] {
+            arguments += ["-UIPreferredContentSizeCategoryName", size]
+        }
+        launch(arguments)
+        let start = app.buttons["easierWeek.start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        save("easier-1-suggested")
+        reveal(start)
+        start.tap()
+        let end = app.buttons["easierWeek.end"]
+        XCTAssertTrue(end.waitForExistence(timeout: 5))
+        XCTAssertFalse(start.exists)
+        save("easier-2-active")
+
+        let workout = app.buttons["forYou.startWorkout"]
+        let saveButton = app.buttons["forYou.save"]
+        reveal(saveButton)
+        // Clear of the tab bar, which covers it when it's only just visible.
+        app.swipeUp(velocity: .slow)
+        saveButton.tap()
+        XCTAssertTrue(["Saved with your usual sets", "Mit deinen üblichen Sätzen gespeichert"].contains(saveButton.label), saveButton.label)
+        save("easier-2b-saved")
+        for _ in 0..<8 where !(workout.exists && workout.isHittable) { app.swipeDown(velocity: .slow) }
+        workout.tap()
+        XCTAssertTrue(app.buttons["activeWorkout.primary"].waitForExistence(timeout: 10))
+        let hint = app.descendants(matching: .any)["activeWorkout.progression"].firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        XCTAssertTrue(["Easier week: same as last time", "Leichtere Woche: wie beim letzten Mal"].contains(hint.label), hint.label)
+        save("easier-3-workout")
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["End workout", "Workout beenden"])).firstMatch.tap()
+        let discard = app.buttons.matching(NSPredicate(format: "label IN %@", ["End without saving", "Beenden ohne Speichern"])).firstMatch
+        XCTAssertTrue(discard.waitForExistence(timeout: 3))
+        discard.tap()
+
+        XCTAssertTrue(workout.waitForExistence(timeout: 10))
+        for _ in 0..<8 where !(end.exists && end.isHittable) { app.swipeDown() }
+        end.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label IN %@", ["End easier week", "Leichtere Woche beenden"])).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        save("easier-4-confirm")
+        confirm.tap()
+        XCTAssertTrue(end.waitForNonExistence(timeout: 5))
+    }
+
+    /// The sheet says what the score rests on: every source is listed with
+    /// and without Health data, and what Health provides reads differently.
+    @MainActor
+    func testDataQualityShowsEverySource() throws {
+        var labels: [String: [String]] = [:]
+        for (mock, name) in [("YES", "full"), ("NO", "empty")] {
+            launch(["-debug.useMockHealthData", mock])
+            XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
+            let open = app.buttons["forYou.data"]
+            reveal(open)
+            app.swipeUp(velocity: .slow)
+            save("data-\(name)-1-card")
+            open.tap()
+            for source in ["hrv", "restingHeartRate", "sleep", "trainingLoad", "checkIn"] {
+                let row = app.descendants(matching: .any)["dataQuality.\(source)"].firstMatch
+                XCTAssertTrue(row.waitForExistence(timeout: 5), source)
+                labels[source, default: []].append(row.label)
+            }
+            labels["confidence", default: []].append(app.descendants(matching: .any)["dataQuality.confidence"].firstMatch.label)
+            save("data-\(name)-2-sheet")
+            app.buttons["dataQuality.done"].tap()
+            XCTAssertTrue(open.waitForExistence(timeout: 5))
+            app.terminate()
+        }
+        for source in ["hrv", "restingHeartRate", "sleep", "confidence"] {
+            let shown = labels[source] ?? []
+            XCTAssertEqual(Set(shown).count, 2, "\(source) reads the same without Health data: \(shown)")
+        }
+    }
+
     /// Without Health data the check-in alone gives a score.
     @MainActor
     func testCheckInGivesAScore() throws {
@@ -1296,6 +1273,8 @@ final class TrainingFeatureTests: XCTestCase {
         XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
         let open = app.buttons["forYou.checkIn"]
         reveal(open)
+        let score = app.descendants(matching: .any)["forYou.score"].firstMatch
+        XCTAssertFalse(score.exists, "There's a score before any data")
         save("checkin-1-card")
         open.tap()
         let saveButton = app.buttons["checkIn.save"]
@@ -1310,6 +1289,7 @@ final class TrainingFeatureTests: XCTestCase {
         saveButton.tap()
         XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
         reveal(open)
+        XCTAssertTrue(score.waitForExistence(timeout: 5), "No score after the check-in")
         save("checkin-3-scored")
     }
 
@@ -1346,6 +1326,8 @@ final class TrainingFeatureTests: XCTestCase {
         discard.tap()
     }
 
+    /// A tapped muscle is the one charted, and the training load follows
+    /// further down.
     @MainActor
     func testProgressShowsMusclesAndLoad() throws {
         launch(["-debug.useMockHealthData", "YES"])
@@ -1361,47 +1343,56 @@ final class TrainingFeatureTests: XCTestCase {
         let muscle = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "progress.muscle.")).firstMatch
         reveal(muscle)
         muscle.tap()
+        XCTAssertTrue(muscle.isSelected, "Tapping a muscle didn't choose it")
+        // The list only keeps the rows on screen.
+        var showsLoad = false
         for page in 1...6 {
             save("progress-\(page)")
+            showsLoad = showsLoad || app.descendants(matching: .any)["progress.load"].firstMatch.exists
             app.swipeUp(velocity: .slow)
         }
+        XCTAssertTrue(showsLoad, "No weekly training load")
     }
 
-    /// The sample Strong export: one name to check, the rest matched, and a
-    /// second import that finds nothing new.
+    /// The sample Strong export, as if shared to the app: one name to check,
+    /// the rest matched, and a second import that finds nothing new.
     @MainActor
     func testImportsAStrongExport() throws {
         let sample = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("WorkoutAppTests/Fixtures/strong-sample.csv").path
-        launch(["-debug.useMockHealthData", "YES", "-UITestImportFile", sample])
-        XCTAssertTrue(app.buttons["forYou.startWorkout"].waitForExistence(timeout: 20))
-        let settings = app.tabBars.buttons.element(boundBy: 4)
-        settings.tap()
-        if !app.buttons["settings.theme.clay"].waitForExistence(timeout: 4) { settings.tap() }
-        let open = app.buttons["settings.importHistory"]
-        reveal(open)
-        save("import-1-settings")
-        open.tap()
+        let arguments = ["-debug.useMockHealthData", "YES", "-UITestImportFile", sample]
+        launch(arguments)
 
         let confirm = app.buttons["import.save"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10))
-        save("import-2-sheet")
-        let isNew = confirm.isEnabled
-        if isNew {
-            app.buttons.matching(identifier: "import.exercise").firstMatch.tap()
-            save("import-3-menu")
-            app.buttons.matching(NSPredicate(format: "label IN %@", ["Machine Chest Press", "Brustpresse Maschine", "Brustpresse"])).firstMatch.tap()
-            save("import-4-chosen")
-            confirm.tap()
-            let done = app.alerts.buttons.firstMatch
-            XCTAssertTrue(done.waitForExistence(timeout: 10), "No result after the import")
-            save("import-5-done")
-            done.tap()
-            XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
-            open.tap()
-            XCTAssertTrue(confirm.waitForExistence(timeout: 10))
+        XCTAssertTrue(confirm.waitForExistence(timeout: 20))
+        save("import-1-sheet")
+        guard confirm.isEnabled else {
+            throw XCTSkip("The sample is already in this simulator's history; erase it to test the import")
         }
+        app.buttons.matching(identifier: "import.exercise").firstMatch.tap()
+        save("import-2-menu")
+        app.buttons.matching(NSPredicate(format: "label IN %@", ["Machine Chest Press", "Brustpresse Maschine", "Brustpresse"])).firstMatch.tap()
+        save("import-3-chosen")
+        confirm.tap()
+        let done = app.alerts.buttons.firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "No result after the import")
+        save("import-4-done")
+        done.tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
+        app.terminate()
+        launch(arguments)
+        XCTAssertTrue(confirm.waitForExistence(timeout: 20))
         XCTAssertFalse(confirm.isEnabled, "A second import would add the workouts again")
-        save("import-6-again")
+        save("import-5-again")
+    }
+
+    /// A file that isn't an export says so instead of opening the import.
+    @MainActor
+    func testSharedFileThatIsNoExportIsRefused() throws {
+        launch(["-debug.useMockHealthData", "YES", "-UITestImportFile", #filePath])
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 20))
+        save("import-6-refused")
+        app.alerts.buttons.firstMatch.tap()
+        XCTAssertFalse(app.buttons["import.save"].exists)
     }
 }

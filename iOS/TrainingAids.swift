@@ -24,6 +24,8 @@ enum ProgressionAdvisor {
         case addRep(to: Int)
         /// Start lighter than last time (`deloadFactor`), for `reason`.
         case lighten(toKg: Double, reason: LightenReason)
+        /// The same as last time: a lighter week changes the sets only.
+        case hold
     }
 
     enum LightenReason: Equatable {
@@ -45,9 +47,12 @@ enum ProgressionAdvisor {
     ///   - recentSessions: the working sets of the latest sessions with the
     ///     exercise, newest first.
     ///   - lowRecovery: today's measured recovery is low (`TodayRecovery`).
+    ///   - easierWeek: the user is in a lighter week (`EasierWeek`), which
+    ///     promises that weights stay as they are: neither up nor down.
     static func advice(recentSessions: [[WorkoutStats.LoggedSet]], targetReps: Int, stepKg: Double,
-                       lowRecovery: Bool) -> Suggestion? {
+                       lowRecovery: Bool, easierWeek: Bool = false) -> Suggestion? {
         guard let last = recentSessions.first, !last.isEmpty else { return nil }
+        if easierWeek { return .hold }
         let heaviest = last.map(\.kg).max() ?? 0
         if lowRecovery {
             return lighter(than: heaviest, stepKg: stepKg).map { .lighten(toKg: $0, reason: .lowRecovery) }

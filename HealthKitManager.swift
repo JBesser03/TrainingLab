@@ -95,6 +95,17 @@ class HealthKitManager: ObservableObject {
     }
 }
 
+extension HKHealthStore {
+    /// `authorizationStatus(for: .workoutType())` away from the main thread.
+    /// The call waits for the Health service, which can take many seconds
+    /// right after a device was set up: asked at launch, it froze the app.
+    nonisolated static func workoutSharingStatus() async -> HKAuthorizationStatus {
+        await Task.detached(priority: .userInitiated) {
+            HKHealthStore.shared.authorizationStatus(for: .workoutType())
+        }.value
+    }
+}
+
 // MARK: - Custom Error Types
 enum HealthKitError: Error, LocalizedError {
     case notAvailable

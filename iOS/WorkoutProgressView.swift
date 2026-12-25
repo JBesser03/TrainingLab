@@ -319,6 +319,7 @@ struct WorkoutProgressView: View {
                        valueLabel: NSLocalizedString("Load", comment: "Progress: weekly training load axis"))
         } header: {
             Text(NSLocalizedString("Weekly training load", comment: "Progress: section header"))
+                .accessibilityIdentifier("progress.load")
         } footer: {
             Text(NSLocalizedString("Minutes times effort, from all your workouts, including other apps'. Several rising weeks in a row are a good time for an easier one.",
                                    comment: "Progress: what training load is"))

@@ -31,7 +31,7 @@ enum HistoryImportError: Error, Equatable {
     var message: String {
         switch self {
         case .notRecognized:
-            NSLocalizedString("This isn't a workout export from Strong or Hevy. Export your workouts there as a CSV file, with the app set to English.",
+            NSLocalizedString("This isn't a workout export from Strong or Hevy. Export your workouts there as a CSV file.",
                               comment: "History import: wrong file")
         case .tooLarge:
             NSLocalizedString("This file is too large to import.", comment: "History import: file too large")
@@ -126,8 +126,12 @@ extension HistoryImport {
         guard data.count <= maxBytes else { throw HistoryImportError.tooLarge }
         guard let text = text(of: data) else { throw HistoryImportError.unreadable }
         var rows = CSV.rows(text)
-        guard !rows.isEmpty else { throw HistoryImportError.notRecognized }
-        let header = Header(rows.removeFirst())
+        // Hevy shares an empty file, without column names, when it has nothing
+        // to export.
+        guard !rows.isEmpty else { throw HistoryImportError.empty }
+        let names = rows.removeFirst()
+        // Strong names its columns in the app's language; their order stays.
+        let header = Header(names, order: Header.strongOrder(names, firstRow: rows.first ?? []))
         var dates = DateReader(timeZone: timeZone)
 
         let source: Source
@@ -178,6 +182,9 @@ extension HistoryImport {
                 sessions[id]!.exercises[index!].notes.append(note)
             }
             if marker == "note" { continue }
+            // "Rest Timer" and "Note" in another language: sets are numbered,
+            // or marked with a letter.
+            if isStrong, marker.count > 2, Int(marker) == nil, !["warmup", "warm-up", "dropset", "drop", "failure"].contains(marker) { continue }
 
             var weight = min(max(number(cell("weight")) ?? 0, 0), 2_000)
             if rowUnits, weight > 0 {
@@ -272,7 +279,35 @@ private struct Header {
     private var columns: [String: Int] = [:]
     private var units: [String: String] = [:]
 
-    init(_ names: [String]) {
+    /// Strong's layouts, for a file whose names are in another language.
+    private static let strongLayouts: [[String]] = {
+        let start = ["date", "workout name", "duration", "exercise name", "set order", "weight", "reps", "distance", "seconds"]
+        return [
+            start + ["rpe"],
+            start + ["notes", "workout notes", "rpe"],
+            ["workout #", "date", "workout name", "duration", "exercise name", "set order", "weight", "reps", "rpe",
+             "distance", "seconds", "notes", "workout notes"]
+        ]
+    }()
+
+    /// The columns by position when the names aren't English but the file is
+    /// built like Strong's: as many columns, with a time, a set and numbers
+    /// where they belong. Nil for anything else.
+    static func strongOrder(_ names: [String], firstRow row: [String]) -> [String]? {
+        let known = Header(names)
+        guard !known.has("exercise name"), !known.has("exercise_title"), row.count == names.count,
+              let layout = strongLayouts.first(where: { $0.count == names.count }) else { return nil }
+        func cell(_ name: String) -> String { layout.firstIndex(of: name).map { row[$0] } ?? "" }
+        func isNumber(_ text: String) -> Bool { text.isEmpty || HistoryImport.number(text) != nil }
+        guard cell("date").wholeMatch(of: /\d{4}-\d\d-\d\d \d\d:\d\d(:\d\d)?/) != nil,
+              !cell("exercise name").isEmpty, !cell("set order").isEmpty,
+              ["weight", "reps", "distance", "seconds", "rpe"].allSatisfy({ isNumber(cell($0)) }) else { return nil }
+        return layout
+    }
+
+    /// `order`: the names to use instead, column by column. The unit still
+    /// comes from the file's own ("Gewicht (kg)").
+    init(_ names: [String], order: [String]? = nil) {
         for (index, raw) in names.enumerated() {
             var name = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             if let match = name.wholeMatch(of: /(.+?)\s*\(([^)]*)\)/) {
@@ -281,6 +316,10 @@ private struct Header {
             } else if let match = name.wholeMatch(of: /(weight|distance)_(.+)/) {
                 units[String(match.1)] = String(match.2)
                 name = String(match.1)
+            }
+            if let order {
+                units[order[index]] = units[name]
+                name = order[index]
             }
             // "Workout Duration" is "Duration" in one layout.
             if name == "workout duration" { name = "duration" }
@@ -346,6 +385,19 @@ private struct DateReader {
 
     mutating func date(_ text: String) -> Date? {
         if let date = known[text] { return date }
+        let found = parse(text) ?? parse(Self.plainMonth(text))
+        known[text] = .some(found)
+        return found
+    }
+
+    /// Month names the formatters don't know: "Mär" and "Mrz" for "März",
+    /// and a dot after any of them ("Jul.").
+    private static func plainMonth(_ text: String) -> String {
+        text.replacing(/(\p{L})\./) { String($0.1) }
+            .replacing(/\b(mär|mrz)\b/.ignoresCase(), with: "März")
+    }
+
+    private mutating func parse(_ text: String) -> Date? {
         var found: Date?
         for (index, formatter) in formatters.enumerated() {
             guard let date = formatter.date(from: text) else { continue }
@@ -354,7 +406,6 @@ private struct DateReader {
             if index > 0 { formatters.swapAt(0, index) }
             break
         }
-        known[text] = .some(found)
         return found
     }
 }

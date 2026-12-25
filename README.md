@@ -7,12 +7,12 @@ Website: <https://traininglab.besser-siegen.de>
 ## Features
 
 - **Build or generate workouts.** Write your own workouts and multi-week plans, or generate them. The generator builds gym splits (Push, Pull, Legs and hybrids) around your equipment, and running plans with intervals. You can also describe a session in plain language, like "45-min upper body, dumbbells only".
-- **Recovery-aware training.** A daily readiness score combines heart-rate variability, resting heart rate, sleep and recent training load. Suggestions favor your freshest muscle groups, and each workout gets a predicted difficulty.
+- **Recovery-aware training.** A daily readiness score combines heart-rate variability, resting heart rate, sleep and recent training load. You can see which data the score rests on, how complete it is and what's missing. A second estimate shows how rested each muscle is. When strength drops or sessions feel harder, the app can suggest an easier week. Suggestions favor your freshest muscle groups and go easier on tired ones, and each workout gets a predicted difficulty.
 - **Detailed logging.** Log sets and reps, supersets, warm-up and drop sets, reps in reserve, notes and a rest timer. After each workout you see your results and personal records, and progress charts track your weight or estimated one-rep max.
 - **Apple Watch.** Workouts you start on the iPhone mirror to the watch in real time, with countdowns, pause from either device, rest periods and live heart rate, calories and distance.
 - **System integration.** A Live Activity on the Lock Screen and Dynamic Island, a weekly goals widget, HealthKit, WorkoutKit and iCloud sync through CloudKit.
 - **Private by design.** The intelligence features run on device through Apple's Foundation Models, and a deterministic fallback takes over where they're unavailable. The app has no account, no analytics and no server.
-- **Seven visual styles**, each with a matching app icon.
+- **Six visual styles**, each with a matching app icon.
 - **Localized** in English, German, Spanish and French.
 
 ## Project layout

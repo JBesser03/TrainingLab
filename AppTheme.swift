@@ -27,7 +27,7 @@ import SwiftUI
 import UIKit
 
 enum AppTheme: String, CaseIterable, Identifiable, Sendable {
-    case pistachio, ocean, indigo, pink, clay, neon, graphite
+    case pistachio, ocean, pink, clay, neon, graphite
 
     /// The colors a style gives the app.
     enum Role: Sendable {
@@ -67,7 +67,7 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
     static let defaultStyle = AppTheme.clay
 
     /// The user's choice as stored. A style since removed (Plum, Classic,
-    /// Earth) falls back to the default.
+    /// Earth, Indigo) falls back to the default.
     static var current: AppTheme {
         store?.string(forKey: storageKey).flatMap(AppTheme.init(rawValue:)) ?? defaultStyle
     }
@@ -79,7 +79,6 @@ enum AppTheme: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .pistachio: Spec.pistachio
         case .ocean:     Spec.ocean
-        case .indigo:    Spec.indigo
         case .pink:      Spec.pink
         case .clay:      Spec.clay
         case .neon:      Spec.neon
@@ -429,17 +428,6 @@ extension AppTheme.Spec {
         neutrals: .tinted(hue: 245, chroma: 0.020),
         tint: Tint(colors: .wheel(hue: 245, shift: -30, chroma: 0.09)))
 
-    /// Periwinkle with dark button text; tall, tight and heavy, blocky like a
-    /// scoreboard.
-    static let indigo = Self(
-        name: NSLocalizedString("Indigo", comment: "Style name"),
-        character: NSLocalizedString("Athletic", comment: "Style: its font, SF Pro Condensed"),
-        typography: Typography(design: .default, width: .condensed, titleWeight: .heavy, numberWeight: .heavy),
-        geometry: Geometry(cardRadius: 10, controlRadius: 8, outlinedControls: false),
-        accent: Pair(0x4842AD, 0xB8BEFF), fill: Pair(0xA5ABFF, 0xA5ABFF), onFill: Pair(0x161731, 0x161731),
-        neutrals: .tinted(hue: 282, chroma: 0.028),
-        tint: Tint(colors: .wheel(hue: 280, shift: -20, chroma: 0.11)))
-
     /// Bright rose: clear, vibrant rose buttons with dark text (white can't
     /// be read on them), a deep raspberry-rose accent and a rose page.
     static let pink = Self(
@@ -451,17 +439,18 @@ extension AppTheme.Spec {
         neutrals: .tinted(hue: 3, chroma: 0.034),
         tint: Tint(colors: .wheel(hue: 9, shift: 38, chroma: 0.125)))
 
-    /// Reddish chestnut brown with dark button text, in New York serif: the
+    /// Deep terracotta, between brick red and burnt orange, with white button
+    /// text, in New York serif: the
     /// editorial one. The default.
     static let clay = Self(
         name: NSLocalizedString("Clay", comment: "Style name"),
         character: NSLocalizedString("Serif", comment: "Style: its font, New York"),
         typography: Typography(design: .serif, width: .standard, titleWeight: .bold, numberWeight: .semibold),
         geometry: Geometry(cardRadius: 16, controlRadius: 100, outlinedControls: false),
-        accent: Pair(0x83382E, 0xEBA391), fill: Pair(0xBC7062, 0xBC7062), onFill: Pair(0x2E100C, 0x2E100C),
-        neutrals: .tinted(hue: 41, chroma: 0.022),
-        // Chestnut to terracotta.
-        tint: Tint(colors: .wheel(hue: 31, shift: 25, chroma: 0.095)))
+        accent: Pair(0x872B17, 0xF9A08C), fill: Pair(0xAF4A34, 0xAF4A34), onFill: Pair(0xFFFFFF, 0xFFFFFF),
+        neutrals: .tinted(hue: 42, chroma: 0.022),
+        // Brick red to burnt orange.
+        tint: Tint(colors: .wheel(hue: 33, shift: 22, chroma: 0.11)))
 
     /// Highlighter yellow buttons with near-black text and wide, heavy SF Pro
     /// Expanded titles: the energetic one. Neon can't be read as text on

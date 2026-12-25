@@ -530,7 +530,7 @@ struct SwimSummaryCard: View {
         // Never asked for Health access: there's nothing to find, and the
         // query wouldn't answer.
         guard HKHealthStore.isHealthDataAvailable(),
-              HKHealthStore.shared.authorizationStatus(for: .workoutType()) != .notDetermined,
+              await HKHealthStore.workoutSharingStatus() != .notDetermined,
               let health = await SwimDetails.healthWorkout(linkedID: workout.healthKitWorkoutUUID,
                                                            start: workout.startDate, end: workout.endDate)
         else { return nil }
